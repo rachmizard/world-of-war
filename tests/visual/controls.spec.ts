@@ -13,7 +13,7 @@ test('mouse and keyboard', async ({ page }) => {
   await page.keyboard.press('Escape'); expect(await on(page)).toBe(0);
   await page.click('#cards [data-u]'); expect(await on(page)).toBe(1); const id = +(await page.locator('#cards [aria-pressed=true]').getAttribute('data-u'))!, me = async () => (await snap(page)).G.units.find(u => u.id === id)!;
   const before = (await me()).path.at(-1); await page.mouse.click(200, 120); const u = await me(); expect(u.st).toBe('move'); expect(u.path.at(-1)).not.toEqual(before);
-  await page.keyboard.press('g'); await expect(page.locator('#gr')).toHaveClass('on'); await page.mouse.click(330, 140); expect((await me()).want).not.toBeNull();
+  await page.keyboard.press('g'); await expect(page.locator('#gr')).toHaveAttribute('aria-pressed', 'true'); await page.mouse.click(330, 140); expect((await me()).want).not.toBeNull();
   await page.keyboard.press('r'); expect((await me()).st).toBe('retreat');
   const s0 = (await snap(page)).G.sd[0]; await page.click('#buy [data-k=mg]'); d = await snap(page); expect(d.G.sd[0].q.length).toBe(s0.q.length + 1); expect(d.G.sd[0].q.at(-1)!.k).toBe('mg'); expect(d.G.sd[0].sup).toBeCloseTo(s0.sup - 130);
   const c0 = d.cam; await page.mouse.move(200, 120); await page.mouse.wheel(0, 100); await expect.poll(async () => (await snap(page)).cam.h).toBeGreaterThan(c0.h);

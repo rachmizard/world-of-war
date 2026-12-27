@@ -11,7 +11,7 @@ export type Scene = { G: Match; cam: Cam; step?: number };
 export type Snap = { G: Match; cam: Cam };
 type Face = { family: string; weight: string; data: string };
 type Fake = { gfx: Tier; hot: object | null; faces: Face[] };
-type Rig = { gpu: { calls: number; tris: number }; seed(n: number): void; run(n: number, ms: number): Promise<void>; snap?: () => Snap };
+type Rig = { gpu: { calls: number; tris: number }; seed(n: number): void; run(n: number, ms: number): Promise<void>; settle(): Promise<void>; snap?: () => Snap };
 declare global { interface Window { rig: Rig; claude: { hot: { data: object | null; snapshot(f: () => Snap): void } } } }
 
 export const URL_GAME = process.env.GAME_URL || pathToFileURL(fileURLToPath(new URL('../../index.html', import.meta.url))).href;
@@ -61,6 +61,8 @@ function fake({ gfx, hot, faces }: Fake) {
   for (const [k, n, i] of [['drawArrays', 2, -1], ['drawElements', 1, -1], ['drawArraysInstanced', 2, 3], ['drawElementsInstanced', 1, 4]] as const) { const o = P[k]; P[k] = function (...a: number[]) { gpu.calls++; if (a[0] === 4) gpu.tris += a[n] / 3 * (i < 0 ? 1 : a[i]); return o.apply(this, a); }; }
   window.rig = {
     gpu, seed,
+    // Real frames without a game frame. The dock mounts, then the canvas resizes, and a resize after the last game frame would leave it blank
+    async settle() { for (let i = 0; i < 6; i++) await new Promise(r => raf(r)); },
     async run(n: number, ms: number) { for (let i = 0; i < n; i++) { now += ms; seed(++frame); for (const [id, t] of [...timers]) if (t.at <= now) { timers.delete(id); t.f(); } const q = [...queue.values()]; queue.clear(); q.forEach(f => f(now)); await new Promise(r => raf(() => raf(r))); } },
   };
   window.claude = { hot: { data: hot, snapshot(f) { window.rig.snap = f; } } };
@@ -74,7 +76,7 @@ export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
   await page.goto(URL_GAME);
   const bad = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status !== 'loaded').map(f => f.family + ' ' + f.weight); });
   if (bad.length) throw new Error('Fonts failed to load: ' + bad);
-  await page.evaluate(ms => window.rig.run(2, ms), FRAME); return errors;
+  await page.evaluate(async ms => { await window.rig.settle(); await window.rig.run(2, ms); }, FRAME); return errors;
 }
 export const run = (page: Page, n: number) => page.evaluate(([n, ms]) => window.rig.run(n, ms), [n, FRAME]);
 export const snap = (page: Page): Promise<Snap> => page.evaluate(() => JSON.parse(JSON.stringify(window.rig.snap!())));
