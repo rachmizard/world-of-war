@@ -7,7 +7,7 @@ import { q, resize } from './pipeline.ts';
 import { j2 } from './fx.ts';
 
 // --- camera ---
-const ov = $<HTMLCanvasElement>('ov'), g2 = ov.getContext('2d')!, RC = new T.Raycaster(), PL = new T.Plane(new T.Vector3(0, 1, 0), 0); let vw = 1, vh = 1, dpr = 1;
+const ov = $<HTMLCanvasElement>('ov'), g2 = ov.getContext('2d')!, RC = new T.Raycaster(), NDC = new T.Vector2(), PL = new T.Plane(new T.Vector3(0, 1, 0), 0); let vw = 1, vh = 1, dpr = 1;
 function size() { vw = ov.clientWidth || 1; vh = ov.clientHeight || 1; dpr = Math.min(2, devicePixelRatio || 1); const p = Math.min(devicePixelRatio || 1, q.pr) * app.qual; ren.setPixelRatio(p); ren.setSize(vw, vh, false); resize(ren.domElement.width, ren.domElement.height); ov.width = vw * dpr; ov.height = vh * dpr; cam3.aspect = vw / vh; cam3.fov = vw < vh ? 58 : 44; cam3.updateProjectionMatrix(); }
 const SX = new T.Vector3(), SY = new T.Vector3();
 function look() {
@@ -17,6 +17,6 @@ function look() {
   const t = 2 * e / q.sh; SX.set(SUN.z, 0, -SUN.x).normalize(); SY.crossVectors(SUN, SX).normalize(); V.set(cam.x, 0, cam.z - cam.h * .12); const u = V.dot(SX), w = V.dot(SY); V.addScaledVector(SX, Math.round(u / t) * t - u).addScaledVector(SY, Math.round(w / t) * t - w); sun.target.position.copy(V); sun.position.copy(V).addScaledVector(SUN, 90); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
 }
 const scr = (x: number, y: number, z: number): [number, number] => { V.set(x, y + hAt(x, z), z).project(cam3); return [(V.x + 1) / 2 * vw, (1 - V.y) / 2 * vh]; };
-const ground = (x: number, y: number) => { RC.setFromCamera({ x: x / vw * 2 - 1, y: 1 - y / vh * 2 }, cam3); return RC.ray.intersectPlane(PL, V) ? { x: V.x, z: V.z } : null; };
+const ground = (x: number, y: number) => { RC.setFromCamera(NDC.set(x / vw * 2 - 1, 1 - y / vh * 2), cam3); return RC.ray.intersectPlane(PL, V) ? { x: V.x, z: V.z } : null; };
 
 export { g2, scr, dpr, vw, vh, ground, ov, look, size };

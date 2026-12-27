@@ -1,18 +1,18 @@
 {
  "machine": "4 CPU, SwiftShader (no GPU), 640x360",
  "low": {
-  "drawCalls": 207,
-  "triangles": 531757,
-  "msPerFrame": 868
+  "drawCalls": 179,
+  "triangles": 512502,
+  "msPerFrame": 990
  },
  "mid": {
-  "drawCalls": 250,
-  "triangles": 666148,
-  "msPerFrame": 1058
+  "drawCalls": 218,
+  "triangles": 639077,
+  "msPerFrame": 1517
  },
  "high": {
-  "drawCalls": 291,
-  "triangles": 1309054,
-  "msPerFrame": 3979
+  "drawCalls": 254,
+  "triangles": 1229701,
+  "msPerFrame": 6899
  }
 }
