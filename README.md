@@ -64,6 +64,15 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 
 Vite menggabungkan semuanya, termasuk React dan Three.js, menjadi satu `index.html`.
 
+## Terbitkan
+
+Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-war.mizarlabs.tech>. Pengaturannya di `wrangler.jsonc`.
+
+1. Jalankan `bunx wrangler login` sekali.
+2. Jalankan `bun run deploy`. Perintah ini memeriksa tipe, membangun, lalu menerbitkan `dist/`.
+
+`bun run preview:cf` membuat URL pratinjau untuk branch yang aktif. URL itu publik. `bunx wrangler rollback` mengembalikan versi sebelumnya.
+
 ## Uji keseimbangan
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.

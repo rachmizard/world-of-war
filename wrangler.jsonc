@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "world-of-war",
+  "compatibility_date": "2026-12-27",
+  // Hanya dist/ yang diunggah. Jangan diganti "./": seluruh repo ikut terbit
+  "assets": { "directory": "./dist" },
+  // Domain utama mizarlabs.tech dipakai situs lain, jadi game memakai subdomain
+  "routes": [{ "pattern": "world-of-war.mizarlabs.tech", "custom_domain": true }],
+  // Produksi hanya di domain sendiri; workers.dev khusus URL pratinjau
+  "workers_dev": false,
+  "preview_urls": true,
+  "previews": {}
+}
