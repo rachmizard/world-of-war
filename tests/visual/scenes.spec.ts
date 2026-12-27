@@ -39,6 +39,11 @@ test('win', async ({ page }) => {
   await page.click('#b1'); await run(page, 2); const d = await snap(page); expect(d.G.over).toBeNull(); expect(d.G.t).toBeLessThan(1); await expect(page.locator('#mt')).toBeHidden();
 });
 });
+test.describe('phone held sideways', () => {
+  test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  test('sideways match', async ({ page }) => { await play(page, 'low', SCENE.tank, 4); await shot(page, 'sideways-match'); });
+  test('sideways menu', async ({ page }) => { await open(page, 'low'); await page.addStyleTag({ content: ONLYUI }); await shot(page, 'sideways-menu'); });
+});
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
   test('match', async ({ page }) => { await play(page, 'low', SCENE.tank, 4); await shot(page, 'phone-match'); });

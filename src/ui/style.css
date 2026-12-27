@@ -21,6 +21,9 @@
   @keyframes beckon { to { box-shadow: 0 0 0 4px var(--color-go); } }
 }
 
+/* A phone held sideways, or a very low window: the bottom panel becomes one row */
+@custom-variant short (@media (height < 32.5rem) and (width >= 35rem));
+
 @layer base {
   :root { color-scheme: dark; }
   * { min-width: 0; }

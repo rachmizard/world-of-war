@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { Diff, Kind } from '../sim.ts';
@@ -36,12 +37,16 @@ const over = (e: End): Page => ({
   title: e.win ? 'Menang' : 'Kalah', sub: `${C.diff[e.diff].n}, ${mmss(e.t)} menit`, diff: true, go: ['Main lagi', () => begin(false)], alt: ['Ulangi dengan panduan', () => begin(true)],
   body: <div className="grid grid-cols-3 gap-2"><Fig n={e.kill} t="musuh dikalahkan" /><Fig n={e.lost} t="regu hilang" /><Fig n={e.cap} t="titik direbut" /></div>,
 });
-const Shell = ({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) => <div id="menu" className="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4"><header className="text-center [text-shadow:0_2px_0_#0008]"><h1 id="mt" className="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05]">{title}</h1><p id="ms">{sub}</p></header><div id="box" className="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4">{children}</div></div>;
+// over: opened on top of a match. It takes the focus, and the HUD behind it is inert (Hud.tsx)
+function Shell({ title, sub, over, children }: { title: string; sub?: string; over?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null); useEffect(() => { if (over) ref.current!.focus(); }, [over]);
+  return <div id="menu" ref={ref} {...over && { role: 'dialog', 'aria-modal': true, 'aria-labelledby': 'mt', tabIndex: -1 }} className="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 outline-none short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header className="text-center [text-shadow:0_2px_0_#0008]"><h1 id="mt" className="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">{title}</h1><p id="ms">{sub}</p></header><div id="box" className="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3">{children}</div></div>;
+}
 function Menu() {
   const mode = useStore(ui, s => s.mode), end = useStore(ui, s => s.end), lost = useStore(ui, s => s.lost);
-  if (lost) return <Shell title="Grafis berhenti" sub="Grafis diturunkan ke Ringan"><button className={GO} id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
+  if (lost) return <Shell over title="Grafis berhenti" sub="Grafis diturunkan ke Ringan"><button className={GO} id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
   const p = mode === 'over' && end ? over(end) : mode === 'pause' ? PAUSE : MAIN;
-  return <Shell title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}<Graphics /><button className={GO} id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></Shell>;
+  return <Shell key={mode} over={mode !== 'menu'} title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}<Graphics /><div className="grid gap-3 short:grid-cols-2 short:gap-2"><button className={GO} id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></div></Shell>;
 }
 
 export { Menu };
