@@ -8,7 +8,7 @@ import { ground, look, ov, scr } from './camera.ts';
 import { mine } from './steps.ts';
 import { aimGren, hud, pickAll, retreat, unpick } from './hud.ts';
 
-// --- perintah ---
+// --- orders ---
 let lt = 0, lid = 0;
 function tap(x: number, y: number, right: boolean) {
   if (app.mode !== 'play') return; wake(); const p = ground(x, y); let hit: Unit | null = null, m = 32; for (const u of app.G.units) { if (!vis(u)) continue; const v = view.get(u.id); if (!v) continue; const [bx, by] = scr(v.x, .8, v.z), d = Math.min(v.sx === undefined ? 99 : hyp(v.sx - x, v.sy! - y), hyp(bx - x, by - y)) + (u.s ? 0 : app.sel.has(u.id) ? 6 : 0); if (d < m) { m = d; hit = u; } }

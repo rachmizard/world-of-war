@@ -1,11 +1,11 @@
-infanteri cover vs infanteri terbuka         biru menang 100% waktu 26s sisa hp 97
-1 infanteri maju lurus ke MG                 biru menang 0% waktu 24s sisa hp 0
-2 infanteri maju lurus ke MG                 biru menang 0% waktu 35s sisa hp 0
-1 infanteri dari samping MG                  biru menang 0% waktu 23s sisa hp 0
-1 infanteri dari belakang MG                 biru menang 100% waktu 6s sisa hp 103
-tank vs MG                                   biru menang 100% waktu 6s sisa hp 418
-tank vs 1 infanteri                          biru menang 100% waktu 13s sisa hp 419
-3 infanteri menyerbu tank                    biru menang 100% waktu 14s sisa hp 159
-2 infanteri kepung tank                      biru menang 23% waktu 24s sisa hp 19
-1 pancing depan di cover + 1 dari samping    biru menang 100% waktu 4s sisa hp 237
-2 infanteri kepung tank (serempak)           biru menang 100% waktu 8s sisa hp 144
+infantry in cover vs infantry in the open    blue wins 100% time 26s hp left 97
+1 infantry straight at MG                    blue wins 0% time 24s hp left 0
+2 infantry straight at MG                    blue wins 0% time 35s hp left 0
+1 infantry from the side of MG               blue wins 0% time 23s hp left 0
+1 infantry from behind MG                    blue wins 100% time 6s hp left 103
+tank vs MG                                   blue wins 100% time 6s hp left 418
+tank vs 1 infantry                           blue wins 100% time 13s hp left 419
+3 infantry rush tank                         blue wins 100% time 14s hp left 159
+2 infantry surround tank                     blue wins 23% time 24s hp left 19
+1 decoy in cover ahead + 1 from the side     blue wins 100% time 4s hp left 237
+2 infantry surround tank (together)          blue wins 100% time 8s hp left 144

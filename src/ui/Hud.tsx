@@ -42,12 +42,12 @@ function Acts({ h }: { h: HudView }) {
     {h.units > h.sel ? <button id="al" onClick={pickAll}>Pilih semua</button> : h.sel > 0 && <button id="no" onClick={unpick}>Batal pilih</button>}
   </div>;
 }
-const buyNote = (b: HudView['buy'][number]) => b.n ? 'Datang' + (b.n > 1 ? ' ×' + b.n : '…') : b.why === 'Pasukan penuh' ? 'Penuh' : 'Harga ' + U[b.k].cost;
+const buyNote = (b: HudView['buy'][number]) => b.n ? 'Datang' + (b.n > 1 ? ' ×' + b.n : '…') : b.why === 'full' ? 'Penuh' : 'Harga ' + U[b.k].cost;
 function Dock({ h }: { h: HudView }) {
   const ref = useRef<HTMLDivElement>(null);
-  // Tinggi dok menentukan tinggi kanvas 3D lewat --dk
+  // The dock height sets the 3D canvas height through --dk
   useEffect(() => { const s = document.body.style, d = ref.current!, o = new ResizeObserver(() => s.setProperty('--dk', d.offsetHeight + 'px')); o.observe(d); return () => { o.disconnect(); s.removeProperty('--dk'); }; }, []);
-  // Tombol yang diklik tidak mengambil fokus: tombol mati yang masih fokus menelan pintasan keyboard di sebagian browser
+  // Clicked buttons do not take focus: a disabled button that still has focus swallows keyboard shortcuts in some browsers
   return <div id="dock" ref={ref} onMouseDown={e => e.preventDefault()}>
     <Acts h={h} />
     <div id="cards">

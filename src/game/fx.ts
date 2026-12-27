@@ -7,15 +7,15 @@ import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
 import { VT, WRECK, bodyI, debI, flags, foot, hAt, hullG, legI, mgI, nadeI, traI, turG } from './world.ts';
 import { noise, tone } from './audio.ts';
 
-// --- efek ---
+// --- effects ---
 interface Part { k: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s0: number; s1: number; c: T.Color; a: number; r: number; w: number; n: number }
 interface Chunk { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; t: number; r: number; w: number }
 interface Tracer { x: number; y: number; z: number; X: number; Y: number; Z: number; t: number; d: number; w: number }
-interface Soldier { i: number; x: number; z: number; a: number; pr: number; cr: number; ph: number } // pr tiarap, cr jongkok, ph fase langkah
-// Yang tampak dari satu regu: men untuk orang, g untuk model tank, sx/sy posisi ikon di layar
+interface Soldier { i: number; x: number; z: number; a: number; pr: number; cr: number; ph: number } // pr prone, cr crouched, ph step phase
+// What one squad looks like: men for soldiers, g for the tank model, sx/sy icon position on screen
 interface UnitView { fade: number; sx?: number; sy?: number; x: number; z: number; y?: number; men?: Soldier[]; g?: T.Group; tx: number; tz: number; ga?: number }
 const parts: Part[] = [], debris: Chunk[] = [], tracers: Tracer[] = [], corpses: { x: number; z: number; a: number; s: Side; t: number }[] = [], wrecks: { g: T.Group; x: number; z: number; t: number }[] = [], view = new Map<number, UnitView>(), tint: Record<string, T.Color> = {}, FL = [0, 1].map(() => ({ x: 0, y: 0, z: 0, i: 0 })), Rn = Math.random, j2 = () => Rn() - .5;
-// jenis: 0 asap, 1 api, 2 kilat
+// kinds: 0 smoke, 1 fire, 2 flash
 const part = (k: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, c: string, a = 1, dl = 0) => { if (parts.length < PN - 4) parts.push({ k, x, y, z, vx, vy, vz, t: -dl, life, s0, s1, c: (tint[c] ??= new T.Color(c).convertSRGBToLinear()), a, r: Rn() * 6.3, w: j2() * 1.2, n: Rn() * 9 }); };
 const chunk = (x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number) => { if (debris.length < 155) debris.push({ x, y, z, vx, vy, vz, s, t: 0, r: Rn() * 6, w: j2() * 16 }); };
 const glow = (x: number, y: number, z: number, i: number) => { const f = FL[0].i < FL[1].i ? FL[0] : FL[1]; if (i > f.i) Object.assign(f, { x, y, z, i }); };
@@ -45,7 +45,7 @@ const floats: { t: string; x: number; z: number; a: number }[] = [], float = (t:
 let mid = 0;
 function say(t: string) { const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
 
-// --- posisi tiap tentara mengikuti regunya ---
+// --- soldier positions follow their squad ---
 const A = new T.Matrix4(), O = new T.Object3D(), O2 = new T.Object3D(), UP = new T.Vector3(0, 1, 0), NV3 = new T.Vector3();
 function formation(u: Unit, i: number): [number, number] { if (u.cov >= 0) { const c = Sim.SLOT[u.cov], o = u.k === 'mg' ? [0, -.95, .95][i] : (i - 2.5) * .82; return [Math.cos(c.a) * o, Math.sin(c.a) * o]; } if (u.k === 'mg') { const [r, f] = [[0, 0], [-.85, -.35], [.85, -.35]][i]; return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f]; } const r = ((i % 3) - 1) * 1.25 + (i > 2 ? .4 : 0) + Math.sin(i * 5.3 + u.id) * .16, f = (i > 2 ? -.8 : .65) + Math.cos(i * 3.7 + u.id) * .2; return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f]; }
 function world(dt: number, al: number, now: number) {

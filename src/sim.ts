@@ -1,7 +1,7 @@
-// ===== TIPE =====
+// ===== TYPES =====
 export type Kind = 'inf' | 'mg' | 'tank';
-export type Diff = 'mudah' | 'normal' | 'sulit';
-export type Side = number; // 0 pemain (biru, selatan), 1 AI (merah, utara)
+export type Diff = 'easy' | 'normal' | 'hard';
+export type Side = number; // 0 player (blue, south), 1 AI (red, north)
 export type XZ = [x: number, z: number];
 export interface Pos { x: number; z: number }
 export interface UnitCfg { n: string; cost: number; men: number; hp: number; sp: number; rng: number; see: number; build: number; r: number; dps?: number; arc?: number; set?: number }
@@ -25,7 +25,7 @@ export type Ev =
   | { k: 'spawn'; s: Side; u: Kind } | { k: 'cap'; s: Side; i: number } | { k: 'throw'; s: Side };
 export interface Point { own: number; by: number; p: number; con?: boolean }
 export interface SideState { sup: number; q: { k: Kind; t: number }[]; kill: number; lost: number; cap: number; ai: number }
-export interface Match { v: 1; rng: number; t: number; diff: Diff; hold: number; ids: number; units: Unit[]; proj: Proj[]; ev: Ev[]; over: { win: Side; t: number } | null; tick: number[]; pt: Point[]; sd: SideState[] }
+export interface Match { v: 2; rng: number; t: number; diff: Diff; hold: number; ids: number; units: Unit[]; proj: Proj[]; ev: Ev[]; over: { win: Side; t: number } | null; tick: number[]; pt: Point[]; sd: SideState[] }
 interface Config {
   W: number; H: number; dt: number; tickets: number; bleed: number; capTime: number; capR: number; popMax: number; start: number; income: number; perPoint: number;
   base: Pos[]; points: (Pos & { n: string })[]; U: Record<Kind, UnitCfg>;
@@ -33,8 +33,8 @@ interface Config {
   prone: number; pin: number; obst: Obst[]; cover: Cover[]; diff: Record<Diff, Bot & { n: string; inc: number }>;
 }
 
-// ===== DATA: semua angka balancing =====
-// Koordinat meter. x kiri-kanan, z minus = utara (markas merah), z plus = selatan (markas biru).
+// ===== DATA: all balance numbers =====
+// Metres. x is left-right, z minus = north (red base), z plus = south (blue base).
 const CFG: Config = {
   W: 60, H: 88, dt: .05, tickets: 300, bleed: .42, capTime: 7, capR: 6, popMax: 6, start: 150, income: 3.2, perPoint: .5,
   base: [{ x: 0, z: 37 }, { x: 0, z: -37 }],
@@ -45,39 +45,39 @@ const CFG: Config = {
     tank: { n: 'Tank', cost: 300, men: 1, hp: 420, sp: 6, rng: 23, see: 24, build: 12, r: 2.4 },
   },
   gren: { rng: 15, fly: 1.3, r: 3.6, dmg: 52, cd: 22 },
-  at: { rng: 10, cd: 5.5, dmg: [65, 105, 190] },          // granat antitank otomatis: depan, samping, belakang
+  at: { rng: 10, cd: 5.5, dmg: [65, 105, 190] },          // automatic anti-tank grenade: front, side, rear
   shell: { cd: 3.2, r: 3.2, dmg: 36, tank: [80, 125, 180] },
   prone: 45, pin: 90,
-  // separuh peta, sisi lain dicerminkan
+  // half the map, the other half is mirrored
   obst: [
-    { k: 'rumah', x: -10.5, z: 14, w: 2.6, d: 2.2 }, { k: 'rumah', x: 11, z: 17, w: 2.4, d: 2.6 }, { k: 'batu', x: -23.5, z: 13, w: 2.2, d: 1.8 },
-    { k: 'batu', x: 24, z: 9, w: 1.8, d: 2.2 }, { k: 'kilang', x: -8.8, z: 3.4, w: 2.3, d: 2.3 }, { k: 'bangkai', x: 4.5, z: 24, w: 1.6, d: 2.4 },
+    { k: 'house', x: -10.5, z: 14, w: 2.6, d: 2.2 }, { k: 'house', x: 11, z: 17, w: 2.4, d: 2.6 }, { k: 'rock', x: -23.5, z: 13, w: 2.2, d: 1.8 },
+    { k: 'rock', x: 24, z: 9, w: 1.8, d: 2.2 }, { k: 'derrick', x: -8.8, z: 3.4, w: 2.3, d: 2.3 }, { k: 'wreck', x: 4.5, z: 24, w: 1.6, d: 2.4 },
   ],
-  cover: [ // x, z, sudut dinding, jenis
-    [-18, 3.9, 0, 'karung'], [0, 3.9, 0, 'karung'], [18, 3.9, 0, 'karung'], [-12.6, -1.5, 1.571, 'karung'], [-24.5, 4, 1.571, 'pagar'],
-    [4.5, 11.5, 0, 'pagar'], [-3.5, 14, 0, 'pagar'], [-18, 17, 0, 'pagar'], [18, 14, 0, 'pagar'], [11.8, 6.5, .6, 'pagar'], [-3, 23, 0, 'karung'], [9, 26, 0, 'karung'],
+  cover: [ // x, z, wall angle, kind
+    [-18, 3.9, 0, 'sandbags'], [0, 3.9, 0, 'sandbags'], [18, 3.9, 0, 'sandbags'], [-12.6, -1.5, 1.571, 'sandbags'], [-24.5, 4, 1.571, 'wall'],
+    [4.5, 11.5, 0, 'wall'], [-3.5, 14, 0, 'wall'], [-18, 17, 0, 'wall'], [18, 14, 0, 'wall'], [11.8, 6.5, .6, 'wall'], [-3, 23, 0, 'sandbags'], [9, 26, 0, 'sandbags'],
   ],
   diff: {
-    mudah:  { n: 'Mudah', inc: .68, think: 4, skill: .15 },
+    easy:   { n: 'Mudah', inc: .68, think: 4, skill: .15 },
     normal: { n: 'Normal', inc: .95, think: 2, skill: .6 },
-    sulit:  { n: 'Sulit', inc: 1.2, think: 1.1, skill: 1 },
+    hard:   { n: 'Sulit', inc: 1.2, think: 1.1, skill: 1 },
   },
 };
 { const m = (a: number) => a === 0 ? 0 : a;
-  CFG.obst = CFG.obst.flatMap(o => [o, { ...o, x: m(-o.x), z: m(-o.z), k: o.k === 'rumah' ? 'tangki' : o.k }]);
+  CFG.obst = CFG.obst.flatMap(o => [o, { ...o, x: m(-o.x), z: m(-o.z), k: o.k === 'house' ? 'oiltank' : o.k }]);
   CFG.cover = CFG.cover.flatMap((c): Cover[] => [c, [m(-c[0]), m(-c[1]), c[2], c[3]]]); }
 
-// ===== SIM: logika murni, tanpa DOM. State G adalah JSON biasa =====
+// ===== SIM: pure logic, no DOM. State G is plain JSON =====
 const Sim = (() => {
   const C = CFG, U = C.U, HW = C.W / 2, HH = C.H / 2, hyp = Math.hypot;
   const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v, wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const D = (a: Pos, b: Pos) => hyp(a.x - b.x, a.z - b.z), ang = (a: Pos, b: Pos) => Math.atan2(b.x - a.x, b.z - a.z);
   const rnd = (G: Match) => { let t = G.rng = (G.rng + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-  // --- posisi cover: tiap dinding punya dua sisi ---
+  // --- cover slots: each wall has two sides ---
   const SLOT = C.cover.flatMap(([x, z, a], i): Slot[] => [1, -1].map(s => { const nx = -Math.sin(a) * s, nz = Math.cos(a) * s; return { id: i * 2 + (s < 0 ? 1 : 0), x: x + nx * 1.25, z: z + nz * 1.25, nx, nz, a }; }));
 
-  // --- grid jalan, terpisah untuk orang dan tank ---
+  // --- walk grid, separate for men and tanks ---
   const gi = (x: number, z: number) => clamp(Math.floor(x + HW), 0, C.W - 1) + clamp(Math.floor(z + HH), 0, C.H - 1) * C.W;
   const mk = (pad: number) => { const g = new Uint8Array(C.W * C.H); for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) { const x = i + .5 - HW, z = j + .5 - HH; if (Math.abs(x) > HW - 1.5 || Math.abs(z) > HH - 2 || C.obst.some(o => Math.abs(x - o.x) < o.w + pad && Math.abs(z - o.z) < o.d + pad)) g[i + j * C.W] = 1; } return g; };
   const GRID = { inf: mk(.7), tank: mk(1.7) } as Record<Kind, Uint8Array>; GRID.mg = GRID.inf;
@@ -101,11 +101,11 @@ const Sim = (() => {
     const pts: XZ[] = [[x1, z1]]; for (let c = from[e]; c !== s && c >= 0; c = from[c]) pts.push([c % W + .5 - HW, (c / W | 0) + .5 - HH]); pts.reverse();
     const out: XZ[] = []; let px = x0, pz = z0; for (let i = 0; i < pts.length;) { let j = pts.length - 1; while (j > i && !clear(g, px, pz, ...pts[j])) j--; out.push(pts[j]);[px, pz] = pts[j]; i = j + 1; } return out;
   }
-  function los(a: Pos, b: Pos) { for (const o of C.obst) { if (o.k === 'bangkai') continue; let t0 = 0, t1 = 1, ok = true; for (const [p, q, c, h] of [[a.x, b.x, o.x, o.w - .2], [a.z, b.z, o.z, o.d - .2]]) { const d = q - p; if (Math.abs(d) < 1e-6) { if (Math.abs(p - c) > h) { ok = false; break; } continue; } let u = (c - h - p) / d, v = (c + h - p) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; } } if (ok) return false; } return true; }
+  function los(a: Pos, b: Pos) { for (const o of C.obst) { if (o.k === 'wreck') continue; let t0 = 0, t1 = 1, ok = true; for (const [p, q, c, h] of [[a.x, b.x, o.x, o.w - .2], [a.z, b.z, o.z, o.d - .2]]) { const d = q - p; if (Math.abs(d) < 1e-6) { if (Math.abs(p - c) > h) { ok = false; break; } continue; } let u = (c - h - p) / d, v = (c + h - p) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; } } if (ok) return false; } return true; }
 
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean): Match {
-    const G: Match = { v: 1, rng: seed | 0, t: 0, diff, hold: guide ? 1 : 0, ids: 1, units: [], proj: [], ev: [], over: null, tick: [C.tickets, C.tickets],
+    const G: Match = { v: 2, rng: seed | 0, t: 0, diff, hold: guide ? 1 : 0, ids: 1, units: [], proj: [], ev: [], over: null, tick: [C.tickets, C.tickets],
       pt: C.points.map(() => ({ own: -1, by: -1, p: 0 })), sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0 })) };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
     return G;
@@ -116,10 +116,10 @@ const Sim = (() => {
   }
   const men = (u: Unit) => Math.max(0, Math.ceil(u.hp / U[u.k].hp * U[u.k].men - .001)), get = (G: Match, id: number) => G.units.find(u => u.id === id);
   const count = (G: Match, s: Side) => G.units.filter(u => u.s === s).length + G.sd[s].q.length;
-  const can = (G: Match, s: Side, k: Kind) => count(G, s) >= C.popMax ? 'Pasukan penuh' : G.sd[s].sup < U[k].cost ? 'Pasokan kurang' : '';
+  const can = (G: Match, s: Side, k: Kind) => count(G, s) >= C.popMax ? 'full' : G.sd[s].sup < U[k].cost ? 'poor' : '';
   function buy(G: Match, s: Side, k: Kind) { if (can(G, s, k)) return false; G.sd[s].sup -= U[k].cost; G.sd[s].q.push({ k, t: U[k].build }); return true; }
 
-  // slot cover kosong terdekat dari titik tujuan
+  // nearest free cover slot to the target point
   function slotNear(G: Match, u: Unit, x: number, z: number, r: number, facing?: number) {
     let best: Slot | null = null, m = r; for (const q of SLOT) { if (G.units.some(o => o.id !== u.id && (o.cov === q.id || o.goal === q.id)) || !free(GRID.inf, q.x, q.z)) continue; let d = hyp(q.x - x, q.z - z); if (facing !== undefined) d += (Math.sin(facing) * -q.nx + Math.cos(facing) * -q.nz) < .3 ? 4 : 0; if (d < m) { m = d; best = q; } } return best;
   }
@@ -146,7 +146,7 @@ const Sim = (() => {
     for (const u of G.units) { const d = hyp(u.x - x, u.z - z); if (u.s === s || d > r + (u.k === 'tank' ? 1.2 : .4)) continue; const q = 1 - .6 * Math.min(1, d / r); if (u.k === 'tank') hurt(G, u, tankDmg * q, f); else hurt(G, u, dmg * q, f, sup, pierce); }
   }
 
-  // --- satu langkah simulasi ---
+  // --- one simulation step ---
   function step(G: Match) {
     if (G.over) return; const dt = C.dt; G.t += dt; const tk = Math.round(G.t / dt);
     for (const s of [0, 1]) {
@@ -158,7 +158,7 @@ const Sim = (() => {
     for (const u of G.units) if (u.hp > 0) unit(G, u, dt, tk);
     for (const p of G.proj) if ((p.t -= dt) <= 0) { if (p.k === 'at') { const u = get(G, p.id); if (u) { const h = armor(u, p.f); hurt(G, u, C.at.dmg[h], p.f); G.ev.push({ k: 'boom', x: u.x, z: u.z, r: 1.6, hit: h }); } } else blast(G, p.s, p.x, p.z, C.gren.r, C.gren.dmg, 30, 70, 1); }
     G.proj = G.proj.filter(p => p.t > 0); G.units = G.units.filter(u => u.hp > 0);
-    // markas menembak penyerang
+    // the base shoots attackers
     if (tk % 5 === 0) for (const s of [0, 1]) { const b = C.base[s], e = G.units.filter(u => u.s !== s && D(u, b) < 17).sort((a, c) => D(a, b) - D(c, b))[0]; if (e) { hurt(G, e, e.k === 'tank' ? 9 : 6, b, 6); G.ev.push({ k: 'shot', s, w: 'mg', x: b.x, z: b.z, X: e.x, Z: e.z, h: 4 }); } }
     G.pt.forEach((p, i) => {
       const c = C.points[i], on = [0, 1].map(s => G.units.some(u => u.s === s && u.k !== 'tank' && u.st !== 'retreat' && D(u, c) < C.capR)); p.con = on[0] && on[1];
@@ -182,18 +182,18 @@ const Sim = (() => {
     if (G.t - u.sh > 1.2) u.sup = Math.max(0, u.sup - 17 * dt);
     const pinned = u.sup >= C.pin && u.st !== 'retreat', prone = u.sup >= C.prone && u.st !== 'retreat';
     if (D(u, b) < 10 && G.t - u.hit > 2.5 && u.hp < S.hp && G.sd[u.s].sup > 1) { const h = (u.k === 'tank' ? 16 : 9) * dt; u.hp = Math.min(S.hp, u.hp + h); G.sd[u.s].sup -= h * .25; }
-    // perintah serang dan granat: dekati dulu kalau belum terjangkau
+    // attack and grenade orders: get in range first
     if (u.focus && !get(G, u.focus)) u.focus = 0;
     if (u.want) { const [x, z] = u.want, q = { x, z }; if (D(u, q) <= C.gren.rng) { if (!pinned) { G.proj.push({ k: 'gren', s: u.s, t: C.gren.fly, T: C.gren.fly, x, z, fx: u.x, fz: u.z }); G.ev.push({ k: 'throw', s: u.s }); u.gcd = C.gren.cd; u.want = null; if (u.st === 'move') { u.path = []; u.goal = -1; u.st = 'idle'; } } } else if ((u.rp = (u.rp || 0) - dt) <= 0) { u.rp = 1; u.path = path(u.k, u.x, u.z, x, z); u.st = 'move'; u.cov = -1; u.goal = -1; } }
     else if (u.focus && (u.rp = (u.rp || 0) - dt) <= 0) { u.rp = .6; const e = get(G, u.focus)!, near = u.k === 'inf' ? (e.k === 'inf' ? 13 : 8) : S.rng * .8, seen = e.vis && D(u, e) < near && los(u, e); if (seen) { if (u.st === 'move') { u.st = 'idle'; u.path = []; u.goal = -1; } } else if (!(u.k === 'mg' && u.set > 0 && e.vis && D(u, e) < S.rng && los(u, e))) { u.path = path(u.k, u.x, u.z, e.x, e.z); u.st = 'move'; u.cov = -1; u.goal = -1; u.set = 0; } }
-    // gerak
+    // movement
     if (u.path.length && !pinned) {
       const [x, z] = u.path[0], d = hyp(x - u.x, z - u.z), h = Math.atan2(x - u.x, z - u.z); let sp = S.sp * (u.st === 'retreat' ? 1.55 : prone ? .35 : 1);
       if (u.k === 'tank') { let q = wrap(h - u.a); const rev = Math.abs(q) > 2 && d < 14 && u.path.length === 1; if (rev) q = wrap(q + Math.PI); u.a = wrap(u.a + clamp(q, -1.9 * dt, 1.9 * dt)); if (Math.abs(q) > .5) sp *= .15; if (rev) sp *= -.7; const m = Math.min(Math.abs(sp) * dt, d) * Math.sign(sp); if (Math.abs(q) < 1.2) { if (d < 1) { u.x += (x - u.x) / (d || 1) * Math.abs(m); u.z += (z - u.z) / (d || 1) * Math.abs(m); } else { u.x += Math.sin(u.a) * m; u.z += Math.cos(u.a) * m; } } }
       else { const m = Math.min(sp * dt, d); u.a = wrap(u.a + clamp(wrap(h - u.a), -9 * dt, 9 * dt)); if (d > 0) { u.x += (x - u.x) / d * m; u.z += (z - u.z) / d * m; } }
       if (hyp(x - u.x, z - u.z) < (u.k === 'tank' ? .9 : .15)) { u.path.shift(); if (!u.path.length) { if (u.goal >= 0) { u.cov = u.goal; const q = SLOT[u.cov]; u.a = Math.atan2(-q.nx, -q.nz); } else if (u.k === 'mg') u.a = homeFace(u.s); u.goal = -1; u.st = 'idle'; } }
     }
-    // jaga jarak antar regu
+    // keep squads apart
     if (u.cov < 0 || u.st === 'move') for (const o of G.units) if (o !== u && o.hp > 0) { const d = D(u, o), r = (S.r + U[o.k].r) * .8; if (d < r && d > .01) { const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? .3 : .12), nx = u.x + (u.x - o.x) / d * p, nz = u.z + (u.z - o.z) / d * p; if (free(GRID[u.k], nx, nz)) { u.x = nx; u.z = nz; } } }
     if (u.st === 'retreat') { u.tgt = 0; return; }
     const moving = u.st === 'move'; if (tk % 5 === u.id % 5) { const e = pick(G, u); u.tgt = e ? e.id : 0; }
@@ -213,7 +213,7 @@ const Sim = (() => {
     }
   }
 
-  // --- AI: dipakai musuh, dan kedua pihak saat uji otomatis ---
+  // --- AI: used by the enemy, and by both sides in automated tests ---
   function ai(G: Match, s: Side, o: Bot) {
     const sd = G.sd[s], mine = G.units.filter(u => u.s === s), foe = G.units.filter(u => u.s !== s && u.vis), nk = (k: Kind) => mine.filter(u => u.k === k).length + sd.q.filter(q => q.k === k).length;
     if (G.t >= sd.ai) {

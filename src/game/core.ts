@@ -11,6 +11,6 @@ const scene = new T.Scene(), cam3 = new T.PerspectiveCamera(50, 1, 4, 430), cam 
 if (!ren.capabilities.isWebGL2) { $('b1').textContent = 'Grafis ini butuh WebGL 2. Coba browser lain.'; throw new Error('webgl2'); }
 const sun = new T.DirectionalLight(new T.Color(1, .8, .56), 3.1); sun.castShadow = true; scene.add(sun, sun.target); sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { near: 10, far: 170 }); ren.shadowMap.enabled = true; ren.shadowMap.type = T.BasicShadowMap;
 const AUTO = matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700 ? 'mid' : 'high' as Tier;
-const V = new T.Vector3(); // vektor sementara, isinya berubah tiap dipakai
+const V = new T.Vector3(); // scratch vector, overwritten by every use
 
 export { clamp, lerp, hyp, TAU, ren, scene, AUTO, C, rr, U, sun, cam3, V, cam, $, wrap, SC, KS };

@@ -1,5 +1,5 @@
 {
- "mesin": "4 CPU, SwiftShader (tanpa GPU), 640x360",
+ "machine": "4 CPU, SwiftShader (no GPU), 640x360",
  "low": {
   "drawCalls": 207,
   "triangles": 531757,

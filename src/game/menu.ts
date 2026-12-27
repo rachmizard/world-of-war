@@ -12,7 +12,7 @@ import { size } from './camera.ts';
 import { hud } from './hud.ts';
 import { showGuide } from './tutorial.ts';
 
-// --- perintah menu. Tampilannya di src/ui/Menu.tsx, mengikuti app.mode ---
+// --- menu actions. src/ui/Menu.tsx shows the menu that fits app.mode ---
 function setDiff(d: Diff) { app.diff = d; store.set('diff', d); }
 function setGfx(k: Tier | 'auto') { if (k === 'auto') store.set('auto', null); app.gset = k; store.set('gfx', k); app.qual = 1; app.slow = 1 / 50; app.warm = 0; setQ(k === 'auto' ? AUTO : k); size(); }
 function mute() { app.muted = !app.muted; store.set('mute', app.muted); wake(); }
@@ -21,7 +21,7 @@ function clearView() { for (const v of view.values()) if (v.g) scene.remove(v.g)
 function begin(g: boolean) { wake(); clearView(); app.G = Sim.newGame(Math.random() * 1e9 | 0, app.diff, g); app.sel.clear(); app.aim = false; app.tips.clear(); app.tipEnd = 0; app.step = g ? 0 : -1; app.stepT = 0; play(); cam.x = 0; cam.z = 24; cam.h = 42; ui.setState({ msgs: [], guide: null }); if (g) showGuide(); }
 function play() { app.mode = 'play'; hud(); fogPaint(); }
 function pause() { app.mode = 'pause'; }
-// Menu utama, dengan match bot lawan AI sebagai latar
+// Main menu, with a bot against AI match behind it
 function demo() { clearView(); app.mode = 'menu'; app.G = Sim.newGame(Math.random() * 1e9 | 0, 'normal', 0); cam.h = 34; fogPaint(); }
 function finish() { hud(); const { over, diff, sd: [s] } = app.G, win = over!.win === 0; ui.setState({ mode: 'over', end: { win, diff, t: over!.t, kill: s.kill, lost: s.lost, cap: s.cap } }); tone(win ? [392, 523, 659, 784] : [392, 330, 262]); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'play') pause(); });

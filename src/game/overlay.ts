@@ -5,7 +5,7 @@ import { floats, view, vis } from './fx.ts';
 import { dpr, g2, scr, vh, vw } from './camera.ts';
 import { STEP } from './steps.ts';
 
-// --- gambar bantu di atas 3D ---
+// --- helpers drawn over the 3D view ---
 const IC = { inf: new Path2D('M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'), mg: new Path2D('M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z'), tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'), sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z') };
 const ring = (x: number, z: number, r: number, a0 = 0, a1 = TAU, pie?: boolean) => { g2.beginPath(); if (pie) g2.lineTo(...scr(x, 0, z)); const n = 28; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; g2.lineTo(...scr(x + Math.sin(a) * r, 0, z + Math.cos(a) * r)); } if (pie) g2.closePath(); };
 const txt = (t: string, x: number, y: number, c: string, s = 14) => { g2.font = `600 ${s}px "Saira Semi Condensed",Arial,sans-serif`; g2.textAlign = 'center'; g2.lineWidth = 3.5; g2.strokeStyle = '#141a0ed0'; g2.strokeText(t, x, y); g2.fillStyle = c; g2.fillText(t, x, y); };
