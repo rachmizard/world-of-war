@@ -1,15 +1,15 @@
-// Patokan simulasi untuk migrasi: sidik jari state G harus sama persis bit demi bit.
-// `bun run baseline:sim` membandingkan, tambah `--update` untuk menulis ulang.
+// Simulation baseline for the migration: fingerprints of state G must match bit for bit.
+// `bun run baseline:sim` compares, add `--update` to rewrite.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CFG, Sim, type Diff } from '../../src/sim.ts';
 
-if (process.versions.bun) { console.error('Jalankan dengan Node: pembulatan angka di Bun beda dari Chrome.'); process.exit(1); }
+if (process.versions.bun) { console.error('Run this with Node: Bun rounds numbers differently from Chrome.'); process.exit(1); }
 const file = fileURLToPath(new URL('sim.json', import.meta.url)), update = process.argv.includes('--update');
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 
-// Bot lawan AI. Kejadian (G.ev) ikut dihitung karena tampilan bergantung padanya.
+// Bot against AI. Events (G.ev) count too, because the view depends on them.
 function trace(seed: number, diff: Diff) {
   const G = Sim.newGame(seed, diff, 0), marks: string[] = []; let ev = createHash('sha256');
   for (let n = 1; !G.over && G.t < 1200; n++) {
@@ -22,14 +22,14 @@ function trace(seed: number, diff: Diff) {
 type Trace = ReturnType<typeof trace>; type Prints = { cfg: string; runs: Record<string, Trace> };
 const now: Prints = { cfg: hash(CFG), runs: {} };
 for (const diff of Object.keys(CFG.diff) as Diff[]) for (const seed of [1, 7919, 424242, 987654321]) now.runs[`${diff}/${seed}`] = trace(seed, diff);
-if (update) { writeFileSync(file, JSON.stringify(now, null, 1) + '\n'); console.log('sim.json ditulis, Node ' + process.version); process.exit(0); }
-if (!existsSync(file)) { console.error('sim.json belum ada. Jalankan dengan --update.'); process.exit(1); }
+if (update) { writeFileSync(file, JSON.stringify(now, null, 1) + '\n'); console.log('sim.json written, Node ' + process.version); process.exit(0); }
+if (!existsSync(file)) { console.error('sim.json is missing. Run with --update.'); process.exit(1); }
 
 const old: Prints = JSON.parse(readFileSync(file, 'utf8')); let bad = 0;
-if (old.cfg !== now.cfg) { bad++; console.error('BEDA  CFG'); }
+if (old.cfg !== now.cfg) { bad++; console.error('DIFF  CFG'); }
 for (const k of new Set([...Object.keys(old.runs), ...Object.keys(now.runs)])) {
   const a: Trace | undefined = old.runs[k], b: Trace | undefined = now.runs[k]; if (JSON.stringify(a) === JSON.stringify(b)) continue; bad++;
   const i = a && b ? a.marks.findIndex((m, j) => m !== b.marks[j]) : -1;
-  console.error(`BEDA  ${k}` + (i >= 0 ? `, mulai sebelum detik ${(i + 1) * 30}` : ''));
+  console.error(`DIFF  ${k}` + (i >= 0 ? `, starts before second ${(i + 1) * 30}` : ''));
 }
-console.log(bad ? `${bad} perbedaan` : `Sama persis: ${Object.keys(now.runs).length} match`); process.exit(bad ? 1 : 0);
+console.log(bad ? `${bad} differences` : `Identical: ${Object.keys(now.runs).length} matches`); process.exit(bad ? 1 : 0);

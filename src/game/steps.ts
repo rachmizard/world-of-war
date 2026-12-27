@@ -3,9 +3,9 @@ import { C, hyp } from './core.ts';
 import { app } from './state.ts';
 import type { Kind, Pos, Unit } from '../sim.ts';
 
-// --- panduan dan tip ---
+// --- guide and tips ---
 const mine = (k?: Kind) => app.G.units.filter(u => !u.s && (!k || u.k === k)), nearP = (u: Unit, i: number, r = 7) => Sim.D(u, C.points[i]) < r, toP = (u: Unit, i: number) => nearP(u, i) || u.path.length && hyp(u.path.at(-1)![0] - C.points[i].x, u.path.at(-1)![1] - C.points[i].z) < 7;
-// at: tempat yang ditunjuk panah, el: tombol beli yang berkedip, ok: syarat lanjut, time: lanjut setelah sekian detik
+// at: the place the arrow points to, el: the buy button that blinks, ok: condition to continue, time: continue after this many seconds
 interface Step { t: string; at?: () => Pos | undefined; el?: Kind; ok?: () => unknown; time?: number; go?: number }
 const STEP: Step[] = [
   { t: 'Ketuk regu infanterimu.', at: () => mine('inf')[0], ok: () => mine('inf').some(u => app.sel.has(u.id)) },

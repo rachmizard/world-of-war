@@ -1,7 +1,7 @@
-diam lawan mudah               menang 0% durasi mnt p10/50/90 4.2/4.2/4.2 kill/lost 0.0 0.0 prone 0 rusak 0
-pemula (4s) lawan mudah        menang 83% durasi mnt p10/50/90 4.8/5.2/6.7 kill/lost 7.4 3.4 prone 125 rusak 0
-pemula (4s) lawan normal       menang 8% durasi mnt p10/50/90 4.6/5.2/5.6 kill/lost 1.5 9.9 prone 106 rusak 0
-sedang (2s) lawan normal       menang 42% durasi mnt p10/50/90 4.8/5.2/8.0 kill/lost 6.3 7.2 prone 125 rusak 0
-jago (1s) lawan normal         menang 100% durasi mnt p10/50/90 4.6/5.2/7.1 kill/lost 9.7 1.9 prone 111 rusak 0
-jago (1s) lawan sulit          menang 38% durasi mnt p10/50/90 4.9/5.9/10.3 kill/lost 7.5 8.7 prone 102 rusak 0
-sedang (2s) lawan sulit        menang 0% durasi mnt p10/50/90 4.7/5.2/6.4 kill/lost 2.0 10.1 prone 92 rusak 0
+idle vs easy                   wins 0% minutes p10/50/90 4.2/4.2/4.2 kill/lost 0.0 0.0 prone 0 broken 0
+novice (4s) vs easy            wins 83% minutes p10/50/90 4.8/5.2/6.7 kill/lost 7.4 3.4 prone 125 broken 0
+novice (4s) vs normal          wins 8% minutes p10/50/90 4.6/5.2/5.6 kill/lost 1.5 9.9 prone 106 broken 0
+average (2s) vs normal         wins 42% minutes p10/50/90 4.8/5.2/8.0 kill/lost 6.3 7.2 prone 125 broken 0
+expert (1s) vs normal          wins 100% minutes p10/50/90 4.6/5.2/7.1 kill/lost 9.7 1.9 prone 111 broken 0
+expert (1s) vs hard            wins 38% minutes p10/50/90 4.9/5.9/10.3 kill/lost 7.5 8.7 prone 102 broken 0
+average (2s) vs hard           wins 0% minutes p10/50/90 4.7/5.2/6.4 kill/lost 2.0 10.1 prone 92 broken 0

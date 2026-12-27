@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { TAU, clamp, hyp, lerp, ren, scene } from './core.ts';
 
-// ===== MESIN GRAFIS =====
-// Tingkat grafis. sq bayangan, ao/fog jumlah sampel, refl skala pantulan, bloom jumlah tingkat
+// ===== GRAPHICS ENGINE =====
+// Graphics tiers. sq shadows, ao/fog sample counts, refl reflection scale, bloom level count
 const QS = {
   low:  { n: 'Ringan', pr: 1,    sh: 1024, sq: 0, tri: 0, msaa: 0, ao: 0,  fog: 0,  refl: 0,   every: 1, bloom: 3, grass: 1500 },
   mid:  { n: 'Sedang', pr: 1.5,  sh: 1536, sq: 1, tri: 0, msaa: 0, ao: 6,  fog: 7,  refl: .4,  every: 2, bloom: 4, grass: 5000 },
@@ -11,7 +11,7 @@ const QS = {
 const WY = -.45, SUN = new T.Vector3(-.62, .6, -.4).normalize(), SUNC = new T.Color(1, .8, .56);
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-// --- noise prosedural di GLSL ---
+// --- procedural noise in GLSL ---
 const SST = 'float sst(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}\n';
 const NOISE = SST + `
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -23,7 +23,7 @@ const CAUS = `
 float caus(vec2 p,float t){float c=0.;mat2 r=mat2(.8,.6,-.6,.8);vec2 q=p;for(int i=0;i<3;i++){q=r*q*1.25+vec2(sin(t*.7+q.y*1.7),cos(t*.6+q.x*1.9))*.42;float a=1.-abs(sin(q.x+t*.35)*sin(q.y-t*.3));c+=pow(a,7.);}return c*.62;}
 `;
 
-// --- bayangan matahari lembut: makin jauh dari benda, makin kabur (PCSS) ---
+// --- soft sun shadows: blurrier farther from the object (PCSS) ---
 {
   let s = T.ShaderChunk.shadowmap_pars_fragment; const a = s.indexOf('float getShadow('), b = s.indexOf('if ( frustumTest ) {', a), c = s.indexOf('return shadow;', b);
   s = s.slice(0, a) + `
@@ -43,8 +43,8 @@ float pcss(sampler2D m,vec3 c,float u){
   T.ShaderChunk.shadowmap_pars_fragment = s;
 }
 
-// --- tekstur detail prosedural: normal (RG), kekasaran (B), rongga (A) ---
-// lapisan: 0 rumput, 1 tanah, 2 pasir, 3 batu, 4 logam, 5 kain, 6 kayu, 7 daun, 8 air, 9 genteng. LSC skala tiap lapisan
+// --- procedural detail textures: normal (RG), roughness (B), cavity (A) ---
+// layers: 0 grass, 1 soil, 2 sand, 3 stone, 4 metal, 5 cloth, 6 wood, 7 leaf, 8 water, 9 roof tile. LSC is the scale of each layer
 const LSC = [.42, .3, .22, .4, .55, 1.5, .7, 1.1, .12, .62];
 const detail = (() => {
   const N = 256, L = 10, out = new Uint8Array(N * N * 4 * L), H = new Float32Array(N * N), Q = new Float32Array(N * N);
@@ -52,7 +52,7 @@ const detail = (() => {
   const tn = (u: number, v: number, px: number, py: number, s: number) => { const x = u * px, y = v * py, i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const a = i % px, b = (i + 1) % px, c = j % py, d = (j + 1) % py; return lerp(lerp(hs(a, c, s), hs(b, c, s), f), lerp(hs(a, d, s), hs(b, d, s), f), g); };
   const fbm = (u: number, v: number, p: number, s: number, o = 4) => { let r = 0, a = .5, t = 0; for (let i = 0; i < o; i++) { r += a * tn(u, v, p, p, s + i); t += a; a *= .5; p *= 2; } return r / t; };
   const worley = (u: number, v: number, p: number, s: number) => { const x = u * p, y = v * p, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9; for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const cx = i + dx, cy = j + dy, wx = (cx + p) % p, wy = (cy + p) % p, d = hyp(cx + hs(wx, wy, s) - x, cy + hs(wx, wy, s + 9) - y); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return [a, b]; };
-  // tiap lapisan: [tinggi 0..1, kekasaran 0..1]
+  // each layer: [height 0..1, roughness 0..1]
   const F: ((u: number, v: number) => [number, number])[] = [
     (u, v) => { const h = fbm(u, v, 24, 1, 3) * .6 + tn(u, v, 90, 34, 5) * .4; return [h, .62 - h * .2]; },
     (u, v) => { const w = worley(u, v, 26, 11), p = smooth(.34, .08, w[0]) * smooth(.45, .75, tn(u, v, 11, 11, 3)); const h = fbm(u, v, 7, 13, 6) * .94 + p * .06; return [h * .9 + tn(u, v, 120, 120, 17) * .1, .66 - p * .1]; },
@@ -72,14 +72,14 @@ const detail = (() => {
   const t = new T.DataTexture2DArray(out, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 })();
 
-// uniform bersama
+// shared uniforms
 const UU: Record<string, T.IUniform> = { uT: { value: 0 }, uDet: { value: detail }, uSc: { value: LSC }, uFl: { value: [new T.Vector4(), new T.Vector4()] }, uSunC: { value: SUNC.clone().multiplyScalar(3.1) }, uMask: { value: null }, uStamp: { value: null }, uRefl: { value: null }, uRM: { value: new T.Matrix4() }, uRon: { value: 0 } };
-const mats: T.MeshStandardMaterial[] = []; // material yang ikut berubah saat tingkat grafis berubah
+const mats: T.MeshStandardMaterial[] = []; // materials that change with the graphics tier
 const FRAG0 = `
 precision highp sampler2DArray;
 uniform sampler2DArray uDet;uniform float uT,uSc[10];uniform vec4 uFl[2];uniform vec3 uSunC;varying vec3 vWP;
 ${NOISE}${CAUS}`;
-// cahaya tambahan setelah BRDF: tembus cahaya (SSS), rim Fresnel, kilat ledakan
+// extra light after the BRDF: translucency (SSS), Fresnel rim, explosion flash
 const LIT = `
 { vec3 V=geometry.viewDir,Ls=directLight.direction;vec3 sc=mix(uSunC,directLight.color,.8);
   #ifdef SSS
@@ -91,7 +91,7 @@ const LIT = `
   vec3 nW=inverseTransformDirection(normal,viewMatrix);
   for(int i=0;i<2;i++){vec3 d=uFl[i].xyz-vWP;float a=uFl[i].w/(1.+dot(d,d)*.22);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.52,.18)*a*(.25+.75*saturate(dot(nW,normalize(d))));}
 }`;
-// material serbaguna: lapisan tekstur, kekasaran, logam, dan SSS datang dari tiap titik model
+// general material: texture layer, roughness, metalness and SSS come from each model vertex
 interface UberOpt { two?: number; env?: number; rim?: number; wind?: number; sss?: number; mud?: number; rust?: number }
 function uber(o: UberOpt = {}) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.two ? T.DoubleSide : T.FrontSide, envMapIntensity: o.env ?? .85 }); if (o.two) m.shadowSide = T.DoubleSide;
@@ -136,7 +136,7 @@ function uber(o: UberOpt = {}) {
   };
   m.customProgramCacheKey = () => 'uber' + JSON.stringify(o); mats.push(m); return m;
 }
-// tanah: rumput, tanah, pasir dicampur dengan noise, lalu basah dan caustics di dekat air
+// ground: grass, soil and sand mixed by noise, then wetness and caustics near water
 function groundMat() {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .75 }); m.defines!.RIM = '.02';
   m.onBeforeCompile = s => {
@@ -167,7 +167,7 @@ function groundMat() {
   m.customProgramCacheKey = () => 'ground'; mats.push(m); return m;
 }
 
-// --- langit: dipakai untuk pantulan dan cahaya sekitar ---
+// --- sky: used for reflections and ambient light ---
 const SKYF = `
 vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(1.05,.74,.46),vec3(.30,.47,.74),pow(sst(0.,.75,h),.55));vec3 s=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float k=max(dot(d,s),0.);
   c+=vec3(1.,.62,.3)*(pow(k,6.)*.45+pow(k,60.)*1.2);vec2 q=d.xz/(h+.18)*1.4+t*.012;float n=sst(.46,.78,fb(q));c=mix(c,mix(vec3(.62,.60,.62),vec3(1.5,1.2,.92),pow(k,2.)*.7+.3),n*.8*sst(.02,.2,h));return d.y<0.?mix(c,vec3(.16,.15,.09),sst(0.,-.15,d.y)):c;}
@@ -175,7 +175,7 @@ vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(1.05,.74,.46),vec3(
 const skyM = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uT: UU.uT }, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vD;uniform float uT;${NOISE}${SKYF}void main(){gl_FragColor=vec4(sky(normalize(vD),uT),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}` }));
 skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = new T.PMREMGenerator(ren); scene.environment = g.fromScene(e, 0, .1, 900).texture; g.dispose(); scene.add(skyM); }
 
-// --- air: Fresnel, pantulan planar, serapan kedalaman, buih ---
+// --- water: Fresnel, planar reflection, depth absorption, foam ---
 const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
   vertexShader: 'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
   fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
@@ -190,7 +190,7 @@ const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, bl
     float al=clamp(ab+F,0.,1.);vec3 col=body*ab*(1.-F)*1.6+rf*F+uSunC*sp*.7;
     fo=clamp(fo,0.,.92);col=mix(col,vec3(1.15,1.08,.98),fo);al=mix(al,1.,fo);float ed=sst(0.,.035,vD);gl_FragColor=vec4(col*ed,al*ed); }` });
 
-// --- partikel: asap diberi cahaya, api dan kilat memancar (HDR) ---
+// --- particles: smoke is lit, fire and flashes emit (HDR) ---
 const PN = 460, pGeo = new T.InstancedBufferGeometry(); pGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pGeo.setIndex([0, 1, 2, 0, 2, 3]);
 const pA = ['iP', 'iC', 'iR'].map(n => { const a = new T.InstancedBufferAttribute(new Float32Array(PN * 4), 4); a.setUsage(T.DynamicDrawUsage); pGeo.setAttribute(n, a); return a; });
 const partM = new T.Mesh(pGeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
@@ -202,7 +202,7 @@ const partM = new T.Mesh(pGeo, new T.ShaderMaterial({ transparent: true, depthWr
     else{float a=pow(1.-r,2.2)*vC.a;gl_FragColor=vec4(vC.rgb*a*6.,0.);} }` }));
 partM.frustumCulled = false; partM.renderOrder = 5; scene.add(partM);
 
-// --- cap dinamis di tanah: gosong ledakan (R) dan jejak tank (G) ---
+// --- dynamic stamps on the ground: blast scorch (R) and tank tracks (G) ---
 const stampRT = new T.WebGLRenderTarget(720, 1056, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), stampS = new T.Scene(), stampC = new T.OrthographicCamera(-30, 30, 44, -44, -1, 1), stampQ: number[][] = []; UU.uStamp.value = stampRT.texture;
 const stampM = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.MaxEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: { k: { value: 0 }, s: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform float k,s;${NOISE}void main(){float a;if(k<.5){float r=length(v),t=atan(v.y,v.x);a=sst(1.,.42,r+(fb(vec2(cos(t),sin(t))*2.6+s+r)-.45)*.9);gl_FragColor=vec4(a,0.,0.,a);}else{a=sst(1.,.7,abs(v.x))*sst(1.,.6,abs(v.y))*(.62+.38*step(.5,fract(v.y*1.5+s)));gl_FragColor=vec4(0.,a,0.,a);}}` })); m.visible = false; m.frustumCulled = false; stampS.add(m); return m; });
 const stamp = (k: number, x: number, z: number, w: number, h: number, a = 0) => { if (stampQ.length < 200) stampQ.push([k, x, z, w, h, a]); };

@@ -17,7 +17,7 @@ Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zus
 - `#gl`, `#ov` and the SVG icons stay in `src/index.html`, outside React.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.
 - Sim is deterministic: use `rnd(G)` for randomness and `G.t` for time. `Math.random` and `performance.now` belong to the view.
-- `G` is plain JSON, because `main.ts` snapshots and restores it. Restore accepts only `G.v === 1`; bump both places when the state shape changes.
+- `G` is plain JSON, because `main.ts` snapshots and restores it. Restore accepts only `G.v === 2`; bump both places when the state shape changes.
 - All balance numbers go in `CFG`. `CFG.obst` and `CFG.cover` list half the map; the other half is mirrored from them.
 
 ### Modules in `src/game/`
@@ -31,13 +31,13 @@ Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zus
 - Side `0` = player, blue, south (`z+`). Side `1` = AI, red, north (`z-`).
 - Units are metres and seconds. Angles are `atan2(dx, dz)`: `0` faces `z+`.
 - Three.js is **r128** (`three@0.128.0`, bundled). Check APIs against r128; current docs differ (`outputEncoding`, `WebGLMultisampleRenderTarget`).
-- UI text, comments and README are in Indonesian. Keep the existing dense style.
+- Code is in English: names, data keys, comments, test names and output. Text that players see and the READMEs are in Indonesian. Keep the existing dense style.
 
 ## Verify
 
-- Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `rusak` (NaN or out-of-bounds units) must be `0`.
-- Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Sama persis`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
-- View change: run `bun run baseline:visual` (about 5 min; add `gambar -g "low tank"` for one scene, `kontrol` for controls). Setup and notes: `tests/baseline/README.md`.
+- Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `broken` (NaN or out-of-bounds units) must be `0`.
+- Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Identical`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
+- View change: run `bun run baseline:visual` (about 5 min; add `scenes -g "low tank"` for one scene, `controls` for controls). Setup and notes: `tests/baseline/README.md`.
 - Migration to React + React Three Fiber is in progress. Write migrated code in TypeScript. Compare every phase with `tests/baseline/`.
 
 ## Agent skills

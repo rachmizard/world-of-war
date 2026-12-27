@@ -5,14 +5,14 @@ import type { Tier } from './state.ts';
 import { NOISE, QS, SST, UU, WY, mats, skyM, stampRun } from './materials.ts';
 import { fogT, grassI, groundM, waterM } from './world.ts';
 
-// --- pasca-render ---
+// --- post-processing ---
 const HF = ren.extensions.get('EXT_color_buffer_float') || ren.extensions.get('EXT_color_buffer_half_float') ? T.HalfFloatType : T.UnsignedByteType;
 const qS = new T.Scene(), qC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; qS.add(quad);
 const fsm = (u: Record<string, T.IUniform>, f: string, x?: T.ShaderMaterialParameters) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;\n' + f, ...x });
 const pass = (m: T.Material, t: T.WebGLRenderTarget | null) => { quad.material = m; ren.setRenderTarget(t); ren.render(qS, qC); };
 const PU: Record<string, T.IUniform> = { tS: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tF: { value: null }, tSh: { value: null }, uSM: { value: new T.Matrix4() }, uIVP: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector2() }, uFow: { value: 0 }, uAOn: { value: 1 }, uProj: { value: 1 }, uT: UU.uT, uSunC: UU.uSunC, uBl: { value: 1 } };
 const WPOS = 'uniform sampler2D tD;uniform mat4 uIVP;uniform vec3 uCam;vec3 wpos(vec2 u,float d){vec4 q=uIVP*vec4(vec3(u,d)*2.-1.,1.);return q.xyz/q.w;}\n';
-// AO layar + kabut volumetrik dengan berkas cahaya, setengah resolusi
+// screen AO + volumetric fog with light shafts, half resolution
 const aoMat = fsm(PU, `#include <packing>
 ${NOISE}${WPOS}uniform sampler2D tSh;uniform mat4 uSM;uniform float uT,uProj;uniform vec2 uPx;
 void main(){float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float D=distance(P,uCam),j=ign(gl_FragCoord.xy),ao=1.;
@@ -31,7 +31,7 @@ const blMat = fsm(PU, 'uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=
 const brMat = fsm(PU, SST + 'uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 q=min(texture2D(tS,vUv+(vec2(i&1,i>>1)-.5)*e).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}');
 const dnMat = fsm(PU, 'uniform sampler2D tB;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=texture2D(tB,vUv).rgb*.25;for(int i=0;i<4;i++)c+=texture2D(tB,vUv+(vec2(i&1,i>>1)*2.-1.)*e).rgb*.1875;gl_FragColor=vec4(c,1.);}');
 const upMat = fsm(PU, 'uniform sampler2D tB;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=texture2D(tB,vUv).rgb*.2;for(int i=0;i<4;i++){c+=texture2D(tB,vUv+(vec2(i&1,i>>1)*2.-1.)*e).rgb*.1;vec2 k=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.);c+=texture2D(tB,vUv+k*e*1.4).rgb*.1;}gl_FragColor=vec4(c,1.);}', { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
-// gabungan akhir: AO, kabut, fog of war, bloom, lalu ACES Filmic
+// final composite: AO, fog, fog of war, bloom, then ACES Filmic
 const coMat = fsm(PU, `${NOISE}${WPOS}uniform sampler2D tS,tA,tB,tF;uniform float uFow,uAOn,uT,uBl;uniform vec3 uSunC;uniform vec2 uPx;
 vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
 void main(){vec3 c=texture2D(tS,vUv).rgb;float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float l=dot(c,vec3(.3,.6,.1));
@@ -48,7 +48,7 @@ const fxMat = fsm(PU, `uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float r=max((a+b+c+d)*.03125,.0078);g=clamp(g/(min(abs(g.x),abs(g.y))+r),-8.,8.)*e;
   vec3 A=.5*(texture2D(tS,vUv+g*(1./3.-.5)).rgb+texture2D(tS,vUv+g*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(tS,vUv-g*.5).rgb+texture2D(tS,vUv+g*.5).rgb);float l=dot(B,vec3(.299,.587,.114));gl_FragColor=vec4(l<lo||l>hi?A:B,1.);}`);
 
-// s adegan, b tingkat bloom, a/a2 AO dan kabut, r pantulan, l gambar sebelum FXAA
+// s scene, b bloom levels, a/a2 AO and fog, r reflection, l image before FXAA
 interface Targets { s: T.WebGLRenderTarget; b: T.WebGLRenderTarget[]; a?: T.WebGLRenderTarget; a2?: T.WebGLRenderTarget; r?: T.WebGLRenderTarget; l?: T.WebGLRenderTarget }
 let RT = {} as Targets, q = QS.mid, rw = 1, rh = 1, fno = 0;
 function targets() {
@@ -63,7 +63,7 @@ function setQ(k: Tier) {
   app.tier = k; q = QS[k]; for (const m of mats) { m.defines!.SQ = q.sq; if (q.tri) m.defines!.TRI = 1; else delete m.defines!.TRI; m.needsUpdate = true; }
   if (q.fog) { aoMat.defines = { NA: q.ao, NV: q.fog }; aoMat.needsUpdate = true; } sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { (sun.shadow.map as T.WebGLRenderTarget).dispose(); sun.shadow.map = null!; } if (grassI) (grassI.children as T.InstancedMesh[]).forEach(m => m.count = Math.round(m.userData.n * Math.min(1, q.grass / QS.high.grass))); if (rw > 1) targets();
 }
-// kamera cermin untuk pantulan planar
+// mirrored camera for the planar reflection
 const rc = new T.PerspectiveCamera(), rv = new T.Vector4(), rq = new T.Vector4(), rp = new T.Plane(), BIAS = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
 function mirror() {
   rc.position.set(cam3.position.x, 2 * WY - cam3.position.y, cam3.position.z); rc.up.set(0, -1, 0); rc.lookAt(cam3.userData.tx, 2 * WY, cam3.userData.tz); rc.updateMatrixWorld(); rc.matrixWorldInverse.copy(rc.matrixWorld).invert(); rc.projectionMatrix.copy(cam3.projectionMatrix); UU.uRM.value.copy(BIAS).multiply(rc.projectionMatrix).multiply(rc.matrixWorldInverse);
