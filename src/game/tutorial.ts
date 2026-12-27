@@ -15,11 +15,11 @@ function tip(k: string, t: string) { if (app.tips.has(k) || app.step >= 0 || app
 function tipsRun() {
   if (app.step >= 0) return; if (app.tipEnd && app.G.t > app.tipEnd && ui.getState().guide) ui.setState({ guide: null });
   const a = mine(), foe = app.G.units.filter(u => u.s && u.vis);
-  if (a.some(u => u.sup >= C.prone && foe.some(e => e.k === 'mg'))) tip('mg', 'Regumu tiarap kena senapan mesin. Kirim regu lain memutar, di luar kipas merah.');
-  if (a.some(u => u.k !== 'tank' && u.hp < U[u.k].hp * .45 && u.st !== 'retreat')) tip('back', 'Regu hampir habis. Pilih, lalu tekan Mundur. Mereka pulih di markas.');
-  if (foe.some(u => u.k === 'tank')) tip('tank', 'Tank musuh! Dekati dengan infanteri dari belakang. Mereka melempar granat antitank.');
-  if (foe.some(u => u.cov >= 0 && a.some(m => m.k === 'inf' && Sim.D(m, u) < 20))) tip('gren', 'Musuh berlindung. Pilih infanteri, tekan Granat, lalu ketuk musuh.');
-  if (app.G.sd[0].sup >= U.tank.cost && !mine('tank').length) tip('buyt', 'Pasokanmu cukup untuk Tank.');
+  if (a.some(u => u.sup >= C.prone && foe.some(e => e.k === 'mg'))) tip('mg', 'Senapan mesin musuh membuat regumu tiarap. Serang dari samping dengan regu lain, di luar kipas merahnya.');
+  if (a.some(u => u.k !== 'tank' && u.hp < U[u.k].hp * .45 && u.st !== 'retreat')) tip('back', 'Ada regumu yang hampir habis. Pilih regu itu, lalu tekan Mundur supaya pulih di markas.');
+  if (foe.some(u => u.k === 'tank')) tip('tank', 'Ada tank musuh. Bawa infanteri ke belakangnya. Dari dekat, mereka otomatis melempar granat antitank.');
+  if (foe.some(u => u.cov >= 0 && a.some(m => m.k === 'inf' && Sim.D(m, u) < 20))) tip('gren', 'Musuh di dekat infanterimu sedang berlindung. Pilih infanteri, tekan Granat, lalu ketuk musuhnya.');
+  if (app.G.sd[0].sup >= U.tank.cost && !mine('tank').length) tip('buyt', 'Pasokanmu sudah cukup untuk membeli Tank.');
 }
 
 export { endGuide, guide, showGuide, tipsRun };

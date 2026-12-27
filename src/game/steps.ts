@@ -9,12 +9,12 @@ const mine = (k?: Kind) => app.G.units.filter(u => !u.s && (!k || u.k === k)), n
 interface Step { t: string; at?: () => Pos | undefined; el?: Kind; ok?: () => unknown; time?: number; go?: number }
 const STEP: Step[] = [
   { t: 'Ketuk regu infanterimu.', at: () => mine('inf')[0], ok: () => mine('inf').some(u => app.sel.has(u.id)) },
-  { t: 'Sekarang ketuk titik A. Geser layar kalau belum terlihat.', at: () => C.points[0], ok: () => mine('inf').some(u => toP(u, 0)) },
-  { t: 'Regu otomatis berlindung di karung pasir. Tunggu bendera A jadi biru.', ok: () => app.G.pt[0].own === 0 },
-  { t: 'Kamu butuh penahan. Beli Senapan mesin di bawah.', el: 'mg', ok: () => mine('mg').length || app.G.sd[0].q.some(q => q.k === 'mg') },
-  { t: 'Senapan mesin datang di markas. Pilih, lalu kirim ke titik B.', at: () => mine('mg').some(u => app.sel.has(u.id)) ? C.points[1] : mine('mg')[0], ok: () => mine('mg').some(u => toP(u, 1)) },
-  { t: 'Kipas biru adalah arah tembaknya. Ia butuh 2,5 detik untuk siap.', ok: () => mine('mg').some(u => u.set >= 1 && nearP(u, 1)) },
-  { t: 'Musuh bergerak! Kuasai 2 dari 3 titik sampai poin merah habis.', time: 9, go: 1 },
+  { t: 'Ketuk titik A untuk mengirim mereka ke sana. Kalau belum kelihatan, geser layarnya.', at: () => C.points[0], ok: () => mine('inf').some(u => toP(u, 0)) },
+  { t: 'Regumu akan berlindung sendiri di balik karung pasir. Tunggu sampai bendera A jadi biru.', ok: () => app.G.pt[0].own === 0 },
+  { t: 'Beli Senapan mesin di bawah untuk menjaga titik B.', el: 'mg', ok: () => mine('mg').length || app.G.sd[0].q.some(q => q.k === 'mg') },
+  { t: 'Senapan mesinmu segera tiba di markas. Pilih, lalu kirim ke titik B.', at: () => mine('mg').some(u => app.sel.has(u.id)) ? C.points[1] : mine('mg')[0], ok: () => mine('mg').some(u => toP(u, 1)) },
+  { t: 'Kipas biru menunjukkan arah tembaknya. Setelah sampai, tunggu 2,5 detik sampai senapannya siap.', ok: () => mine('mg').some(u => u.set >= 1 && nearP(u, 1)) },
+  { t: 'Musuh mulai menyerang. Kuasai minimal 2 dari 3 titik sampai poin merah habis.', time: 9, go: 1 },
 ];
 
 export { STEP, mine };
