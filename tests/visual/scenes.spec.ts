@@ -15,7 +15,7 @@ const shot = async (page: Page, name: string) => expect(await page.screenshot())
 // No HUD or icons, so the 3D scene fills the image
 const ONLY3D = '#hud>*{display:none!important}#ov{visibility:hidden}', ONLYUI = '#gl,#ov{visibility:hidden}';
 async function play(page: Page, gfx: Tier, s: Scene, n = 6, css = '') {
-  const err = await open(page, gfx, s); if (css) await page.addStyleTag({ content: css }); await page.click('#b1'); await run(page, n);
+  const err = await open(page, gfx, s); if (css) await page.addStyleTag({ content: css }); await ((await page.evaluate(() => matchMedia('(pointer:coarse)').matches)) ? page.tap('#b1') : page.click('#b1')); await run(page, n);
   const d = await snap(page); expect(d.G.t).toBeGreaterThan(s.G.t); expect(d.G, 'browser sim = Node sim').toEqual(JSON.parse(JSON.stringify(advance(s.G, d.G.t)))); expect(err).toEqual([]);
 }
 

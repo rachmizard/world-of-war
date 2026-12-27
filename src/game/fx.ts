@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Side, Unit } from '../sim.ts';
+import type { Pos, Side, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, hyp, lerp, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
@@ -36,14 +36,15 @@ function events() {
     else if (e.k === 'boom') { boom(e.x, e.z, e.r); if (e.hit === 2) float('Kena belakang!', e.x, e.z); else if (e.hit === 1) float('Kena samping', e.x, e.z); }
     else if (e.k === 'die') { const v = view.get(e.id); for (let i = 0; i < e.n && v?.men?.length; i++) { const m = v.men.splice(Rn() * v.men.length | 0, 1)[0]; corpses.push({ x: m.x, z: m.z, a: m.a, s: e.s, t: 0 }); } while (corpses.length > 44) corpses.shift(); }
     else if (e.k === 'gone' && e.u === 'tank') { const v = view.get(e.id); boom(e.x, e.z, 3.4); if (v?.g) { v.g.children.forEach(c => (c as T.Mesh).material = WRECK); v.g.children[1].rotation.z = .16; v.g.visible = true; wrecks.push({ g: v.g, x: e.x, z: e.z, t: 0 }); view.delete(e.id); } }
-    else if (e.k === 'cap' && app.mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Kamu merebut titik ' + C.points[e.i].n); tone(e.s ? [330, 247] : [392, 523, 659]); }
-    else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') { say(U[e.u].n + ' siap di markas'); tone([523]); }
-    if (e.k === 'gone' && !e.s && app.mode !== 'menu') say('Kamu kehilangan ' + U[e.u].n.toLowerCase());
+    else if (e.k === 'cap' && app.mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Kamu merebut titik ' + C.points[e.i].n, C.points[e.i]); tone(e.s ? [330, 247] : [392, 523, 659]); }
+    else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') { say(U[e.u].n + ' siap di markas', C.base[0]); tone([523]); }
+    if (e.k === 'gone' && !e.s && app.mode !== 'menu') say('Kamu kehilangan ' + U[e.u].n.toLowerCase(), e);
   } app.G.ev.length = 0;
 }
 const floats: { t: string; x: number; z: number; a: number }[] = [], float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
 let mid = 0;
-function say(t: string) { const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
+// at: where it happened. Space moves the camera there
+function say(t: string, at?: Pos) { if (at) app.alert = { x: at.x, z: at.z }; const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
 
 // --- soldier positions follow their squad ---
 const A = new T.Matrix4(), O = new T.Object3D(), O2 = new T.Object3D(), UP = new T.Vector3(0, 1, 0), NV3 = new T.Vector3();
@@ -75,4 +76,4 @@ function world(dt: number, al: number, now: number) {
   flags.forEach((f, i) => { const p = app.G.pt[i]; f.material.color.set(p.own < 0 ? '#c9c3b0' : SC[p.own]).convertSRGBToLinear(); const y = p.own < 0 ? 2.4 + p.p * 1.6 : p.by >= 0 ? 6.25 - p.p * 3.6 : 6.25; f.position.y = lerp(f.position.y || y, y, Math.min(1, dt * 5)); f.rotation.y = .28 + Math.sin(now / 2300 + i) * .12; const a = f.geometry.attributes.position, o = f.userData.p; for (let k = 0; k < a.count; k++) { const x = o[k * 3], s = x / 2.3; a.setXYZ(k, x - s * s * .12, o[k * 3 + 1] - s * s * .16, Math.sin(x * 2.9 - now / 190 + o[k * 3 + 1] * .8 + i) * .2 * s); } a.needsUpdate = true; f.geometry.computeVertexNormals(); });
 }
 
-export { j2, view, vis, floats, float, wrecks, parts, debris, tracers, corpses, events, world };
+export { j2, view, vis, floats, float, say, wrecks, parts, debris, tracers, corpses, events, world };
