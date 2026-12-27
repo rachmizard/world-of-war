@@ -9,6 +9,10 @@ Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zus
 - Vite does not check types. Run `bun run check` (`tsc`, strict) as well.
 - Node runs `src/sim.ts` and the tests directly by stripping types: use erasable syntax only (no `enum`), and write the `.ts` extension in imports.
 
+## Deploy
+
+Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `dist/` to `world-of-war.mizarlabs.tech`. `bun run deploy` publishes to production, so run it only when the user asks. The apex `mizarlabs.tech` serves another site; leave it alone.
+
 ## Architecture
 
 - **Sim** (`src/sim.ts`) holds the rules, pathfinding and AI. It runs in Node and the browser, so it stays free of DOM and Three.js.
