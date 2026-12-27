@@ -12,18 +12,30 @@ Internet hanya dipakai untuk memuat font.
 
 | Kontrol | HP | Laptop |
 |---|---|---|
-| Pilih regu | Ketuk regu | Klik, atau tombol `1`–`6` |
+| Pilih regu | Ketuk regu | Klik, tarik kotak, atau tombol `1`–`6` |
+| Pilih semua regu sejenis | Ketuk dua kali | Klik dua kali |
 | Pilih semua | Tombol **Pilih semua** | `Q` |
-| Bergerak | Ketuk tujuan | Klik tujuan |
-| Menyerang | Ketuk musuh | Klik musuh |
+| Batal pilih | Tombol **Batal pilih**, saat semua terpilih | `Esc` |
+| Bergerak | Ketuk tujuan | Klik kanan tujuan |
+| Kirim ke titik A, B, C | Ketuk titik | `Z`, `X`, `C` |
+| Menyerang | Ketuk musuh | Klik kanan musuh |
+| Serbu | Tombol **Serbu**, lalu ketuk tujuan | `A`, lalu klik tujuan atau tekan `Z`, `X`, `C` |
+| Berhenti | Tombol **Berhenti** | `S` |
 | Granat | Tombol **Granat**, lalu ketuk sasaran | `G`, lalu klik |
 | Mundur | Tombol **Mundur** | `R` |
-| Kamera | Geser, cubit | Geser, scroll, `WASD` |
+| Simpan grup | – | `Shift`+`1`–`6` atau `Ctrl`+`1`–`6` |
+| Pilih grup | – | `1`–`6`, tekan lagi untuk melihatnya |
+| Kamera | Geser, cubit, peta kecil | Tepi layar, tarik tombol tengah, panah, scroll, peta kecil |
+| Ke kabar terakhir | – | `Spasi` |
+| Jeda | Tombol **II** | `Esc`, saat tidak ada regu terpilih |
+
+Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`.
 
 Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
 ## Mekanik
 
+- **Serbu:** regu berhenti untuk melawan musuh yang ada dalam jangkauannya, lalu maju lagi ke tujuan. Senapan mesin bersiap dulu sebelum menembak.
 - **Berlindung:** regu di balik dinding atau karung pasir hanya menerima 40% kerusakan dari arah depan.
 - **Tiarap:** infanteri yang terus ditembaki senapan mesin akan tiarap, lalu tertahan.
 - **Serangan samping:** tembakan infanteri ke senapan mesin 2,2 kali lebih kuat dari luar kipas tembaknya.
@@ -45,6 +57,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
 | `src/ui/Menu.tsx` | Menu utama, jeda, hasil match, pengaturan grafis |
+| `src/ui/Cap.tsx` | Label tombol pintas, hanya untuk mouse |
 | `src/ui/style.css` | Tema Tailwind: warna, font, dan tampilan dasar tombol |
 | `src/scene/Scene.tsx` | Adegan 3D dengan React Three Fiber |
 | `src/game/state.ts` | State bersama (`app`) dan store UI (`ui`) |
