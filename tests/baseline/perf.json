@@ -1,0 +1,18 @@
+{
+ "mesin": "4 CPU, SwiftShader (tanpa GPU), 640x360",
+ "low": {
+  "drawCalls": 207,
+  "triangles": 531757,
+  "msPerFrame": 868
+ },
+ "mid": {
+  "drawCalls": 250,
+  "triangles": 666148,
+  "msPerFrame": 1058
+ },
+ "high": {
+  "drawCalls": 291,
+  "triangles": 1309054,
+  "msPerFrame": 3979
+ }
+}

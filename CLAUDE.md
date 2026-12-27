@@ -1,10 +1,11 @@
 # World of War
 
-Browser WW2 RTS prototype (Tarakan beach, 1945). Vanilla JS, zero dependencies. `README.md` has the file map, controls, mechanics and roadmap.
+Browser WW2 RTS prototype (Tarakan beach, 1945). Vanilla JS, no runtime dependencies (Playwright for tests only). `README.md` has the file map, controls, mechanics and roadmap.
 
 ## Build
 
-- Edit `src/`, then run `npm run build`. Root `index.html` is generated output and is committed: include the rebuilt file with every `src/` change.
+- Use Bun for packages and scripts (`bun install`, `bun add`, `bun run`, `bunx`). The `baseline:*` scripts call `node` on purpose: Bun's float rounding differs from Chrome's, so exact sim comparison fails under it.
+- Edit `src/`, then run `bun run build`. Root `index.html` is generated output and is committed: include the rebuilt file with every `src/` change.
 - The build drops everything in `src/sim.js` from the first `if (typeof module` onward. Keep the Node export as the last statement.
 - Source is inlined into `<script>` tags, so write a literal closing script tag as `<\/script>`.
 
@@ -33,8 +34,10 @@ Files are concatenated in filename order into one block:
 
 ## Verify
 
-- Sim or `CFG` change: run `npm run duel` and `npm run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `rusak` (NaN or out-of-bounds units) must be `0`.
-- View change: the build checks syntax only. Confirm behaviour in a WebGL 2 browser with internet access, or say it was not checked.
+- Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `rusak` (NaN or out-of-bounds units) must be `0`.
+- Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Sama persis`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
+- View change: the build checks syntax only. Run `bun run baseline:visual` (about 5 min; add `gambar -g "low tank"` for one scene, `kontrol` for controls). Setup and notes: `tests/baseline/README.md`.
+- Migration to React + React Three Fiber is in progress. Write migrated code in TypeScript. Compare every phase with `tests/baseline/`.
 
 ## Agent skills
 

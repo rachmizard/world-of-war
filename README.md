@@ -32,10 +32,10 @@ Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
 ## Kembangkan
 
-Butuh Node.js 18 atau lebih baru. Tidak ada dependensi yang perlu dipasang.
+Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Tidak ada dependensi yang perlu dipasang, kecuali untuk uji visual.
 
 1. Ubah berkas di `src/`. Jangan ubah `index.html` di folder utama, karena berkas itu hasil build.
-2. Jalankan `npm run build`.
+2. Jalankan `bun run build`.
 3. Muat ulang `index.html` di browser.
 
 | Berkas | Isi |
@@ -59,8 +59,12 @@ Berkas di `src/game/` digabung menurut nomor dan berbagi satu scope.
 
 ## Uji keseimbangan
 
-- `npm run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
-- `npm run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan.
+- `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
+- `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan.
+
+## Uji visual
+
+Gambar patokan, kontrol, dan beban render ada di `tests/baseline/`. Cara pakainya di [tests/baseline/README.md](tests/baseline/README.md).
 
 ## Grafis
 

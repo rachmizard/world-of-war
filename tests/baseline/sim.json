@@ -1,0 +1,224 @@
+{
+ "cfg": "2967c2f724368056",
+ "runs": {
+  "mudah/1": {
+   "t": 316.95,
+   "win": 0,
+   "marks": [
+    "8d00815f5d41f984",
+    "ca9c2238c920970c",
+    "e960ec82a10b4c88",
+    "10ea8dbd2c6813fc",
+    "9f439685132c7470",
+    "bcc6bb4c8c3d1b75",
+    "f2f0076b3f43dedb",
+    "1ed3194ca2b82638",
+    "2648166695e76adf",
+    "ce5176211362cfe0"
+   ],
+   "end": "e57e44e5f6792a75",
+   "ev": "21ab9b59ce638bc8"
+  },
+  "mudah/7919": {
+   "t": 302.1,
+   "win": 0,
+   "marks": [
+    "21a04a993db9b4e6",
+    "b282845dbce2ef69",
+    "48ea991d7671aa02",
+    "938c12b539222691",
+    "757c0529b8f9d183",
+    "ac940d9508e7cac8",
+    "3815ad22cb22afa4",
+    "6bc9e84a7cc02d65",
+    "8149d92679885a01",
+    "225d9c7571a57a2f"
+   ],
+   "end": "f8cc1f73c256c131",
+   "ev": "0994c8ab18c20c94"
+  },
+  "mudah/424242": {
+   "t": 287.7,
+   "win": 0,
+   "marks": [
+    "4b478ff881ae4e9c",
+    "b68447d9d8f21d26",
+    "92e9d7bd46aa07c7",
+    "56cb27339e95cbde",
+    "17ca17660f62f2ca",
+    "30b3055686166069",
+    "e11673dae2c933e7",
+    "51d4442b869c3dba",
+    "e09df60dbbc1d4bd"
+   ],
+   "end": "fc70dfea92499e64",
+   "ev": "4123b1da99fd5a8a"
+  },
+  "mudah/987654321": {
+   "t": 311.1,
+   "win": 0,
+   "marks": [
+    "3d1b7fe45eb449a6",
+    "e82a5270ee0c100c",
+    "41ba0083d4318e53",
+    "c309bb7998e6d20c",
+    "01ba89f7d47c4f17",
+    "60725723e760ab3c",
+    "d042d9e6921f668b",
+    "9ecefe7dd2345b6a",
+    "a6484a976c38dec1",
+    "4a288f78dc88f820"
+   ],
+   "end": "e738b8d4c60468f1",
+   "ev": "827c9bed913e2900"
+  },
+  "normal/1": {
+   "t": 363.05,
+   "win": 1,
+   "marks": [
+    "e5f8ca6b52e2ac20",
+    "53b6ea9e9891479b",
+    "a2d9ab6f3dafc206",
+    "80ae230b13268c6b",
+    "8ba7059f34166e8c",
+    "c8dbe50cb85f7a81",
+    "26e0827055910f37",
+    "51ab4f47d3a46281",
+    "b440528358a80c61",
+    "11a711291cba43d5",
+    "928dac42b5c962de",
+    "83b0ab9896d4808e"
+   ],
+   "end": "6d257eafb6152948",
+   "ev": "7f99dacd26604893"
+  },
+  "normal/7919": {
+   "t": 312.05,
+   "win": 1,
+   "marks": [
+    "832c8178268a4b9a",
+    "3615cbb5665dd732",
+    "4a804349fce85c88",
+    "adb5ab72523666ea",
+    "072cef314cde94a8",
+    "092bff571e28265a",
+    "0c87467df7ad3f99",
+    "1f3ca3cfdcdc70a4",
+    "3cea0d366eeef36b",
+    "6699d86a6adc578a"
+   ],
+   "end": "9bebbdbd30b4f1e0",
+   "ev": "45dbeca227692608"
+  },
+  "normal/424242": {
+   "t": 314.35,
+   "win": 1,
+   "marks": [
+    "bcca065732e6e85e",
+    "3122ff7e974c4c52",
+    "8256023f9ece7149",
+    "a892b1b7bf60dbe7",
+    "7969d885e66c0b9e",
+    "74dab6cdb3d67deb",
+    "51684c0ea61b8e03",
+    "71c087d09ed56fa0",
+    "05e373b17cb5f630",
+    "d0e0899b38367ac1"
+   ],
+   "end": "c457c958409da69a",
+   "ev": "c9fb47daaa1b32a7"
+  },
+  "normal/987654321": {
+   "t": 379.3,
+   "win": 0,
+   "marks": [
+    "2d70f830ea700a3b",
+    "1be08c7842ee1cc7",
+    "0dc2859457cc18cd",
+    "07e79b05b2dd25b5",
+    "6d10c29fa8cc2d9e",
+    "af5679538992d128",
+    "b23a71f6b26721c7",
+    "d7d184cdd269f0e1",
+    "988dc1cc0dfec476",
+    "483bc34f257ea0ec",
+    "f61c9ad0c2d9e7c8",
+    "8c5b80a7debc8bec"
+   ],
+   "end": "95941215b729cc82",
+   "ev": "b6a8faedaa19f91b"
+  },
+  "sulit/1": {
+   "t": 304.2,
+   "win": 1,
+   "marks": [
+    "f324b4d183f03579",
+    "78903852927f3839",
+    "2eabcceb64582814",
+    "743fb9e0032b781d",
+    "e0af75a445cf2aff",
+    "c92fc807093c13df",
+    "fa4346431182cf07",
+    "6639169ff82f31ea",
+    "f8d9713a5ae89b38",
+    "de675b2d6319aa40"
+   ],
+   "end": "306c84357f2e811a",
+   "ev": "d58f4eac0e66b6a3"
+  },
+  "sulit/7919": {
+   "t": 303.8,
+   "win": 1,
+   "marks": [
+    "156e8b3b2c7ec51e",
+    "8b8a0790fa158391",
+    "50762b8388284b59",
+    "8f45e04b48f55cda",
+    "e159ca24b254e126",
+    "c4a43009957cf6f0",
+    "d21cdf9411c26d5e",
+    "c6b6de5e3e27381c",
+    "8df1e392ded58af1",
+    "ff317e9a79220987"
+   ],
+   "end": "1268eb86b0ebad63",
+   "ev": "ca7a763def3ab1f2"
+  },
+  "sulit/424242": {
+   "t": 312.9,
+   "win": 1,
+   "marks": [
+    "845e440224d0dd17",
+    "b406d3c62bcd689d",
+    "a90ffe3c9e5056eb",
+    "7ee441880b134b04",
+    "151bf86d0489b084",
+    "e01eb6cf2f5876db",
+    "12b9df4c5099a94e",
+    "a0de0bcdb9afa938",
+    "6cd09d6e9b4c4733",
+    "08ae30d0c3f33e27"
+   ],
+   "end": "05181ae712020ae6",
+   "ev": "897caa48ad316b55"
+  },
+  "sulit/987654321": {
+   "t": 323.25,
+   "win": 1,
+   "marks": [
+    "26fb2f5ef325b93a",
+    "d1aa765661dbf37f",
+    "aacae06699ab6b87",
+    "c40747e2d0860e8f",
+    "fb1f2145469481d5",
+    "c07a8aa670f9d2ea",
+    "4b12cb10dfadd08c",
+    "183faa034f34bcf3",
+    "fabf36b3f94f3789",
+    "73b01980bdac9ca3"
+   ],
+   "end": "b3de042dfd24be11",
+   "ev": "57cea2ad65a882e9"
+  }
+ }
+}
