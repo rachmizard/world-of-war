@@ -28,12 +28,12 @@ const ui = createStore<Ui>(() => ({
 const LIVE = ['mode', 'diff', 'muted', 'gset', 'tier', 'fps'] as const;
 interface App extends Pick<Ui, typeof LIVE[number]> {
   G: Match; sel: Set<number>; aim: boolean; step: number; stepT: number; tips: Set<string>; tipEnd: number;
-  acc: number; last: number; raf: number; shake: number; qual: number; slow: number; warm: number;
+  acc: number; last: number; shake: number; qual: number; slow: number; warm: number;
 }
 const app = {
   G: null!, sel: new Set(), aim: false,
   step: -1, stepT: 0, tips: new Set(), tipEnd: 0, // guide
-  acc: 0, last: 0, raf: 0, shake: 0, qual: 1, slow: 1 / 50, warm: 0, // main loop
+  acc: 0, last: 0, shake: 0, qual: 1, slow: 1 / 50, warm: 0, // main loop
 } as unknown as App;
 for (const k of LIVE) Object.defineProperty(app, k, { get: () => ui.getState()[k], set: v => ui.setState({ [k]: v }) });
 

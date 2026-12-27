@@ -1,10 +1,10 @@
 import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
-import { AUTO, cam, ren, scene } from './core.ts';
+import { AUTO, cam, ren } from './core.ts';
 import { app, store, ui } from './state.ts';
 import type { Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
-import { fogPaint } from './world.ts';
+import { fogPaint, tankG } from './world.ts';
 import { setQ } from './pipeline.ts';
 import { tone, wake } from './audio.ts';
 import { corpses, debris, floats, parts, tracers, view, wrecks } from './fx.ts';
@@ -16,8 +16,8 @@ import { showGuide } from './tutorial.ts';
 function setDiff(d: Diff) { app.diff = d; store.set('diff', d); }
 function setGfx(k: Tier | 'auto') { if (k === 'auto') store.set('auto', null); app.gset = k; store.set('gfx', k); app.qual = 1; app.slow = 1 / 50; app.warm = 0; setQ(k === 'auto' ? AUTO : k); size(); }
 function mute() { app.muted = !app.muted; store.set('mute', app.muted); wake(); }
-ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); store.set('gfx', 'low'); cancelAnimationFrame(app.raf); ui.setState({ lost: true }); });
-function clearView() { for (const v of view.values()) if (v.g) scene.remove(v.g); view.clear(); wrecks.forEach(w => scene.remove(w.g)); for (const a of [wrecks, parts, debris, tracers, corpses, floats, stampQ]) a.length = 0; clearStamps(); }
+ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); store.set('gfx', 'low'); ui.setState({ lost: true }); });
+function clearView() { for (const v of view.values()) if (v.g) tankG.remove(v.g); view.clear(); wrecks.forEach(w => tankG.remove(w.g)); for (const a of [wrecks, parts, debris, tracers, corpses, floats, stampQ]) a.length = 0; clearStamps(); }
 function begin(g: boolean) { wake(); clearView(); app.G = Sim.newGame(Math.random() * 1e9 | 0, app.diff, g); app.sel.clear(); app.aim = false; app.tips.clear(); app.tipEnd = 0; app.step = g ? 0 : -1; app.stepT = 0; play(); cam.x = 0; cam.z = 24; cam.h = 42; ui.setState({ msgs: [], guide: null }); if (g) showGuide(); }
 function play() { app.mode = 'play'; hud(); fogPaint(); }
 function pause() { app.mode = 'pause'; }

@@ -1,6 +1,6 @@
-# Patokan migrasi
+# Patokan
 
-Rekaman perilaku game. Tiap fase migrasi dibandingkan dengan ini. Gambar 3D direkam ulang di fase 3 (Three.js r128 ke 0.181), dengan beda rata-rata di bawah 1 dari 255 per piksel.
+Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan ini. Gambar 3D direkam ulang di fase 3 (Three.js r128 ke 0.181), dengan beda rata-rata di bawah 1 dari 255 per piksel.
 
 | Perintah | Yang diperiksa | Lama |
 |---|---|---|
