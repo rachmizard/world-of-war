@@ -36,7 +36,7 @@ test('grenade aim', async ({ page }) => {
 test('win', async ({ page }) => {
   const G = structuredClone(SCENE.firefight.G); G.tick = [120, .01]; G.pt.forEach(p => Object.assign(p, { own: 0, by: -1, p: 0 }));
   await open(page, 'low', { ...SCENE.firefight, G }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#mt')).toHaveText('Menang'); await shot(page, 'ui-win');
-  await page.click('#b1'); await run(page, 2); const d = await snap(page); expect(d.G.over).toBeNull(); expect(d.G.t).toBeLessThan(1); await expect(page.locator('#mt')).toBeHidden();
+  await run(page, 24); await page.click('#b1'); await run(page, 2); const d = await snap(page); expect(d.G.over).toBeNull(); expect(d.G.t).toBeLessThan(1); await expect(page.locator('#mt')).toBeHidden();
 });
 });
 test.describe('phone held sideways', () => {

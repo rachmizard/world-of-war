@@ -45,7 +45,7 @@ function Acts({ h }: { h: HudView }) {
     {h.units > h.sel ? <button id="al" className={ACT} onClick={pickAll}>Pilih semua</button> : h.sel > 0 && <button id="no" className={ACT} onClick={unpick}>Batal pilih</button>}
   </div>;
 }
-const buyNote = (b: HudView['buy'][number]) => b.n ? 'Datang' + (b.n > 1 ? ' ×' + b.n : '…') : b.why === 'full' ? 'Penuh' : 'Harga ' + U[b.k].cost;
+const buyNote = (b: HudView['buy'][number], sup: number) => b.n ? 'Datang' + (b.n > 1 ? ' ×' + b.n : '…') : b.why === 'full' ? 'Penuh' : b.why === 'poor' ? 'Kurang ' + (U[b.k].cost - sup) : 'Harga ' + U[b.k].cost;
 function Dock({ h }: { h: HudView }) {
   const ref = useRef<HTMLDivElement>(null);
   // The dock height sets the 3D canvas height through --dk
@@ -58,7 +58,7 @@ function Dock({ h }: { h: HudView }) {
       {Array.from({ length: Math.max(0, C.popMax - h.units) }, (_, i) => <div key={i} className="min-h-[54px] rounded-md border border-dashed border-line short:min-h-11" />)}
     </div>
     <div className="short:flex-none"><div id="res" className="flex justify-between text-[15px] short:h-full short:flex-col short:justify-center short:text-[14px]/[1.2]"><span>Pasokan <b className="text-[17px] font-bold text-go">{h.sup}</b></span><span className="text-mute">+{h.inc.toFixed(1)} per detik</span></div></div>
-    <div id="buy" className="grid grid-cols-3 gap-1.5 short:flex-[7]">{h.buy.map(b => <button key={b.k} data-k={b.k} className={'relative grid grid-cols-[auto_1fr] items-center gap-x-[7px] overflow-hidden px-2 py-[5px] text-left text-[15px]/[1.15] short:gap-x-[5px] short:px-1.5 short:py-0.5 short:max-lap:grid-cols-1 short:max-lap:content-center ' + (b.pulse ? 'animate-beckon' : '')} disabled={!!b.why} onClick={() => buy(b.k)}><Icon k={b.k} className="row-[1/3] max-[351px]:hidden short:size-5 short:max-lap:hidden" /><span>{U[b.k].n}</span><small className="text-[14px] font-medium text-mute max-[351px]:text-[13px]">{buyNote(b)}</small>{b.prog !== null && <i className="absolute bottom-0 left-0 h-1 bg-go" style={{ width: pct(b.prog) }} />}</button>)}</div>
+    <div id="buy" className="grid grid-cols-3 gap-1.5 short:flex-[7]">{h.buy.map(b => <button key={b.k} data-k={b.k} className={'relative grid grid-cols-[auto_1fr] items-center gap-x-[7px] overflow-hidden px-2 py-[5px] text-left text-[15px]/[1.15] short:gap-x-[5px] short:px-1.5 short:py-0.5 short:max-lap:grid-cols-1 short:max-lap:content-center ' + (b.pulse ? 'animate-beckon' : '')} disabled={!!b.why} onClick={() => buy(b.k)}><Icon k={b.k} className="row-[1/3] max-[351px]:hidden short:size-5 short:max-lap:hidden" /><span>{U[b.k].n}</span><small className="text-[14px] font-medium text-mute max-[351px]:text-[13px]">{buyNote(b, h.sup)}</small>{b.prog !== null && <i className="absolute bottom-0 left-0 h-1 bg-go" style={{ width: pct(b.prog) }} />}</button>)}</div>
   </div>;
 }
 // Inert behind a menu: a covered button must not take the focus or an order

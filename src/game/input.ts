@@ -15,7 +15,7 @@ function tap(x: number, y: number, right: boolean) {
   const a = mine().filter(u => app.sel.has(u.id) && u.st !== 'retreat');
   if (app.aim) { const q = hit?.s ? hit : p, u = a.filter(u => u.k === 'inf' && u.gcd <= 0).sort((i, j) => Sim.D(i, q!) - Sim.D(j, q!))[0]; if (u && q) { Sim.grenade(app.G, u, q.x, q.z); tone([700], .04); } app.aim = false; return hud(); }
   if (hit && !hit.s && !right) { const now = performance.now(); if (now - lt < 380 && lid === hit.id) app.sel = new Set(mine(hit.k).map(u => u.id)); else app.sel = new Set([hit.id]); lt = now; lid = hit.id; tone([880], .03); return hud(); }
-  if (!a.length || !p) return; if (hit?.s) { a.forEach(u => Sim.attack(app.G, u, hit.id)); float('Serang', hit.x, hit.z); tone([600, 600], .04); return; }
+  if (!p) return; if (!a.length) { const u = mine().find(u => app.sel.has(u.id)); if (u) float('Sedang mundur', u.x, u.z); else float('Pilih regu dulu', p.x, p.z); tone([262], .04); return; } if (hit?.s) { a.forEach(u => Sim.attack(app.G, u, hit.id)); float('Serang', hit.x, hit.z); tone([600, 600], .04); return; }
   a.sort((i, j) => i.x - j.x).forEach((u, i) => { const o = (i - (a.length - 1) / 2) * 4.5; Sim.move(app.G, u, clamp(p.x + o, -27, 27), clamp(p.z, -41, 41)); }); tone([520], .03);
 }
 { const Q = new Map<number, [number, number]>(); let mv = 0, d0 = 0, g0: Pos | null = null;
