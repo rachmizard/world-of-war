@@ -25,8 +25,8 @@ float caus(vec2 p,float t){float c=0.;mat2 r=mat2(.8,.6,-.6,.8);vec2 q=p;for(int
 
 // --- soft sun shadows: blurrier farther from the object (PCSS) ---
 {
-  let s = T.ShaderChunk.shadowmap_pars_fragment; const a = s.indexOf('float getShadow('), b = s.indexOf('if ( frustumTest ) {', a), c = s.indexOf('return shadow;', b);
-  s = s.slice(0, a) + `
+  let s = T.ShaderChunk.shadowmap_pars_fragment; const a = s.indexOf('float getShadow('), b = s.indexOf('if ( frustumTest ) {', a), c = s.indexOf('return mix( 1.0, shadow, shadowIntensity );', b);
+  if (Math.min(a, b, c) < 0) throw new Error('Three.js changed its shadow shader'); s = s.slice(0, a) + `
 #ifndef SQ
 #define SQ 1
 #endif
@@ -69,19 +69,20 @@ const detail = (() => {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [h, r] = F[l](x / N, y / N); H[x + y * N] = h; Q[x + y * N] = r; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const g = (a: number, b: number) => H[((a + N) % N) + ((b + N) % N) * N], dx = (g(x - 1, y) - g(x + 1, y)) * ST[l] * 2, dy = (g(x, y - 1) - g(x, y + 1)) * ST[l] * 2, q = 1 / Math.sqrt(dx * dx + dy * dy + 1), o = (x + y * N + l * N * N) * 4; out[o] = (dx * q * .5 + .5) * 255; out[o + 1] = (dy * q * .5 + .5) * 255; out[o + 2] = clamp(Q[x + y * N], 0, 1) * 255; out[o + 3] = clamp(H[x + y * N], 0, 1) * 255; }
   }
-  const t = new T.DataTexture2DArray(out, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new T.DataArrayTexture(out, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 })();
 
 // shared uniforms
 const UU: Record<string, T.IUniform> = { uT: { value: 0 }, uDet: { value: detail }, uSc: { value: LSC }, uFl: { value: [new T.Vector4(), new T.Vector4()] }, uSunC: { value: SUNC.clone().multiplyScalar(3.1) }, uMask: { value: null }, uStamp: { value: null }, uRefl: { value: null }, uRM: { value: new T.Matrix4() }, uRon: { value: 0 } };
-const mats: T.MeshStandardMaterial[] = []; // materials that change with the graphics tier
+type StdMat = T.MeshStandardMaterial & { defines: Record<string, unknown> }; // the typings leave out defines
+const mats: StdMat[] = []; // materials that change with the graphics tier
 const FRAG0 = `
 precision highp sampler2DArray;
 uniform sampler2DArray uDet;uniform float uT,uSc[10];uniform vec4 uFl[2];uniform vec3 uSunC;varying vec3 vWP;
 ${NOISE}${CAUS}`;
 // extra light after the BRDF: translucency (SSS), Fresnel rim, explosion flash
 const LIT = `
-{ vec3 V=geometry.viewDir,Ls=directLight.direction;vec3 sc=mix(uSunC,directLight.color,.8);
+{ vec3 V=geometryViewDir,Ls=directLight.direction,sunL=directLight.color*RECIPROCAL_PI;vec3 sc=mix(uSunC,sunL,.8);
   #ifdef SSS
   float bk=pow(saturate(dot(V,-normalize(Ls+normal*.4))),2.5)*1.5+saturate(dot(-normal,Ls))*.6+.10;
   reflectedLight.directDiffuse+=sc*bk*SSS*(diffuseColor.rgb*vec3(1.25,1.15,.55)+diffuseColor.rgb*diffuseColor.rgb);
@@ -94,21 +95,21 @@ const LIT = `
 // general material: texture layer, roughness, metalness and SSS come from each model vertex
 interface UberOpt { two?: number; env?: number; rim?: number; wind?: number; sss?: number; mud?: number; rust?: number }
 function uber(o: UberOpt = {}) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.two ? T.DoubleSide : T.FrontSide, envMapIntensity: o.env ?? .85 }); if (o.two) m.shadowSide = T.DoubleSide;
-  Object.assign(m.defines!, { RIM: (o.rim ?? .1).toFixed(3) }); if (o.wind) m.defines!.WIND = 1; if (o.sss !== 0) m.defines!.SSS = 'vM.w'; if (o.mud) m.defines!.MUD = 1; m.defines!.RUST = (o.rust ?? .7).toFixed(2);
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.two ? T.DoubleSide : T.FrontSide, envMap: scene.environment, envMapIntensity: o.env ?? .85 }) as StdMat; if (o.two) m.shadowSide = T.DoubleSide;
+  Object.assign(m.defines, { RIM: (o.rim ?? .1).toFixed(3) }); if (o.wind) m.defines.WIND = 1; if (o.sss !== 0) m.defines.SSS = 'vM.w'; if (o.mud) m.defines.MUD = 1; m.defines.RUST = (o.rust ?? .7).toFixed(2);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, UU);
     s.vertexShader = 'attribute vec4 aM;attribute vec2 aN;varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON,vWP;varying mat3 vNM;uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vM=aM;vE=aN;vON=objectNormal;mat3 im=mat3(1.);vec3 ip=vec3(0.);float is=1.;
+      vM=aM;vE=aN;vON=objectNormal;mat3 iM=mat3(1.);vec3 ip=vec3(0.);float is=1.;
       #ifdef USE_INSTANCING
-      im=mat3(instanceMatrix);ip=instanceMatrix[3].xyz;is=length(im[0]);
+      iM=mat3(instanceMatrix);ip=instanceMatrix[3].xyz;is=length(iM[0]);
       #endif
       vOP=position*is;
       #ifdef WIND
-      vec3 wp=im*position+ip;float g=sin(uT*1.2+ip.x*.21+ip.z*.17)*.55+sin(uT*3.1+wp.x*.9+wp.z*.8)*.22+.3;
-      transformed+=transpose(im)*vec3(g,-abs(g)*.18,g*.4)*aN.y/(is*is);
+      vec3 wp=iM*position+ip;float g=sin(uT*1.2+ip.x*.21+ip.z*.17)*.55+sin(uT*3.1+wp.x*.9+wp.z*.8)*.22+.3;
+      transformed+=transpose(iM)*vec3(g,-abs(g)*.18,g*.4)*aN.y/(is*is);
       #endif
-      vNM=normalMatrix*im/is;vWP=(modelMatrix*vec4(im*transformed+ip,1.)).xyz;`);
+      vNM=normalMatrix*iM/is;vWP=(modelMatrix*vec4(iM*transformed+ip,1.)).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON;varying mat3 vNM;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec4 dt;vec3 dn;float rgh,mtl=vM.z;{
@@ -138,7 +139,7 @@ function uber(o: UberOpt = {}) {
 }
 // ground: grass, soil and sand mixed by noise, then wetness and caustics near water
 function groundMat() {
-  const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .75 }); m.defines!.RIM = '.02';
+  const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: scene.environment, envMapIntensity: .75 }) as StdMat; m.defines.RIM = '.02';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, UU);
     s.vertexShader = 'varying vec3 vWP;varying mat3 vNM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;');
@@ -162,7 +163,7 @@ function groundMat() {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}')
       .replace('#include <aomap_fragment>', LIT + `
       { float oc=(1.-mk.b)*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc;reflectedLight.directDiffuse*=mix(1.,oc,.35);
-        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`);
+        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`);
   };
   m.customProgramCacheKey = () => 'ground'; mats.push(m); return m;
 }

@@ -10,7 +10,7 @@ const HF = ren.extensions.get('EXT_color_buffer_float') || ren.extensions.get('E
 const qS = new T.Scene(), qC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; qS.add(quad);
 const fsm = (u: Record<string, T.IUniform>, f: string, x?: T.ShaderMaterialParameters) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;\n' + f, ...x });
 const pass = (m: T.Material, t: T.WebGLRenderTarget | null) => { quad.material = m; ren.setRenderTarget(t); ren.render(qS, qC); };
-const PU: Record<string, T.IUniform> = { tS: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tF: { value: null }, tSh: { value: null }, uSM: { value: new T.Matrix4() }, uIVP: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector2() }, uFow: { value: 0 }, uAOn: { value: 1 }, uProj: { value: 1 }, uT: UU.uT, uSunC: UU.uSunC, uBl: { value: 1 } };
+const PU: Record<string, T.IUniform> = { tS: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tF: { value: null }, tSh: { value: null }, uSM: { value: new T.Matrix4() }, uIVP: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector2() }, uFow: { value: 0 }, uAOn: { value: 1 }, uProj: { value: 1 }, uT: UU.uT, uSunC: UU.uSunC, uBl: { value: 1 }, uFx: { value: 0 } };
 const WPOS = 'uniform sampler2D tD;uniform mat4 uIVP;uniform vec3 uCam;vec3 wpos(vec2 u,float d){vec4 q=uIVP*vec4(vec3(u,d)*2.-1.,1.);return q.xyz/q.w;}\n';
 // screen AO + volumetric fog with light shafts, half resolution
 const aoMat = fsm(PU, `#include <packing>
@@ -31,8 +31,8 @@ const blMat = fsm(PU, 'uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=
 const brMat = fsm(PU, SST + 'uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 q=min(texture2D(tS,vUv+(vec2(i&1,i>>1)-.5)*e).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}');
 const dnMat = fsm(PU, 'uniform sampler2D tB;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=texture2D(tB,vUv).rgb*.25;for(int i=0;i<4;i++)c+=texture2D(tB,vUv+(vec2(i&1,i>>1)*2.-1.)*e).rgb*.1875;gl_FragColor=vec4(c,1.);}');
 const upMat = fsm(PU, 'uniform sampler2D tB;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=texture2D(tB,vUv).rgb*.2;for(int i=0;i<4;i++){c+=texture2D(tB,vUv+(vec2(i&1,i>>1)*2.-1.)*e).rgb*.1;vec2 k=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.);c+=texture2D(tB,vUv+k*e*1.4).rgb*.1;}gl_FragColor=vec4(c,1.);}', { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
-// final composite: AO, fog, fog of war, bloom, then ACES Filmic
-const coMat = fsm(PU, `${NOISE}${WPOS}uniform sampler2D tS,tA,tB,tF;uniform float uFow,uAOn,uT,uBl;uniform vec3 uSunC;uniform vec2 uPx;
+// final composite: AO, fog, fog of war, bloom, then ACES Filmic. Alpha carries luma for FXAA, but must be 1 on the canvas
+const coMat = fsm(PU, `${NOISE}${WPOS}uniform sampler2D tS,tA,tB,tF;uniform float uFow,uAOn,uT,uBl,uFx;uniform vec3 uSunC;uniform vec2 uPx;
 vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
 void main(){vec3 c=texture2D(tS,vUv).rgb;float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float l=dot(c,vec3(.3,.6,.1));
   vec3 fA=vec3(.42,.50,.56),fS=uSunC*vec3(.62,.56,.46);
@@ -42,7 +42,7 @@ void main(){vec3 c=texture2D(tS,vUv).rgb;float d=texture2D(tD,vUv).r;vec3 P=wpos
   c+=texture2D(tB,vUv).rgb*.17*uBl;
   c=aces(c*1.28);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.09);c=mix(c,c*c*(3.-2.*c),.25);c*=mix(vec3(.93,.99,1.07),vec3(1.03,1.,.95),sst(.05,.5,dot(c,vec3(.33))));
   vec2 q=vUv-.5;c*=1.-dot(q,q)*.42;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
-  c+=(h21(gl_FragCoord.xy+fract(uT)*91.)-.5)*.022;gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));}`);
+  c+=(h21(gl_FragCoord.xy+fract(uT)*91.)-.5)*.022;gl_FragColor=vec4(c,uFx>.5?dot(c,vec3(.299,.587,.114)):1.);}`);
 const fxMat = fsm(PU, `uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec4 m=texture2D(tS,vUv);float a=texture2D(tS,vUv+vec2(-1,-1)*e).a,b=texture2D(tS,vUv+vec2(1,-1)*e).a,c=texture2D(tS,vUv+vec2(-1,1)*e).a,d=texture2D(tS,vUv+e).a,lo=min(m.a,min(min(a,b),min(c,d))),hi=max(m.a,max(max(a,b),max(c,d)));
   if(hi-lo<max(.05,hi*.11)){gl_FragColor=vec4(m.rgb,1.);return;}
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float r=max((a+b+c+d)*.03125,.0078);g=clamp(g/(min(abs(g.x),abs(g.y))+r),-8.,8.)*e;
@@ -53,14 +53,14 @@ interface Targets { s: T.WebGLRenderTarget; b: T.WebGLRenderTarget[]; a?: T.WebG
 let RT = {} as Targets, q = QS.mid, rw = 1, rh = 1, fno = 0;
 function targets() {
   Object.values(RT).flat().forEach(t => { t?.depthTexture?.dispose?.(); t?.dispose?.(); }); const o = { type: HF, minFilter: T.LinearFilter, magFilter: T.LinearFilter, stencilBuffer: false }, n = { ...o, depthBuffer: false }, h = (v: number) => Math.max(2, Math.round(v));
-  RT = { s: new (q.msaa ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(rw, rh, o), b: [] }; RT.s.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType);
+  RT = { s: new T.WebGLRenderTarget(rw, rh, { ...o, samples: q.msaa ? 4 : 0 }), b: [] }; RT.s.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType);
   if (q.fog) { const p = { ...n, type: T.UnsignedByteType }; RT.a = new T.WebGLRenderTarget(h(rw / 2), h(rh / 2), p); RT.a2 = new T.WebGLRenderTarget(h(rw / 2), h(rh / 2), p); }
   if (q.refl) RT.r = new T.WebGLRenderTarget(h(rw * q.refl), h(rh * q.refl), o); if (!q.msaa) RT.l = new T.WebGLRenderTarget(rw, rh, { ...n, type: T.UnsignedByteType });
   for (let i = 0, a = rw / 2, b = rh / 2; i < q.bloom; i++, a /= 2, b /= 2) RT.b.push(new T.WebGLRenderTarget(h(a), h(b), n)); UU.uRefl.value = RT.r ? RT.r.texture : null; UU.uRon.value = RT.r ? 1 : 0;
 }
 function resize(w: number, h: number) { rw = w; rh = h; targets(); }
 function setQ(k: Tier) {
-  app.tier = k; q = QS[k]; for (const m of mats) { m.defines!.SQ = q.sq; if (q.tri) m.defines!.TRI = 1; else delete m.defines!.TRI; m.needsUpdate = true; }
+  app.tier = k; q = QS[k]; for (const m of mats) { m.defines.SQ = q.sq; if (q.tri) m.defines.TRI = 1; else delete m.defines.TRI; m.needsUpdate = true; }
   if (q.fog) { aoMat.defines = { NA: q.ao, NV: q.fog }; aoMat.needsUpdate = true; } sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { (sun.shadow.map as T.WebGLRenderTarget).dispose(); sun.shadow.map = null!; } if (grassI) (grassI.children as T.InstancedMesh[]).forEach(m => m.count = Math.round(m.userData.n * Math.min(1, q.grass / QS.high.grass))); if (rw > 1) targets();
 }
 // mirrored camera for the planar reflection
@@ -77,7 +77,7 @@ function draw(now: number) {
   if (q.fog && sun.shadow.map) { PU.tSh.value = (sun.shadow.map as T.WebGLRenderTarget).texture; PU.uSM.value.copy(sun.shadow.matrix); PU.uPx.value.set(RT.a!.height, RT.a!.width); pass(aoMat, RT.a!); PU.uPx.value.set(RT.a!.width, RT.a!.height); PU.tA.value = RT.a!.texture; pass(blMat, RT.a2!); }
   const px = (t: T.WebGLRenderTarget) => PU.uPx.value.set(t.width, t.height); PU.tS.value = RT.s.texture; px(RT.b[0]); pass(brMat, RT.b[0]);
   for (let i = 1; i < RT.b.length; i++) { PU.tB.value = RT.b[i - 1].texture; px(RT.b[i - 1]); pass(dnMat, RT.b[i]); } ren.autoClear = false; for (let i = RT.b.length - 1; i > 0; i--) { PU.tB.value = RT.b[i].texture; px(RT.b[i]); pass(upMat, RT.b[i - 1]); } ren.autoClear = true;
-  PU.tA.value = RT.a2 ? RT.a2.texture : null; PU.tB.value = RT.b[0].texture; PU.tF.value = fogT; pass(coMat, RT.l || null); if (RT.l) { PU.tS.value = RT.l.texture; px(RT.l); pass(fxMat, null); }
+  PU.tA.value = RT.a2 ? RT.a2.texture : null; PU.tB.value = RT.b[0].texture; PU.tF.value = fogT; PU.uFx.value = RT.l ? 1 : 0; pass(coMat, RT.l || null); if (RT.l) { PU.tS.value = RT.l.texture; px(RT.l); pass(fxMat, null); }
 }
 
 export { q, resize, setQ, draw };

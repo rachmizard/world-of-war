@@ -1,6 +1,6 @@
 # World of War
 
-Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zustand, Three.js r128. `README.md` has the file map, controls, mechanics and roadmap.
+Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
 
 ## Build
 
@@ -34,7 +34,9 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 
 - Side `0` = player, blue, south (`z+`). Side `1` = AI, red, north (`z-`).
 - Units are metres and seconds. Angles are `atan2(dx, dz)`: `0` faces `z+`.
-- Three.js is **r128** (`three@0.128.0`, bundled). Check APIs against r128; current docs differ (`outputEncoding`, `WebGLMultisampleRenderTarget`).
+- Three.js is pinned to **0.181.2** (bundled). Do not go to r182 or later without rewriting the soft shadows in `materials.ts`: they patch the shadow shader and read shadow depth packed as RGBA, which r182 changed.
+- Colour management is off. Light and shader colours are linear; hex colours are converted by hand (`convertSRGBToLinear`). The last pass writes to the canvas and must output alpha 1.
+- Reflection strength per material needs `envMap` set on the material: `envMapIntensity` does nothing for `scene.environment`.
 - Code is in English: names, data keys, comments, test names and output. Text that players see and the READMEs are in Indonesian. Keep the existing dense style.
 
 ## Verify
