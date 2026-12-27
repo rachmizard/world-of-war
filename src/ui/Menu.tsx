@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
-import type { Diff } from '../sim.ts';
+import type { Diff, Kind } from '../sim.ts';
 import { C } from '../game/core.ts';
 import { ui } from '../game/state.ts';
 import type { End, Tier } from '../game/state.ts';
@@ -8,22 +8,25 @@ import { QS } from '../game/materials.ts';
 import { begin, demo, play, setDiff, setGfx } from '../game/menu.ts';
 import { Icon } from './Icon.tsx';
 
+const GO = 'border-go bg-go text-go-ink', PICK = 'aria-pressed:bg-ink aria-pressed:text-[#20260f]';
 const mmss = (t: number) => (t / 60 | 0) + ':' + String(t % 60 | 0).padStart(2, '0');
 
 function Difficulty() {
   const diff = useStore(ui, s => s.diff);
-  return <div id="dif">{(Object.keys(C.diff) as Diff[]).map(k => <button key={k} aria-pressed={k === diff} onClick={() => setDiff(k)}>{C.diff[k].n}</button>)}</div>;
+  return <div id="dif" className="grid grid-cols-3 gap-1.5">{(Object.keys(C.diff) as Diff[]).map(k => <button key={k} className={PICK} aria-pressed={k === diff} onClick={() => setDiff(k)}>{C.diff[k].n}</button>)}</div>;
 }
 function Graphics() {
   const gset = useStore(ui, s => s.gset), tier = useStore(ui, s => s.tier), fps = useStore(ui, s => s.fps);
-  return <div id="gq"><span id="gl0">{'Grafis' + (gset === 'auto' ? ': ' + QS[tier].n : '') + (fps ? `, ${fps} fps` : '')}</span>
-    <div id="gb">{(['auto', ...Object.keys(QS)] as ('auto' | Tier)[]).map(k => <button key={k} aria-pressed={k === gset} onClick={() => setGfx(k)}>{k === 'auto' ? 'Otomatis' : QS[k].n}</button>)}</div>
+  return <div id="gq" className="grid gap-1 text-[15px] text-mute"><span id="gl0">{'Grafis' + (gset === 'auto' ? ': ' + QS[tier].n : '') + (fps ? `, ${fps} fps` : '')}</span>
+    <div id="gb" className="grid grid-cols-4 gap-1.5">{(['auto', ...Object.keys(QS)] as ('auto' | Tier)[]).map(k => <button key={k} className={'px-0.5 text-[15px] ' + PICK} aria-pressed={k === gset} onClick={() => setGfx(k)}>{k === 'auto' ? 'Otomatis' : QS[k].n}</button>)}</div>
   </div>;
 }
+const Hint = ({ k, t }: { k: Kind; t: string }) => <p className="grid grid-cols-[30px_1fr] items-center gap-2.5"><Icon k={k} className="text-blue-pale" /><span>{t}</span></p>;
+const Fig = ({ n, t }: { n: number; t: string }) => <div className="rounded-lg bg-panel px-2.5 py-2 text-[14px]/[1.2]"><b className="block text-[26px] font-bold">{n}</b>{t}</div>;
 interface Page { title: string; sub?: string; body: ReactNode; diff?: boolean; go: [string, () => void]; alt: [string, () => void] }
 const MAIN: Page = {
   title: 'World of War', sub: 'Pantai Tarakan, 1945', diff: true, go: ['Mulai dengan panduan', () => begin(true)], alt: ['Langsung main tanpa panduan', () => begin(false)],
-  body: <div id="tri"><p><Icon k="mg" /><span>Senapan mesin membuat infanteri tiarap.</span></p><p><Icon k="inf" /><span>Infanteri merebut titik dan memutar dari samping.</span></p><p><Icon k="tank" /><span>Tank menerobos senapan mesin, tapi lemah di belakang.</span></p></div>,
+  body: <div id="tri" className="grid gap-2"><Hint k="mg" t="Senapan mesin membuat infanteri tiarap." /><Hint k="inf" t="Infanteri merebut titik dan memutar dari samping." /><Hint k="tank" t="Tank menerobos senapan mesin, tapi lemah di belakang." /></div>,
 };
 const PAUSE: Page = {
   title: 'Jeda', go: ['Lanjut', play], alt: ['Keluar dari match', demo],
@@ -31,14 +34,14 @@ const PAUSE: Page = {
 };
 const over = (e: End): Page => ({
   title: e.win ? 'Menang' : 'Kalah', sub: `${C.diff[e.diff].n}, ${mmss(e.t)} menit`, diff: true, go: ['Main lagi', () => begin(false)], alt: ['Ulangi dengan panduan', () => begin(true)],
-  body: <div className="fig"><div><b>{e.kill}</b>musuh dikalahkan</div><div><b>{e.lost}</b>regu hilang</div><div><b>{e.cap}</b>titik direbut</div></div>,
+  body: <div className="grid grid-cols-3 gap-2"><Fig n={e.kill} t="musuh dikalahkan" /><Fig n={e.lost} t="regu hilang" /><Fig n={e.cap} t="titik direbut" /></div>,
 });
-const Shell = ({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) => <div id="menu"><header><h1 id="mt">{title}</h1><p id="ms">{sub}</p></header><div id="box">{children}</div></div>;
+const Shell = ({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) => <div id="menu" className="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4"><header className="text-center [text-shadow:0_2px_0_#0008]"><h1 id="mt" className="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05]">{title}</h1><p id="ms">{sub}</p></header><div id="box" className="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4">{children}</div></div>;
 function Menu() {
   const mode = useStore(ui, s => s.mode), end = useStore(ui, s => s.end), lost = useStore(ui, s => s.lost);
-  if (lost) return <Shell title="Grafis berhenti" sub="Grafis diturunkan ke Ringan"><button className="go" id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
+  if (lost) return <Shell title="Grafis berhenti" sub="Grafis diturunkan ke Ringan"><button className={GO} id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
   const p = mode === 'over' && end ? over(end) : mode === 'pause' ? PAUSE : MAIN;
-  return <Shell title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}<Graphics /><button className="go" id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></Shell>;
+  return <Shell title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}<Graphics /><button className={GO} id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></Shell>;
 }
 
 export { Menu };

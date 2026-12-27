@@ -1,6 +1,6 @@
 # World of War
 
-Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, React Three Fiber, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
+Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Tailwind CSS 4, React Three Fiber, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
 
 ## Build
 
@@ -18,6 +18,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - **Sim** (`src/sim.ts`) holds the rules, pathfinding and AI. It runs in Node and the browser, so it stays free of DOM and Three.js.
 - **View** (`src/game/*.ts`) renders state `G` and issues orders through `Sim.*`.
 - **UI** (`src/ui/*.tsx`) is React: HUD, guide and menus. It reads only the `ui` store (`state.ts`) and calls functions from `hud.ts`, `menu.ts` and `tutorial.ts`. `hud()` copies what the HUD shows from `G` into the store about 7 times a second and after each order, so components never read `G`. A new HUD value goes into `HudView` and `hud()`.
+- **Styling** is Tailwind classes in the JSX and in `src/index.html`. `src/ui/style.css` holds only the theme (`@theme`: colours, fonts, the `lap:` breakpoint at 760px) and the base look of `button`. Add a colour there when it has a meaning; use `[...]` values for one-offs. Write class names whole, never built from pieces, or Tailwind does not find them. Element ids stay: tests and canvas code use them.
 - **Scene** (`src/scene/Scene.tsx`) is React Three Fiber on the `#gl` canvas. It mounts the objects and groups that `world.ts` and `materials.ts` build, and its `Loop` calls `tick()` (`loop.ts`) once per frame: input, sim steps, effects, then `draw()`. R3F does not render by itself, because `draw()` runs all passes.
 - Add a static object to a group in `world.ts` or mount it in `Scene.tsx`. Things that change every frame (soldiers, tracers, tanks) are updated in `fx.ts`, not through React state.
 - `size()` in `camera.ts` sets the canvas size through R3F (`stageState`). Never call `ren.setSize` directly.

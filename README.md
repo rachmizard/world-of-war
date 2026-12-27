@@ -45,7 +45,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
 | `src/ui/Menu.tsx` | Menu utama, jeda, hasil match, pengaturan grafis |
-| `src/ui/style.css` | CSS untuk menu dan HUD |
+| `src/ui/style.css` | Tema Tailwind: warna, font, dan tampilan dasar tombol |
 | `src/scene/Scene.tsx` | Adegan 3D dengan React Three Fiber |
 | `src/game/state.ts` | State bersama (`app`) dan store UI (`ui`) |
 | `src/game/core.ts` | Renderer, kamera, matahari |

@@ -11,35 +11,38 @@ import { Icon } from './Icon.tsx';
 
 const pct = (v: number) => v * 100 + '%', hpColor = (h: number) => h > .6 ? '#8fe05a' : h > .35 ? '#ffcf3a' : '#ff5b3a';
 
+const Bar = ({ v, className = 'h-1.5', fill = '', color }: { v: number; className?: string; fill?: string; color?: string }) => <span className={'block overflow-hidden rounded-[3px] bg-[#0006] ' + className}><i className={'block h-full ' + fill} style={{ width: pct(v), background: color }} /></span>;
+const ACT = 'pointer-events-auto min-w-[92px] shadow-[0_2px_0_#0005]', SMALL = 'w-11 bg-glass p-0';
+
 function Score({ h }: { h: HudView }) {
-  return <div id="top"><div id="score">
-    <b id="tk0">{Math.ceil(h.tick[0])}</b>
-    <div id="pts">{C.points.map((p, i) => <i key={p.n} style={{ background: SC[h.own[i]] ?? '#6d7560' }}>{p.n}</i>)}</div>
-    <b id="tk1">{Math.ceil(h.tick[1])}</b>
-    <div id="bars">{h.tick.map((t, i) => <div key={i} className="tb"><i style={{ width: pct(t / C.tickets) }} /></div>)}</div>
+  return <div id="top" className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 *:pointer-events-auto"><div id="score" className="mx-auto grid max-w-[520px] flex-1 grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg border border-line bg-glass px-2.5 pt-[5px] pb-[7px]">
+    <b id="tk0" className="text-[22px]/none font-bold text-blue-soft">{Math.ceil(h.tick[0])}</b>
+    <div id="pts" className="flex justify-center gap-1.5">{C.points.map((p, i) => <i key={p.n} className="grid size-[26px] place-items-center rounded-full font-bold text-white not-italic" style={{ background: SC[h.own[i]] ?? '#6d7560' }}>{p.n}</i>)}</div>
+    <b id="tk1" className="text-right text-[22px]/none font-bold text-red-soft">{Math.ceil(h.tick[1])}</b>
+    <div id="bars" className="col-span-full grid grid-cols-2 gap-1.5"><Bar v={h.tick[0] / C.tickets} fill="bg-blue" /><Bar v={h.tick[1] / C.tickets} fill="ml-auto bg-red" /></div>
   </div></div>;
 }
 function Say() {
   const guide = useStore(ui, s => s.guide), msgs = useStore(ui, s => s.msgs);
-  return <div id="say">
-    {guide && <div id="guide"><div>{guide.t}</div>{guide.skip && <button id="skip" onClick={endGuide}>Lewati panduan</button>}</div>}
-    <div id="msg" aria-live="polite">{msgs.map(m => <p key={m.id} className="m">{m.t}</p>)}</div>
+  return <div id="say" className="pointer-events-none absolute top-20 right-[92px] left-2 grid justify-items-start gap-1.5 lap:right-[150px]">
+    {guide && <div id="guide" className="pointer-events-auto max-w-[420px] rounded-lg bg-go px-3 py-[9px] text-[17px]/[1.28] text-go-ink shadow-[0_3px_0_#0005]"><div>{guide.t}</div>{guide.skip && <button id="skip" className="min-h-8 border-0 bg-transparent p-0 text-[15px] font-medium text-[#4a3c00] underline" onClick={endGuide}>Lewati panduan</button>}</div>}
+    <div id="msg" className="grid justify-items-start gap-1" aria-live="polite">{msgs.map(m => <p key={m.id} className="rounded-md bg-glass px-2.5 py-1 text-[15px]">{m.t}</p>)}</div>
   </div>;
 }
 function Mini({ h }: { h: HudView }) {
   const ref = useRef<HTMLCanvasElement>(null); useLayoutEffect(() => drawMini(ref.current!), [h]);
   const go = (e: PointerEvent<HTMLCanvasElement>) => { if (!e.buttons && e.type !== 'pointerdown') return; const { offsetX: x, offsetY: y } = e.nativeEvent, c = e.currentTarget; cam.x = x / c.clientWidth * C.W - C.W / 2; cam.z = y / c.clientHeight * C.H - C.H / 2; };
-  return <canvas ref={ref} id="mini" width="120" height="176" aria-label="Peta kecil" onPointerDown={go} onPointerMove={go} />;
+  return <canvas ref={ref} id="mini" className="h-[106px] w-[72px] touch-none rounded-md border border-line bg-[#48562f] lap:h-44 lap:w-[120px]" width="120" height="176" aria-label="Peta kecil" onPointerDown={go} onPointerMove={go} />;
 }
 function Side({ h }: { h: HudView }) {
   const muted = useStore(ui, s => s.muted);
-  return <div id="side"><Mini h={h} /><button id="pause" aria-label="Jeda" onClick={pause}>II</button><button id="snd" aria-label="Suara" aria-pressed={!muted} style={{ opacity: muted ? .5 : 1 }} onClick={mute}>♪</button></div>;
+  return <div id="side" className="absolute top-20 right-2 grid justify-items-end gap-1.5"><Mini h={h} /><button id="pause" className={SMALL} aria-label="Jeda" onClick={pause}>II</button><button id="snd" className={SMALL} aria-label="Suara" aria-pressed={!muted} style={{ opacity: muted ? .5 : 1 }} onClick={mute}>♪</button></div>;
 }
 function Acts({ h }: { h: HudView }) {
-  return <div id="acts">
-    {h.gren !== null && <button id="gr" className={h.aim ? 'on' : ''} disabled={h.gren > 0} onClick={aimGren}>{h.gren > 0 ? 'Granat ' + Math.ceil(h.gren) : 'Granat'}</button>}
-    {h.sel > 0 && <button id="re" onClick={retreat}>Mundur</button>}
-    {h.units > h.sel ? <button id="al" onClick={pickAll}>Pilih semua</button> : h.sel > 0 && <button id="no" onClick={unpick}>Batal pilih</button>}
+  return <div id="acts" className="pointer-events-none absolute inset-x-0 bottom-full m-auto flex justify-center gap-2 px-2 pb-2">
+    {h.gren !== null && <button id="gr" className={ACT + ' aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink'} aria-pressed={h.aim} disabled={h.gren > 0} onClick={aimGren}>{h.gren > 0 ? 'Granat ' + Math.ceil(h.gren) : 'Granat'}</button>}
+    {h.sel > 0 && <button id="re" className={ACT} onClick={retreat}>Mundur</button>}
+    {h.units > h.sel ? <button id="al" className={ACT} onClick={pickAll}>Pilih semua</button> : h.sel > 0 && <button id="no" className={ACT} onClick={unpick}>Batal pilih</button>}
   </div>;
 }
 const buyNote = (b: HudView['buy'][number]) => b.n ? 'Datang' + (b.n > 1 ? ' ×' + b.n : '…') : b.why === 'full' ? 'Penuh' : 'Harga ' + U[b.k].cost;
@@ -48,14 +51,14 @@ function Dock({ h }: { h: HudView }) {
   // The dock height sets the 3D canvas height through --dk
   useEffect(() => { const s = document.body.style, d = ref.current!, o = new ResizeObserver(() => s.setProperty('--dk', d.offsetHeight + 'px')); o.observe(d); return () => { o.disconnect(); s.removeProperty('--dk'); }; }, []);
   // Clicked buttons do not take focus: a disabled button that still has focus swallows keyboard shortcuts in some browsers
-  return <div id="dock" ref={ref} onMouseDown={e => e.preventDefault()}>
+  return <div id="dock" ref={ref} className="absolute inset-x-0 bottom-0 grid justify-items-center gap-2 border-t border-line bg-field px-2 pt-2 pb-2.5 *:w-full *:max-w-[640px]" onMouseDown={e => e.preventDefault()}>
     <Acts h={h} />
-    <div id="cards">
-      {h.cards.map(c => <button key={c.id} data-u={c.id} aria-pressed={c.on} aria-label={U[c.k].n} onClick={() => pick(c.id)}><Icon k={c.k} /><span className="tb"><i style={{ width: pct(c.hp), background: hpColor(c.hp) }} /></span></button>)}
-      {Array.from({ length: Math.max(0, C.popMax - h.units) }, (_, i) => <div key={i} className="none" />)}
+    <div id="cards" className="grid grid-cols-6 gap-1.5">
+      {h.cards.map(c => <button key={c.id} className="grid min-h-[54px] justify-items-center gap-[3px] px-[5px] pb-1.5 text-blue-pale aria-pressed:border-go aria-pressed:bg-[#4b5636] aria-pressed:shadow-[inset_0_0_0_1px_var(--color-go)]" data-u={c.id} aria-pressed={c.on} aria-label={U[c.k].n} onClick={() => pick(c.id)}><Icon k={c.k} /><Bar v={c.hp} className="h-[5px] w-full" color={hpColor(c.hp)} /></button>)}
+      {Array.from({ length: Math.max(0, C.popMax - h.units) }, (_, i) => <div key={i} className="min-h-[54px] rounded-md border border-dashed border-line" />)}
     </div>
-    <div><div id="res"><span>Pasokan <b>{h.sup}</b></span><span style={{ color: 'var(--mute)' }}>+{h.inc.toFixed(1)} per detik</span></div></div>
-    <div id="buy">{h.buy.map(b => <button key={b.k} data-k={b.k} className={b.pulse ? 'pulse' : ''} disabled={!!b.why} onClick={() => buy(b.k)}><Icon k={b.k} /><span>{U[b.k].n}</span><small>{buyNote(b)}</small>{b.prog !== null && <i style={{ width: pct(b.prog) }} />}</button>)}</div>
+    <div><div id="res" className="flex justify-between text-[15px]"><span>Pasokan <b className="text-[17px] font-bold text-go">{h.sup}</b></span><span className="text-mute">+{h.inc.toFixed(1)} per detik</span></div></div>
+    <div id="buy" className="grid grid-cols-3 gap-1.5">{h.buy.map(b => <button key={b.k} data-k={b.k} className={'relative grid grid-cols-[auto_1fr] items-center gap-x-[7px] overflow-hidden px-2 py-[5px] text-left text-[15px]/[1.15] ' + (b.pulse ? 'animate-beckon' : '')} disabled={!!b.why} onClick={() => buy(b.k)}><Icon k={b.k} className="row-[1/3] max-[351px]:hidden" /><span>{U[b.k].n}</span><small className="text-[14px] font-medium text-mute max-[351px]:text-[13px]">{buyNote(b)}</small>{b.prog !== null && <i className="absolute bottom-0 left-0 h-1 bg-go" style={{ width: pct(b.prog) }} />}</button>)}</div>
   </div>;
 }
 function Hud() { const h = useStore(ui, s => s.hud); return h && <div id="hud"><Score h={h} /><Say /><Side h={h} /><Dock h={h} /></div>; }
