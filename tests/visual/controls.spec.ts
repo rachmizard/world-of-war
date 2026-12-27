@@ -63,11 +63,24 @@ test('zoom', async ({ page }) => {
     await page.keyboard.press('Escape'); await page.click('#cards [data-u]'); await page.mouse.click(width / 2, height / 2); const d = await snap(page), u = mine(d)[0]; expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
   }
 });
+test('paused HUD', async ({ page }) => {
+  await start(page); await page.click('#pause'); await expect(page.getByRole('dialog', { name: 'Jeda' })).toBeFocused();
+  await page.locator('#buy [data-k=mg]').evaluate((e: HTMLElement) => e.focus()); expect(await page.evaluate(() => document.activeElement!.closest('#hud'))).toBeNull();
+  await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement!.closest('#menu'))).toBe(true);
+});
 test('lost graphics', async ({ page }) => {
   await start(page); await page.evaluate(() => (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.locator('#mt')).toHaveText('Grafis berhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
 });
 
+test.describe('phone held sideways', () => {
+  test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  test('reach', async ({ page }) => {
+    await open(page, 'low'); for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    await page.tap('#b1'); await run(page, 2); await page.tap('#al'); await page.tap('#snd'); await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.locator('#dock').evaluate((e: HTMLElement) => e.offsetHeight)).toBeLessThanOrEqual(78); await page.tap('#pause'); await expect(page.locator('#mt')).toHaveText('Jeda'); await expect(page.locator('#b2')).toBeInViewport({ ratio: 1 });
+  });
+});
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
   test('touch', async ({ page }) => {
