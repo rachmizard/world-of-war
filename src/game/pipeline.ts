@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { V, app, cam3, ren, scene, sun } from './core.ts';
-import type { Tier } from './core.ts';
+import { V, cam3, ren, scene, sun } from './core.ts';
+import { app } from './state.ts';
+import type { Tier } from './state.ts';
 import { NOISE, QS, SST, UU, WY, mats, skyM, stampRun } from './materials.ts';
 import { fogT, grassI, groundM, waterM } from './world.ts';
 
@@ -49,7 +50,7 @@ const fxMat = fsm(PU, `uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=
 
 // s adegan, b tingkat bloom, a/a2 AO dan kabut, r pantulan, l gambar sebelum FXAA
 interface Targets { s: T.WebGLRenderTarget; b: T.WebGLRenderTarget[]; a?: T.WebGLRenderTarget; a2?: T.WebGLRenderTarget; r?: T.WebGLRenderTarget; l?: T.WebGLRenderTarget }
-let RT = {} as Targets, qn: Tier = 'mid', q = QS.mid, rw = 1, rh = 1, fno = 0;
+let RT = {} as Targets, q = QS.mid, rw = 1, rh = 1, fno = 0;
 function targets() {
   Object.values(RT).flat().forEach(t => { t?.depthTexture?.dispose?.(); t?.dispose?.(); }); const o = { type: HF, minFilter: T.LinearFilter, magFilter: T.LinearFilter, stencilBuffer: false }, n = { ...o, depthBuffer: false }, h = (v: number) => Math.max(2, Math.round(v));
   RT = { s: new (q.msaa ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(rw, rh, o), b: [] }; RT.s.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType);
@@ -59,7 +60,7 @@ function targets() {
 }
 function resize(w: number, h: number) { rw = w; rh = h; targets(); }
 function setQ(k: Tier) {
-  qn = k; q = QS[k]; for (const m of mats) { m.defines!.SQ = q.sq; if (q.tri) m.defines!.TRI = 1; else delete m.defines!.TRI; m.needsUpdate = true; }
+  app.tier = k; q = QS[k]; for (const m of mats) { m.defines!.SQ = q.sq; if (q.tri) m.defines!.TRI = 1; else delete m.defines!.TRI; m.needsUpdate = true; }
   if (q.fog) { aoMat.defines = { NA: q.ao, NV: q.fog }; aoMat.needsUpdate = true; } sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { (sun.shadow.map as T.WebGLRenderTarget).dispose(); sun.shadow.map = null!; } if (grassI) (grassI.children as T.InstancedMesh[]).forEach(m => m.count = Math.round(m.userData.n * Math.min(1, q.grass / QS.high.grass))); if (rw > 1) targets();
 }
 // kamera cermin untuk pantulan planar
@@ -79,4 +80,4 @@ function draw(now: number) {
   PU.tA.value = RT.a2 ? RT.a2.texture : null; PU.tB.value = RT.b[0].texture; PU.tF.value = fogT; pass(coMat, RT.l || null); if (RT.l) { PU.tS.value = RT.l.texture; px(RT.l); pass(fxMat, null); }
 }
 
-export { q, resize, qn, setQ, draw };
+export { q, resize, setQ, draw };

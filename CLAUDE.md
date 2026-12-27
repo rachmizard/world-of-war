@@ -1,6 +1,6 @@
 # World of War
 
-Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, Three.js r128. `README.md` has the file map, controls, mechanics and roadmap.
+Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zustand, Three.js r128. `README.md` has the file map, controls, mechanics and roadmap.
 
 ## Build
 
@@ -13,6 +13,8 @@ Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, Three.js r128
 
 - **Sim** (`src/sim.ts`) holds the rules, pathfinding and AI. It runs in Node and the browser, so it stays free of DOM and Three.js.
 - **View** (`src/game/*.ts`) renders state `G` and issues orders through `Sim.*`.
+- **UI** (`src/ui/*.tsx`) is React: HUD, guide and menus. It reads only the `ui` store (`state.ts`) and calls functions from `hud.ts`, `menu.ts` and `tutorial.ts`. `hud()` copies what the HUD shows from `G` into the store about 7 times a second and after each order, so components never read `G`. A new HUD value goes into `HudView` and `hud()`.
+- `#gl`, `#ov` and the SVG icons stay in `src/index.html`, outside React.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.
 - Sim is deterministic: use `rnd(G)` for randomness and `G.t` for time. `Math.random` and `performance.now` belong to the view.
 - `G` is plain JSON, because `main.ts` snapshots and restores it. Restore accepts only `G.v === 1`; bump both places when the state shape changes.
@@ -20,8 +22,8 @@ Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, Three.js r128
 
 ### Modules in `src/game/`
 
-- Imports go one way, with no cycles: `core` → `materials` → `world` → `pipeline` → `audio` → `fx` → `camera` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `main`. A module imports only from modules before it, because much of the code runs at load.
-- State that several modules write lives in `app` (`core.ts`): `app.G`, `app.mode`, `app.sel` and so on. An imported `let` is read-only, so add a field to `app` or export a setter (`resize`, `clearStamps`).
+- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `fx` → `camera` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `src/ui` → `main`. A module imports only from modules before it, because much of the code runs at load.
+- State that several modules write lives in `app` (`state.ts`): `app.G`, `app.mode`, `app.sel` and so on. An imported `let` is read-only, so add a field to `app` or export a setter (`resize`, `clearStamps`). `app.mode`, `diff`, `muted`, `gset`, `tier` and `fps` are backed by the `ui` store: assigning one re-renders React.
 - Short names: `C` = `CFG`, `U` = `CFG.U`, `T` = `THREE`, `q` = active graphics tier, `V` = scratch vector.
 
 ### Conventions

@@ -1,5 +1,6 @@
 import { Sim } from '../sim.ts';
-import { C, app, hyp } from './core.ts';
+import { C, hyp } from './core.ts';
+import { app } from './state.ts';
 import type { Kind, Pos, Unit } from '../sim.ts';
 
 // --- panduan dan tip ---

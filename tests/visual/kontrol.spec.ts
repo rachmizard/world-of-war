@@ -24,6 +24,34 @@ test('mouse dan keyboard', async ({ page }) => {
   await page.click('#b1'); await run(page, 2); expect((await snap(page)).G.t).toBeGreaterThan(t);
 });
 
+test('menu, panduan, dan pengaturan', async ({ page }) => {
+  const err = await open(page, 'low'), btn = (name: string) => page.getByRole('button', { name, exact: true }), saved = (k: string) => page.evaluate(k => localStorage.getItem('wow.' + k), k);
+  await btn('Sulit').click(); await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('diff')).toBe('"sulit"');
+  await btn('Sedang').click(); await run(page, 1); await expect(btn('Sedang')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('gfx')).toBe('"mid"'); await btn('Ringan').click();
+  await btn('Mulai dengan panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toContainText('Ketuk regu infanterimu.'); expect((await snap(page)).G.diff).toBe('sulit');
+  // Tiap langkah panduan maju setelah perintahnya dijalankan
+  await page.click('#cards [data-u]'); await run(page, 2); await expect(page.locator('#guide')).toContainText('titik A');
+  await page.click('#skip'); await expect(page.locator('#guide')).toBeHidden(); expect((await snap(page)).G.hold).toBe(0);
+  await btn('Pilih semua').click(); expect(await on(page)).toBe(mine(await snap(page)).length); await btn('Batal pilih').click(); expect(await on(page)).toBe(0); await expect(page.locator('#re')).toHaveCount(0);
+  await page.click('#snd'); await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('mute')).toBe('false');
+  // Ketuk kartu yang sudah terpilih: kamera pindah ke regunya
+  await page.click('#cards [data-u]'); await page.click('#cards [data-u]'); const d = await snap(page), u = mine(d)[0]; expect(d.cam.x).toBeCloseTo(u.x, 0); expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
+  await page.click('#pause'); await expect(page.locator('#dif')).toBeHidden(); await btn('Keluar dari match').click(); await expect(page.locator('#mt')).toHaveText('World of War'); await expect(page.locator('#dock')).toBeHidden(); await run(page, 2);
+  await expect.poll(() => page.locator('#ov').evaluate(e => e.clientHeight)).toBe(600);
+  await btn('Langsung main tanpa panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toBeHidden(); await expect(page.locator('#dock')).toBeVisible(); expect(err).toEqual([]);
+});
+test('pesan dan antrean', async ({ page }) => {
+  const G = structuredClone(G0); Object.assign(G.sd[0], { sup: 400, q: [] }); G.pt[0] = { own: -1, by: 0, p: .999 }; G.units.filter(u => !u.s).forEach(u => Object.assign(u, { x: -18, z: 2, px: -18, pz: 2, path: [], st: 'idle' }));
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#msg')).toContainText('Titik A milikmu');
+  await page.click('#buy [data-k=mg]'); await expect(page.locator('#buy [data-k=mg]')).toContainText('Datang…'); const fast = (n: number) => page.evaluate(n => window.uji.run(n, 100), n); await fast(20);
+  expect(parseFloat(await page.locator('#buy [data-k=mg] i').evaluate((e: HTMLElement) => e.style.width))).toBeGreaterThan(20);
+  await fast(17); await expect(page.locator('#msg')).not.toContainText('Titik A milikmu');
+});
+test('grafis berhenti', async ({ page }) => {
+  await start(page); await page.evaluate(() => (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(page.locator('#mt')).toHaveText('Grafis berhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
+});
+
 test.describe('HP', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
   test('sentuh', async ({ page }) => {

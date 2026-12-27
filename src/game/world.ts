@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { AUTO, C, TAU, U, app, clamp, hyp, lerp, rr, scene, store } from './core.ts';
+import { AUTO, C, TAU, U, clamp, hyp, lerp, rr, scene } from './core.ts';
+import { app, store } from './state.ts';
 import { QS, UU, WY, groundMat, smooth, uber, waterMat } from './materials.ts';
 
 // ===== DUNIA: medan berkontur dan model =====

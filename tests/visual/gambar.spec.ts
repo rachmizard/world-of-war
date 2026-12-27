@@ -36,6 +36,7 @@ test('bidik granat', async ({ page }) => {
 test('menang', async ({ page }) => {
   const G = structuredClone(SCENE.tembakan.G); G.tick = [120, .01]; G.pt.forEach(p => Object.assign(p, { own: 0, by: -1, p: 0 }));
   await open(page, 'low', { ...SCENE.tembakan, G }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#mt')).toHaveText('Menang'); await shot(page, 'ui-menang');
+  await page.click('#b1'); await run(page, 2); const d = await snap(page); expect(d.G.over).toBeNull(); expect(d.G.t).toBeLessThan(1); await expect(page.locator('#mt')).toBeHidden();
 });
 });
 test.describe('HP', () => {

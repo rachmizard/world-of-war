@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { $, V, app, cam, cam3, clamp, ren, sun } from './core.ts';
+import { $, V, cam, cam3, clamp, ren, sun } from './core.ts';
+import { app } from './state.ts';
 import { SUN } from './materials.ts';
 import { hAt } from './world.ts';
 import { q, resize } from './pipeline.ts';

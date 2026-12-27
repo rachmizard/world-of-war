@@ -1,5 +1,6 @@
 import { Sim } from '../sim.ts';
-import { C, SC, TAU, U, app, clamp, hyp } from './core.ts';
+import { C, SC, TAU, U, clamp, hyp } from './core.ts';
+import { app } from './state.ts';
 import { floats, view, vis } from './fx.ts';
 import { dpr, g2, scr, vh, vw } from './camera.ts';
 import { STEP } from './steps.ts';

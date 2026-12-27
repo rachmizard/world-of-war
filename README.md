@@ -40,9 +40,14 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 
 | Berkas | Isi |
 |---|---|
-| `src/index.html` | Markup dan CSS untuk menu dan HUD |
+| `src/index.html` | Halaman, kanvas, dan ikon |
 | `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
-| `src/game/core.ts` | State bersama (`app`), renderer, kamera, matahari |
+| `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
+| `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
+| `src/ui/Menu.tsx` | Menu utama, jeda, hasil match, pengaturan grafis |
+| `src/ui/style.css` | CSS untuk menu dan HUD |
+| `src/game/state.ts` | State bersama (`app`) dan store UI (`ui`) |
+| `src/game/core.ts` | Renderer, kamera, matahari |
 | `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |
 | `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank |
 | `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
@@ -51,13 +56,13 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/camera.ts` | Kamera dan bayangan |
 | `src/game/steps.ts` | Isi panduan dan tip |
 | `src/game/overlay.ts` | Ikon regu, HP, dan penanda di atas 3D |
-| `src/game/hud.ts` | Kartu regu, pembelian, peta kecil |
-| `src/game/tutorial.ts` | Tampilan panduan dan tip |
+| `src/game/hud.ts` | Isi HUD untuk React, perintah tombol, gambar peta kecil |
+| `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |
-| `src/game/menu.ts` | Menu, jeda, hasil match, pengaturan grafis |
+| `src/game/menu.ts` | Mulai, jeda, dan akhiri match, ganti pengaturan |
 | `src/game/main.ts` | Titik masuk dan putaran utama |
 
-Vite menggabungkan semuanya, termasuk Three.js, menjadi satu `index.html`.
+Vite menggabungkan semuanya, termasuk React dan Three.js, menjadi satu `index.html`.
 
 ## Uji keseimbangan
 
