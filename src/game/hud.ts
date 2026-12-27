@@ -1,5 +1,5 @@
 import { Sim } from '../sim.ts';
-import type { Kind } from '../sim.ts';
+import type { Kind, Unit } from '../sim.ts';
 import { C, KS, SC, TAU, U, cam } from './core.ts';
 import { app, ui } from './state.ts';
 import { tone } from './audio.ts';
@@ -9,9 +9,10 @@ import { STEP, mine } from './steps.ts';
 
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
 const picked = () => mine().filter(u => app.sel.has(u.id));
+const throws = (u: Unit) => u.k === 'inf' && u.st !== 'retreat'; // can be told to throw a grenade
 // Copy match state to the store. Called about 7 times a second and after every order
 function hud() {
-  if (!app.G || app.mode === 'menu') return; const sd = app.G.sd[0], a = mine(), s = picked(), inf = s.filter(u => u.k === 'inf'), q = sd.q[0];
+  if (!app.G || app.mode === 'menu') return; const sd = app.G.sd[0], a = mine(), s = picked(), inf = s.filter(throws), q = sd.q[0];
   ui.setState({ hud: {
     tick: [...app.G.tick], own: app.G.pt.map(p => p.own), sup: Math.floor(sd.sup), inc: C.income + app.G.pt.filter(p => !p.own).length * C.perPoint,
     cards: a.slice(0, C.popMax).map(u => ({ id: u.id, k: u.k, hp: u.hp / U[u.k].hp, on: app.sel.has(u.id) })),
@@ -26,7 +27,7 @@ function drawMini(cv: HTMLCanvasElement) {
 // Tapping a card that is already selected moves the camera to its squad
 function pick(id: number) { const u = Sim.get(app.G, id); if (!u) return; if (app.sel.size === 1 && app.sel.has(id)) { cam.x = u.x; cam.z = u.z; } app.sel = new Set([id]); app.aim = false; tone([880], .03); hud(); }
 function buy(k: Kind) { if (Sim.buy(app.G, 0, k)) { tone([440, 554], .05); hud(); } }
-function aimGren() { if (picked().some(u => u.k === 'inf' && u.gcd <= 0)) { app.aim = !app.aim; hud(); } }
+function aimGren() { if (picked().some(u => throws(u) && u.gcd <= 0)) { app.aim = !app.aim; hud(); } }
 function retreat() { const a = picked(); if (!a.length) return; a.forEach(u => Sim.retreat(app.G, u)); app.aim = false; tone([330, 262], .05); hud(); }
 function pickAll() { app.sel = new Set(mine().map(u => u.id)); hud(); }
 function unpick() { app.sel.clear(); app.aim = false; hud(); }

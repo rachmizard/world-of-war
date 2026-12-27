@@ -36,9 +36,25 @@ test('menu, guide and settings', async ({ page }) => {
   await page.click('#snd'); await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('mute')).toBe('false');
   // Tapping a card that is already selected moves the camera to its squad
   await page.click('#cards [data-u]'); await page.click('#cards [data-u]'); const d = await snap(page), u = mine(d)[0]; expect(d.cam.x).toBeCloseTo(u.x, 0); expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
-  await page.click('#pause'); await expect(page.locator('#dif')).toBeHidden(); await btn('Keluar dari match').click(); await expect(page.locator('#mt')).toHaveText('World of War'); await expect(page.locator('#dock')).toBeHidden(); await run(page, 2);
+  await page.click('#pause'); await expect(page.locator('#dif')).toBeHidden(); await btn('Keluar dari match').click(); await btn('Batal').click(); await expect(page.locator('#mt')).toHaveText('Jeda'); await btn('Keluar dari match').click(); await btn('Ya, keluar').click(); await expect(page.locator('#mt')).toHaveText('World of War'); await expect(page.locator('#dock')).toBeHidden(); await run(page, 2);
   await expect.poll(() => page.locator('#ov').evaluate(e => e.clientHeight)).toBe(600);
   await btn('Langsung main tanpa panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toBeHidden(); await expect(page.locator('#dock')).toBeVisible(); expect(err).toEqual([]);
+});
+test('answers to orders', async ({ page }) => {
+  // Words over the battlefield are drawn on the canvas, so collect them there
+  const G = structuredClone(G0); Object.assign(G.sd[0], { sup: 100, q: [] }); const u = G.units.find(u => !u.s && u.k === 'inf')!, said = () => page.evaluate(() => { const w = window as unknown as { said: string[] }, s = w.said; w.said = []; return s; });
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await expect(page.locator('#mb')).toContainText('sampai poin merah habis');
+  await page.evaluate(() => { const w = window as unknown as { said: string[] }, P = CanvasRenderingContext2D.prototype, f = P.fillText; w.said = []; P.fillText = function (t, ...a) { w.said.push(t); f.call(this, t, ...a); }; });
+  await page.click('#b1'); await run(page, 1); await expect(page.locator('#buy [data-k=mg]')).toContainText(/Kurang \d+/); await said();
+  await page.mouse.click(200, 120); await run(page, 1); expect(await said()).toContain('Pilih regu dulu');
+  await page.click(`#cards [data-u="${u.id}"]`); await expect(page.locator('#gr')).toBeVisible(); await page.click('#re'); await expect(page.locator('#gr')).toBeHidden(); await page.keyboard.press('g'); await said();
+  await page.mouse.click(200, 120); await run(page, 1); expect(await said()).toContain('Sedang mundur'); expect((await snap(page)).G.units.find(v => v.id === u.id)!.want).toBeNull();
+});
+test('result ignores early taps', async ({ page }) => {
+  const G = structuredClone(G0); G.tick = [120, .01]; G.pt.forEach(p => Object.assign(p, { own: 0, by: -1, p: 0 }));
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 4);
+  const tap = async () => { const b = (await page.locator('#b1').boundingBox())!; await page.mouse.click(b.x + 20, b.y + 20); };
+  await tap(); await expect(page.locator('#mt')).toHaveText('Menang'); await run(page, 24); await tap(); await expect(page.locator('#mt')).toBeHidden();
 });
 test('messages and queue', async ({ page }) => {
   const G = structuredClone(G0); Object.assign(G.sd[0], { sup: 400, q: [] }); G.pt[0] = { own: -1, by: 0, p: .999 }; G.units.filter(u => !u.s).forEach(u => Object.assign(u, { x: -18, z: 2, px: -18, pz: 2, path: [], st: 'idle' }));
