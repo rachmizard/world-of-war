@@ -1,22 +1,33 @@
 {
   "name": "world-of-war",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Game strategi real-time 3D Perang Dunia II di browser",
   "scripts": {
-    "build": "bun scripts/build.mjs",
-    "duel": "bun tests/duel.js",
-    "balance": "bun tests/balance.js 24",
-    "baseline:sim": "node tests/baseline/sim.mjs",
-    "baseline:visual": "playwright test -c tests/visual/playwright.config.mjs",
-    "baseline:perf": "node tests/visual/perf.mjs"
+    "dev": "vite",
+    "build": "vite build",
+    "check": "tsc",
+    "duel": "bun tests/duel.ts",
+    "balance": "bun tests/balance.ts 24",
+    "baseline:sim": "node tests/baseline/sim.ts",
+    "baseline:visual": "playwright test -c tests/visual/playwright.config.ts",
+    "baseline:perf": "node tests/visual/perf.ts"
   },
   "engines": {
     "bun": ">=1.3",
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/three": "0.128.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vite-plugin-singlefile": "2.3.4"
   },
-  "packageManager": "bun@1.3.6"
+  "packageManager": "bun@1.3.6",
+  "dependencies": {
+    "three": "0.128.0"
+  },
+  "type": "module"
 }

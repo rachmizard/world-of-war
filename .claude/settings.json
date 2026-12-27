@@ -3,11 +3,12 @@
   "permissions": {
     "allow": [
       "Bash(bun run build)",
+      "Bash(bun run check)",
       "Bash(bun run duel)",
       "Bash(bun run balance)",
       "Bash(bun run baseline:*)",
-      "Bash(bun tests/duel.js)",
-      "Bash(bun tests/balance.js *)"
+      "Bash(bun tests/duel.ts)",
+      "Bash(bun tests/balance.ts *)"
     ]
   },
   "enabledPlugins": {
