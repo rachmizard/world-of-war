@@ -4,9 +4,19 @@
   "private": true,
   "description": "Game strategi real-time 3D Perang Dunia II di browser",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "duel": "node tests/duel.js",
-    "balance": "node tests/balance.js 24"
+    "build": "bun scripts/build.mjs",
+    "duel": "bun tests/duel.js",
+    "balance": "bun tests/balance.js 24",
+    "baseline:sim": "node tests/baseline/sim.mjs",
+    "baseline:visual": "playwright test -c tests/visual/playwright.config.mjs",
+    "baseline:perf": "node tests/visual/perf.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  },
+  "packageManager": "bun@1.3.6"
 }

@@ -1,0 +1,33 @@
+# Patokan migrasi
+
+Rekaman perilaku versi Three.js r128 tanpa React. Tiap fase migrasi dibandingkan dengan ini.
+
+| Perintah | Yang diperiksa | Lama |
+|---|---|---|
+| `bun run baseline:sim` | State sim sama persis di 12 match | 3 detik |
+| `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 5 menit |
+| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame | 1 menit |
+
+`duel.txt` dan `balance.txt` adalah keluaran `bun run duel` dan `bun run balance`.
+
+## Persiapan
+
+1. `bun install`
+2. `bunx playwright install --with-deps --no-shell chromium` (memasang pustaka sistem, butuh sudo)
+
+## Catatan
+
+- Butuh Node.js 22 atau lebih baru selain Bun. Pembulatan angka di Bun sedikit beda dari Chrome, jadi sim yang harus sama persis dijalankan dengan Node.
+- Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
+- `GAME_URL` mengarahkan uji ke build lain. `TOLERANSI` mengatur bagian piksel yang boleh beda (bawaan 0,001), `WARNA` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.
+- Uji menyuntik state match lewat `window.claude.hot`. Build baru harus tetap mendukung `data` dan `snapshot`, dan memakai id elemen yang sama.
+- Saat ada perbedaan, gambar bandingan ada di `test-results/`. Perbarui patokan hanya kalau perubahannya disengaja: `bun run baseline:visual --update-snapshots`.
+
+## FPS di perangkat asli
+
+Buka menu jeda saat match berjalan. Angka fps ada di sebelah **Grafis**.
+
+| Perangkat | Ringan | Sedang | Tinggi |
+|---|---|---|---|
+| Laptop | belum diukur | belum diukur | belum diukur |
+| HP | belum diukur | belum diukur | belum diukur |
