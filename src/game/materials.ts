@@ -174,7 +174,7 @@ vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(1.05,.74,.46),vec3(
   c+=vec3(1.,.62,.3)*(pow(k,6.)*.45+pow(k,60.)*1.2);vec2 q=d.xz/(h+.18)*1.4+t*.012;float n=sst(.46,.78,fb(q));c=mix(c,mix(vec3(.62,.60,.62),vec3(1.5,1.2,.92),pow(k,2.)*.7+.3),n*.8*sst(.02,.2,h));return d.y<0.?mix(c,vec3(.16,.15,.09),sst(0.,-.15,d.y)):c;}
 `;
 const skyM = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uT: UU.uT }, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vD;uniform float uT;${NOISE}${SKYF}void main(){gl_FragColor=vec4(sky(normalize(vD),uT),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}` }));
-skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = new T.PMREMGenerator(ren); scene.environment = g.fromScene(e, 0, .1, 900).texture; g.dispose(); scene.add(skyM); }
+skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = new T.PMREMGenerator(ren); scene.environment = g.fromScene(e, 0, .1, 900).texture; g.dispose(); }
 
 // --- water: Fresnel, planar reflection, depth absorption, foam ---
 const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
@@ -201,7 +201,7 @@ const partM = new T.Mesh(pGeo, new T.ShaderMaterial({ transparent: true, depthWr
     if(vR.y<.5){float a=clamp(sst(1.,.35,r+(n-.72)*.95)*vC.a*1.25,0.,1.);vec3 N=normalize(vec3(vQ+(n-.5)*.5,sqrt(max(1.-r*r,.02))));float l=max(dot(N,vL)*.65+.35,0.);gl_FragColor=vec4(vC.rgb*(vec3(.42,.46,.52)+uSunC*l*.62)*(.65+.5*n)*a,a);}
     else if(vR.y<1.5){float a=sst(.95,.1,r+n*.75-.3)*vC.a;vec3 c=mix(vC.rgb,vC.rgb*vec3(1.4,1.3,.9)+vec3(.45,.26,.05),sst(.6,.0,r));gl_FragColor=vec4(c*a*3.4,a*.35);}
     else{float a=pow(1.-r,2.2)*vC.a;gl_FragColor=vec4(vC.rgb*a*6.,0.);} }` }));
-partM.frustumCulled = false; partM.renderOrder = 5; scene.add(partM);
+partM.frustumCulled = false; partM.renderOrder = 5;
 
 // --- dynamic stamps on the ground: blast scorch (R) and tank tracks (G) ---
 const stampRT = new T.WebGLRenderTarget(720, 1056, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), stampS = new T.Scene(), stampC = new T.OrthographicCamera(-30, 30, 44, -44, -1, 1), stampQ: number[][] = []; UU.uStamp.value = stampRT.texture;
@@ -210,4 +210,4 @@ const stamp = (k: number, x: number, z: number, w: number, h: number, a = 0) => 
 let stampClear = true; const clearStamps = () => { stampClear = true; };
 function stampRun() { if (stampClear) { ren.setRenderTarget(stampRT); ren.setClearColor(0, 0); ren.clear(); stampClear = false; } if (!stampQ.length) return; ren.autoClear = false; stampM.forEach(m => { const q = stampQ.shift(); m.visible = !!q; if (!q) return; m.position.set(q[1], -q[2], 0); m.scale.set(q[3], q[4], 1); m.rotation.z = q[5]; m.material.uniforms.k.value = q[0]; m.material.uniforms.s.value = q[0] ? 0 : q[1] * 3; }); ren.setRenderTarget(stampRT); ren.render(stampS, stampC); ren.autoClear = true; }
 
-export { smooth, WY, UU, groundMat, waterMat, uber, QS, NOISE, SST, mats, stampRun, skyM, PN, stamp, pA, pGeo, SUN, stampQ, clearStamps };
+export { smooth, WY, UU, groundMat, waterMat, uber, QS, NOISE, SST, mats, stampRun, skyM, partM, PN, stamp, pA, pGeo, SUN, stampQ, clearStamps };

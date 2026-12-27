@@ -1,11 +1,13 @@
 import * as T from 'three';
-import { AUTO, C, TAU, U, clamp, hyp, lerp, rr, scene } from './core.ts';
+import { AUTO, C, TAU, U, clamp, hyp, lerp, rr } from './core.ts';
 import { app, store } from './state.ts';
 import { QS, UU, WY, groundMat, smooth, uber, waterMat } from './materials.ts';
 
 // ===== WORLD: contoured terrain and models =====
 // small screens use lighter models
 const HD = (store.get('gfx') || 'auto') === 'auto' ? AUTO === 'high' : store.get('gfx') === 'high';
+// src/scene/Scene.tsx puts these groups in the scene
+const propG = new T.Group(), plantG = new T.Group(), flagG = new T.Group(), troopG = new T.Group(), tankG = new T.Group();
 // noise for the ground shape
 const nh = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, n2 = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(nh(i, j), nh(i + 1, j), f), lerp(nh(i, j + 1), nh(i + 1, j + 1), f), g); }, nf = (x: number, y: number) => n2(x, y) * .55 + n2(x * 2.1 + 5, y * 2.1) * .3 + n2(x * 4.3, y * 4.3 + 9) * .15;
 const CR: [x: number, z: number, r: number, d: number][] = []; { // craters: deep ones hold water
@@ -41,8 +43,8 @@ let groundM: T.Mesh, waterM: T.Mesh; {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (i + j * nx) * 3; pos[k] = xs[i]; pos[k + 1] = height(xs[i], zs[j]); pos[k + 2] = zs[j]; }
   const wv = (v: number) => { if (!wm.has(v)) { wm.set(v, wd.length); wp.push(pos[v * 3], WY, pos[v * 3 + 2]); wd.push(WY - pos[v * 3 + 1]); } return wm.get(v)!; };
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = i + j * nx, b = a + 1, c = a + nx, d = c + 1; for (const t of [[a, c, b], [b, c, d]]) { idx.push(...t); if (t.some(v => pos[v * 3 + 1] < WY)) wi.push(...t.map(wv)); } }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); groundM = new T.Mesh(g, groundMat()); groundM.receiveShadow = true; groundM.frustumCulled = false; scene.add(groundM);
-  const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); w.setAttribute('dep', new T.Float32BufferAttribute(wd, 1)); w.setIndex(wi); waterM = new T.Mesh(w, waterMat); waterM.frustumCulled = false; waterM.renderOrder = 1; scene.add(waterM);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); groundM = new T.Mesh(g, groundMat()); groundM.receiveShadow = true; groundM.frustumCulled = false;
+  const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); w.setAttribute('dep', new T.Float32BufferAttribute(wd, 1)); w.setIndex(wi); waterM = new T.Mesh(w, waterMat); waterM.frustumCulled = false; waterM.renderOrder = 1;
 }
 
 // --- model tools: each part has its own material [layer, roughness, metalness, SSS] ---
@@ -70,7 +72,7 @@ function merge(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => numb
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('aM', new T.BufferAttribute(am, 4)); g.setAttribute('aN', new T.BufferAttribute(an, 2)); return g;
 }
 const VM = uber({ mud: 1, rim: .05 }), VS = uber({ rim: .24, two: 1, rust: .1 }), VT = uber({ mud: 1, rim: .26, env: 1.1, rust: .16 }), VL = uber({ wind: 1, two: 1, rim: .05, env: .6 });
-const inst = <M extends T.Material>(g: T.BufferGeometry, m: M, n: number, sh = true) => { const k = new T.InstancedMesh(g, m, n); k.count = 0; k.castShadow = sh; k.receiveShadow = true; k.frustumCulled = false; scene.add(k); return k; };
+const inst = <M extends T.Material>(g: T.BufferGeometry, m: M, n: number, sh = true) => { const k = new T.InstancedMesh(g, m, n); k.count = 0; k.castShadow = sh; k.receiveShadow = true; k.frustumCulled = false; troopG.add(k); return k; };
 
 // --- buildings and cover ---
 const M: Record<string, () => Part[]> = {
@@ -103,7 +105,7 @@ const ALLOBJ: Part[] = [];
   for (let i = 0; i < 22; i++) all.push(P(rock(.4, i, 1), i % 2 ? '#6f7048' : '#7c7b5c', 'stone', -5 + i * .47, by + 3.2, -37.6 + rr() * .4)); const k7 = M.sandbags(), k8 = M.sandbags(); all.push(...at(k7, -7.6, G0(-7.6, -36), -36), ...at(k8, 7.6, G0(7.6, -36), -36), ...at(M.oiltank(), 13, G0(13, -41), -41, 0, 1.2), ...at(M.oiltank(), -14, G0(-14, -42), -42, 0, 1.1));
   // power poles and small debris
   for (const [x, z, r] of [[-27, 20, .05], [-27.5, 2, -.08], [-26.5, -18, .12], [27.5, 22, -.05], [27, -2, .1], [28, -22, -.22]]) all.push(...at([P(cyl(.11, .15, 7, 8), '#5b4a37', 'wood', 0, 3.4, 0, 0, 0, r), P(box(1.9, .12, .12), '#4f3f2e', 'wood', -r * 6.2, 6.3, 0, 0, 0, r), ...[-.8, 0, .8].map(k => P(cyl(.06, .08, .2, 6), '#cfd4cf', 'glass', -r * 6.4 + k, 6.48 + k * r, 0))], x, G0(x, z), z, .4)); for (let i = 0; i < 46; i++) { const x = (rr() - .5) * 56, z = (rr() - .5) * 64; if (roadAt(x, z) < .75) all.push(P(rock(.12 + rr() * .2, i, 1), '#837d6b', 'stone', x, G0(x, z) + .03, z, 0, rr() * 6, 0, 1, .7, 1)); }
-  const zone = new Map<string, Part[]>(); for (const p of all) { const e = p.m.elements, k = Math.floor((e[12] + 60) / 20) + ',' + Math.floor((e[14] + 60) / 20); zone.has(k) ? zone.get(k)!.push(p) : zone.set(k, [p]); } for (const ps of zone.values()) { const m = new T.Mesh(merge(ps, { ao: .9, gy: hAt }), VM); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  const zone = new Map<string, Part[]>(); for (const p of all) { const e = p.m.elements, k = Math.floor((e[12] + 60) / 20) + ',' + Math.floor((e[14] + 60) / 20); zone.has(k) ? zone.get(k)!.push(p) : zone.set(k, [p]); } for (const ps of zone.values()) { const m = new T.Mesh(merge(ps, { ao: .9, gy: hAt }), VM); m.castShadow = m.receiveShadow = true; propG.add(m); }
 }
 
 // --- plants: every leaf is a model that sways in the wind ---
@@ -124,16 +126,16 @@ let grassI: T.Group; {
   const O = new T.Object3D(), tint = new T.Color();
   interface Plant { x: number; y: number; z: number; a: number; s: number; c: P3; rx?: number; rz?: number }
   // the bounds get a margin because leaves sway in the wind
-  const veg = (geo: T.BufferGeometry, list: Plant[], cell: number, sh: boolean, parent: T.Object3D = scene) => { const cs = new Map<string, Plant[]>(); list.forEach(o => { const k = Math.floor(o.x / cell) + ',' + Math.floor(o.z / cell); cs.has(k) ? cs.get(k)!.push(o) : cs.set(k, [o]); }); for (const l of cs.values()) { const gg = new T.BufferGeometry(); for (const k in geo.attributes) gg.setAttribute(k, geo.attributes[k]); const m = new T.InstancedMesh(gg, VL, l.length); l.forEach((o, i) => { O.position.set(o.x, o.y, o.z); O.rotation.set(o.rx || 0, o.a, o.rz || 0); O.scale.setScalar(o.s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, tint.setRGB(...o.c)); }); m.computeBoundingSphere(); m.boundingSphere!.radius += 1.5; m.userData.n = l.length; m.castShadow = sh; m.receiveShadow = true; parent.add(m); } };
+  const veg = (geo: T.BufferGeometry, list: Plant[], cell: number, sh: boolean, parent: T.Object3D = plantG) => { const cs = new Map<string, Plant[]>(); list.forEach(o => { const k = Math.floor(o.x / cell) + ',' + Math.floor(o.z / cell); cs.has(k) ? cs.get(k)!.push(o) : cs.set(k, [o]); }); for (const l of cs.values()) { const gg = new T.BufferGeometry(); for (const k in geo.attributes) gg.setAttribute(k, geo.attributes[k]); const m = new T.InstancedMesh(gg, VL, l.length); l.forEach((o, i) => { O.position.set(o.x, o.y, o.z); O.rotation.set(o.rx || 0, o.a, o.rz || 0); O.scale.setScalar(o.s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, tint.setRGB(...o.c)); }); m.computeBoundingSphere(); m.boundingSphere!.radius += 1.5; m.userData.n = l.length; m.castShadow = sh; m.receiveShadow = true; parent.add(m); } };
   const mk = (a: P2[], s0: number, s1: number) => a.map(([x, z]): Plant => { const v = .78 + rr() * .42; return { x, y: hAt(x, z) - .08, z, a: rr() * 6.3, rx: (rr() - .5) * .14, rz: (rr() - .5) * .14, s: s0 + rr() * s1, c: [v * (1 + rr() * .22), v, v * .92] }; });
   veg(palmG, mk(pal, .9, .5), 30, true); veg(bushG, mk(bush, .55, .75), 30, true); veg(treeG, mk(tree, .9, .7), 30, true);
   // grass
   const gb = leafGeo(); for (let i = 0; i < 9; i++) { const a = nh(i, 3) * TAU, r = nh(i, 4) * .22, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .26 + nh(i, 6) * .34, b = nh(i, 8) * TAU, w = .035, ln = .1 + nh(i, 9) * .2, c = Math.cos(b), s = Math.sin(b); gb.tri([x - c * w, 0, z - s * w], [x + c * w, 0, z + s * w], [x - s * ln, h, z + c * ln], nrm([-s * .25, 1, c * .25]), [0, 0, .17], [.5, .5, 1.35]); }
   const N = HD ? QS.high.grass : QS.mid.grass * 1.6 | 0, gl: Plant[] = []; for (let t = 0; gl.length < N && t < N * 5; t++) { const x = (rr() - .5) * 76, z = -52 + rr() * 82; if (roadAt(x, z) > .22 || rr() > .25 + 1.1 * nf(x * .2, z * .2) || z > 25 + nh(x, 1) * 5 || CR.some(c => hyp(c[0] - x, c[1] - z) < c[2] * 1.1) || C.obst.some(o => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d)) continue; const d = nf(x * .37 + 9, z * .37), v = .7 + rr() * .5; gl.push({ x, y: hAt(x, z) - .02, z, a: rr() * 6.3, s: (HD ? .8 : .95) + rr() * .9, c: [v * (1 + d * .55), v, v * (.95 - d * .3)] }); }
-  grassI = new T.Group(); scene.add(grassI); veg(merge([P(gb.done(), '#76883a', 'grass')]), gl, 13, false, grassI);
+  grassI = new T.Group(); veg(merge([P(gb.done(), '#76883a', 'grass')]), gl, 13, false, grassI);
 }
 // point flags: waving cloth
-const flags = C.points.map(p => { const g = new T.Group(), y = hAt(p.x, p.z), pole = new T.Mesh(merge([P(cyl(.06, .09, 7.2, 10), '#a49c88', 'wood', 0, 3.5, 0), P(ball(.13, 10, 8), '#c9a040', 'steel', 0, 7.15, 0), P(rock(.4, 3, 2), '#7f7a69', 'stone', .1, .05, .1)]), VM), cg = new T.PlaneGeometry(2.3, 1.4, 14, 6).translate(1.2, 0, 0), n = cg.attributes.position.count, wa = new Float32Array(n), cl = new T.Mesh(merge([(() => { for (let i = 0; i < n; i++) wa[i] = 0; const q = P(cg, '#ffffff', 'canvas'); return q; })()]), uber({ two: 1, rim: .15 })); cl.material.color = new T.Color(); pole.castShadow = cl.castShadow = true; pole.receiveShadow = true; g.add(pole, cl); g.position.set(p.x, y, p.z); scene.add(g); cl.userData.p = (cl.geometry.attributes.position.array as Float32Array).slice(); return cl; });
+const flags = C.points.map(p => { const g = new T.Group(), y = hAt(p.x, p.z), pole = new T.Mesh(merge([P(cyl(.06, .09, 7.2, 10), '#a49c88', 'wood', 0, 3.5, 0), P(ball(.13, 10, 8), '#c9a040', 'steel', 0, 7.15, 0), P(rock(.4, 3, 2), '#7f7a69', 'stone', .1, .05, .1)]), VM), cg = new T.PlaneGeometry(2.3, 1.4, 14, 6).translate(1.2, 0, 0), n = cg.attributes.position.count, wa = new Float32Array(n), cl = new T.Mesh(merge([(() => { for (let i = 0; i < n; i++) wa[i] = 0; const q = P(cg, '#ffffff', 'canvas'); return q; })()]), uber({ two: 1, rim: .15 })); cl.material.color = new T.Color(); pole.castShadow = cl.castShadow = true; pole.receiveShadow = true; g.add(pole, cl); g.position.set(p.x, y, p.z); flagG.add(g); cl.userData.p = (cl.geometry.attributes.position.array as Float32Array).slice(); return cl; });
 
 // --- soldiers, machine guns, tanks ---
 const UNI = [{ u: '#516571', d: '#424f57', h: '#3d5463', w: '#857a58', b: '#4aa8ff', t: '#53666d', t2: '#44555c' }, { u: '#7f5b46', d: '#64493a', h: '#6b4431', w: '#6a6040', b: '#ff5b3a', t: '#765443', t2: '#614437' }], SK = '#b98a66';
@@ -156,4 +158,4 @@ const debI = inst(merge([P(rock(1, 2, 1), '#5a4630', 'soil')]), VM, 160), traI =
 const fogC = document.createElement('canvas'); fogC.width = 60; fogC.height = 88; const fg = fogC.getContext('2d')!, fogT = new T.CanvasTexture(fogC);
 function fogPaint() { if (app.mode === 'menu') return; fg.fillStyle = '#fff'; fg.fillRect(0, 0, 60, 88); const eye = (x: number, z: number, r: number) => { const k = fg.createRadialGradient(x + 30, z + 44, r * .7, x + 30, z + 44, r); k.addColorStop(0, '#000'); k.addColorStop(1, '#0000'); fg.fillStyle = k; fg.beginPath(); fg.arc(x + 30, z + 44, r, 0, TAU); fg.fill(); }; for (const u of app.G.units) if (!u.s) eye(u.x, u.z, U[u.k].see); eye(C.base[0].x, C.base[0].z, 22); fogT.needsUpdate = true; }
 
-export { grassI, waterM, groundM, fogT, hAt, foot, WRECK, bodyI, legI, hullG, VT, turG, mgI, debI, traI, nadeI, flags, fogPaint };
+export { propG, plantG, flagG, troopG, tankG, grassI, waterM, groundM, fogT, hAt, foot, WRECK, bodyI, legI, hullG, VT, turG, mgI, debI, traI, nadeI, flags, fogPaint };

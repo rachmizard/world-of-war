@@ -47,6 +47,14 @@ test('messages and queue', async ({ page }) => {
   expect(parseFloat(await page.locator('#buy [data-k=mg] i').evaluate((e: HTMLElement) => e.style.width))).toBeGreaterThan(20);
   await fast(17); await expect(page.locator('#msg')).not.toContainText('Titik A milikmu');
 });
+test('window resize', async ({ page }) => {
+  await start(page); const box = (id: string) => page.locator(id).evaluate((e: HTMLCanvasElement) => [e.clientWidth, e.clientHeight, e.width / e.clientWidth]);
+  for (const [width, height] of [[900, 640], [420, 560]]) {
+    await page.setViewportSize({ width, height }); await run(page, 3); const [w, h] = await box('#gl'); expect([w, h]).toEqual((await box('#ov')).slice(0, 2)); expect(w).toBe(width); expect((await box('#gl'))[2]).toBeCloseTo(1, 1);
+    // A tap still lands where the player points
+    await page.keyboard.press('Escape'); await page.click('#cards [data-u]'); await page.mouse.click(width / 2, h / 2); const d = await snap(page), u = d.G.units.find(u => !u.s)!; expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
+  }
+});
 test('lost graphics', async ({ page }) => {
   await start(page); await page.evaluate(() => (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.locator('#mt')).toHaveText('Grafis berhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');

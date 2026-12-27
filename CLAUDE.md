@@ -1,6 +1,6 @@
 # World of War
 
-Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
+Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, React Three Fiber, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
 
 ## Build
 
@@ -18,7 +18,10 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - **Sim** (`src/sim.ts`) holds the rules, pathfinding and AI. It runs in Node and the browser, so it stays free of DOM and Three.js.
 - **View** (`src/game/*.ts`) renders state `G` and issues orders through `Sim.*`.
 - **UI** (`src/ui/*.tsx`) is React: HUD, guide and menus. It reads only the `ui` store (`state.ts`) and calls functions from `hud.ts`, `menu.ts` and `tutorial.ts`. `hud()` copies what the HUD shows from `G` into the store about 7 times a second and after each order, so components never read `G`. A new HUD value goes into `HudView` and `hud()`.
-- `#gl`, `#ov` and the SVG icons stay in `src/index.html`, outside React.
+- **Scene** (`src/scene/Scene.tsx`) is React Three Fiber on the `#gl` canvas. It mounts the objects and groups that `world.ts` and `materials.ts` build, and its `Loop` calls `tick()` (`loop.ts`) once per frame: input, sim steps, effects, then `draw()`. R3F does not render by itself, because `draw()` runs all passes.
+- Add a static object to a group in `world.ts` or mount it in `Scene.tsx`. Things that change every frame (soldiers, tracers, tanks) are updated in `fx.ts`, not through React state.
+- `size()` in `camera.ts` sets the canvas size through R3F (`stageState`). Never call `ren.setSize` directly.
+- `#gl`, `#ov` and the SVG icons stay in `src/index.html`.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.
 - Sim is deterministic: use `rnd(G)` for randomness and `G.t` for time. `Math.random` and `performance.now` belong to the view.
 - `G` is plain JSON, because `main.ts` snapshots and restores it. Restore accepts only `G.v === 2`; bump both places when the state shape changes.
@@ -26,7 +29,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 
 ### Modules in `src/game/`
 
-- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `fx` → `camera` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `src/ui` → `main`. A module imports only from modules before it, because much of the code runs at load.
+- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `fx` → `camera` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `loop` → `src/ui`, `src/scene` → `main`. A module imports only from modules before it, because much of the code runs at load.
 - State that several modules write lives in `app` (`state.ts`): `app.G`, `app.mode`, `app.sel` and so on. An imported `let` is read-only, so add a field to `app` or export a setter (`resize`, `clearStamps`). `app.mode`, `diff`, `muted`, `gset`, `tier` and `fps` are backed by the `ui` store: assigning one re-renders React.
 - Short names: `C` = `CFG`, `U` = `CFG.U`, `T` = `THREE`, `q` = active graphics tier, `V` = scratch vector.
 
@@ -44,7 +47,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `broken` (NaN or out-of-bounds units) must be `0`.
 - Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Identical`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
 - View change: run `bun run baseline:visual` (about 5 min; add `scenes -g "low tank"` for one scene, `controls` for controls). Setup and notes: `tests/baseline/README.md`.
-- Migration to React + React Three Fiber is in progress. Write migrated code in TypeScript. Compare every phase with `tests/baseline/`.
+- Any refactor of rendering: compare with `tests/baseline/`. Update its screenshots only for an intended change.
 
 ## Agent skills
 

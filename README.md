@@ -46,6 +46,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
 | `src/ui/Menu.tsx` | Menu utama, jeda, hasil match, pengaturan grafis |
 | `src/ui/style.css` | CSS untuk menu dan HUD |
+| `src/scene/Scene.tsx` | Adegan 3D dengan React Three Fiber |
 | `src/game/state.ts` | State bersama (`app`) dan store UI (`ui`) |
 | `src/game/core.ts` | Renderer, kamera, matahari |
 | `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |
@@ -60,9 +61,10 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |
 | `src/game/menu.ts` | Mulai, jeda, dan akhiri match, ganti pengaturan |
-| `src/game/main.ts` | Titik masuk dan putaran utama |
+| `src/game/loop.ts` | Putaran utama, tingkat grafis otomatis |
+| `src/game/main.ts` | Titik masuk |
 
-Vite menggabungkan semuanya, termasuk React dan Three.js, menjadi satu `index.html`.
+Vite menggabungkan semuanya, termasuk React, React Three Fiber, dan Three.js, menjadi satu `index.html`.
 
 ## Terbitkan
 
