@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
 import type { Side, Unit } from '../sim.ts';
-import { $, C, SC, TAU, U, app, cam, clamp, hyp, lerp, scene, wrap } from './core.ts';
+import { C, SC, TAU, U, cam, clamp, hyp, lerp, scene, wrap } from './core.ts';
+import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
 import { VT, WRECK, bodyI, debI, flags, foot, hAt, hullG, legI, mgI, nadeI, traI, turG } from './world.ts';
 import { noise, tone } from './audio.ts';
@@ -41,7 +42,8 @@ function events() {
   } app.G.ev.length = 0;
 }
 const floats: { t: string; x: number; z: number; a: number }[] = [], float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
-function say(t: string) { const p = document.createElement('p'); p.className = 'm'; p.textContent = t; $('msg').append(p); while ($('msg').children.length > 3) $('msg').firstChild!.remove(); setTimeout(() => p.remove(), 3500); }
+let mid = 0;
+function say(t: string) { const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
 
 // --- posisi tiap tentara mengikuti regunya ---
 const A = new T.Matrix4(), O = new T.Object3D(), O2 = new T.Object3D(), UP = new T.Vector3(0, 1, 0), NV3 = new T.Vector3();

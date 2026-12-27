@@ -1,4 +1,5 @@
-import { app, cam, clamp, hyp } from './core.ts';
+import { cam, clamp, hyp } from './core.ts';
+import { app } from './state.ts';
 
 // --- suara ---
 let ac: AudioContext | null = null, nb: AudioBuffer | null = null; const lastS: Record<string, number> = {};
