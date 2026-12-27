@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World of War</title>
+<meta name="claude:search" content="Prototipe game strategi real-time 3D bertema Perang Dunia II dengan kamera dari atas. Pemain memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik di pantai tropis melawan AI. Ada cover, tembakan yang membuat musuh tiarap, serangan samping, granat, dan panduan bermain. Tampilannya realistis: air memantul, bayangan lembut, kabut, asap, dan cahaya sore. Mirip Company of Heroes, RTS, wargame.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#2a3220;--pan:#323b27;--line:#56623f;--ink:#f6f3e4;--mute:#c3c9ae;--blue:#4aa8ff;--red:#ff5b3a;--go:#ffcf3a}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:#8f9f86;color:var(--ink);font:500 16px/1.35 "Saira Semi Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:4px 12px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid var(--go);outline-offset:1px}
+.go{background:var(--go);border-color:var(--go);color:#241d00}h1,h2,p{margin:0}h1,h2{font:400 40px/1.05 "Saira Stencil One","Arial Narrow",sans-serif}
+svg.i{width:26px;height:26px;fill:currentColor;flex:none}
+canvas{display:block}#gl,#ov{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--dk,0px))}#ov{touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="inf" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z"/></symbol>
+<symbol id="mg" viewBox="0 0 24 24"><path d="M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z"/></symbol>
+<symbol id="tank" viewBox="0 0 24 24"><path d="M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z"/></symbol>
+</defs></svg>
+<style>
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:flex-start;padding:8px;pointer-events:none}#top>*{pointer-events:auto}
+#score{flex:1;max-width:520px;margin:0 auto;background:#2a3220e6;border:1px solid var(--line);border-radius:8px;padding:5px 10px 7px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
+#score b{font-size:22px;line-height:1;font-weight:700}#tk0{color:#7cc0ff}#tk1{color:#ff8a70;text-align:right}
+#pts{display:flex;justify-content:center;gap:6px}#pts i{font-style:normal;font-weight:700;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#6d7560;color:#fff}
+.tb{height:6px;border-radius:3px;background:#0006;overflow:hidden}.tb i{display:block;height:100%}#bars{grid-column:1/4;display:grid;grid-template-columns:1fr 1fr;gap:6px}#bars div:first-child i{background:var(--blue)}#bars div:last-child i{background:var(--red);margin-left:auto}
+#side{position:absolute;right:8px;top:80px;display:grid;gap:6px;justify-items:end}#mini{border:1px solid var(--line);border-radius:6px;width:72px;height:106px;background:#48562f;touch-action:none}
+#side button{width:44px;padding:0;background:#2a3220e6}
+#say{position:absolute;left:8px;right:92px;top:80px;display:grid;gap:6px;justify-items:start;pointer-events:none}#guide{background:var(--go);color:#241d00;border-radius:8px;padding:9px 12px;font-size:17px;line-height:1.28;max-width:420px;pointer-events:auto;box-shadow:0 3px 0 #0005}
+#guide button{background:none;border:0;color:#4a3c00;padding:0;min-height:32px;text-decoration:underline;font-size:15px;font-weight:500}
+#say p.m{background:#2a3220e6;border-radius:6px;padding:4px 10px;font-size:15px}
+</style>
+<canvas id="gl"></canvas><canvas id="ov" aria-label="Medan perang. Ketuk regu untuk memilih, lalu ketuk tujuan"></canvas>
+<div id="hud" hidden>
+<div id="top"><div id="score"><b id="tk0"></b><div id="pts"></div><b id="tk1"></b><div id="bars"><div class="tb"><i id="tb0"></i></div><div class="tb"><i id="tb1"></i></div></div></div></div>
+<div id="say"><div id="guide" hidden></div><div id="msg" aria-live="polite" style="display:grid;gap:4px;justify-items:start"></div></div>
+<div id="side"><canvas id="mini" width="120" height="176" aria-label="Peta kecil"></canvas><button id="pause" aria-label="Jeda">II</button><button id="snd" aria-label="Suara">♪</button></div>
+<style>
+#dock{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 8px 10px;display:grid;gap:8px;justify-items:center}#dock>div{width:100%;max-width:640px}
+#acts{position:absolute;left:0;right:0;bottom:100%;padding:0 8px 8px;margin:auto;display:flex;gap:8px;justify-content:center;pointer-events:none}#acts button{pointer-events:auto;min-width:92px;box-shadow:0 2px 0 #0005}#acts .on{background:var(--go);color:#241d00;border-color:var(--go)}
+#cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#cards button{padding:4px 5px 6px;display:grid;justify-items:center;gap:3px;min-height:54px;color:#a9d6ff}#cards button[aria-pressed=true]{border-color:var(--go);background:#4b5636;box-shadow:inset 0 0 0 1px var(--go)}
+#cards .tb{width:100%;height:5px}#cards .none{border:1px dashed var(--line);border-radius:6px;min-height:54px}
+#buy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#buy button{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr;gap:0 7px;text-align:left;align-items:center;padding:5px 8px;font-size:15px;line-height:1.15}#buy svg{grid-row:1/3}#buy small{font-size:14px;font-weight:500;color:var(--mute)}
+#buy i{position:absolute;left:0;bottom:0;height:4px;background:var(--go)}#res{display:flex;justify-content:space-between;font-size:15px}#res b{font-weight:700;font-size:17px;color:var(--go)}
+.pulse{animation:pu 1s infinite alternate}@keyframes pu{to{box-shadow:0 0 0 4px var(--go)}}
+@media(min-width:760px){#side #mini{width:120px;height:176px}#say{right:150px}}@media(max-width:350px){#buy small{font-size:13px}#buy svg{display:none}}
+</style>
+<div id="dock"><div id="acts"></div><div id="cards"></div><div><div id="res"></div></div><div id="buy"></div></div>
+</div>
+<style>
+#menu{position:absolute;inset:0;display:grid;align-content:space-between;justify-items:center;gap:16px;padding:24px 16px 16px;overflow-y:auto;background:linear-gradient(#1a2112c9,#1a211233 38%,#1a2112c9)}
+#menu header{text-align:center;text-shadow:0 2px 0 #0008}#menu h1{font-size:clamp(44px,13vw,76px)}#box{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;width:100%;max-width:480px;display:grid;gap:12px}
+#tri{display:grid;gap:8px}#tri p{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center}#tri svg{color:#a9d6ff}
+#dif{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#gq{display:grid;gap:4px;font-size:15px;color:var(--mute)}#gb{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#gb button{padding:4px 2px;font-size:15px}#gb [aria-pressed=true],#dif [aria-pressed=true]{background:var(--ink);color:#20260f}
+.fig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fig div{background:var(--pan);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.2}.fig b{display:block;font-size:26px;font-weight:700}
+</style>
+<div id="menu"><header><h1 id="mt">World of War</h1><p id="ms">Pantai Tarakan, 1945</p></header>
+<div id="box"><div id="mb"><div id="tri">
+<p><svg class="i"><use href="#mg"/></svg><span>Senapan mesin membuat infanteri tiarap.</span></p>
+<p><svg class="i"><use href="#inf"/></svg><span>Infanteri merebut titik dan memutar dari samping.</span></p>
+<p><svg class="i"><use href="#tank"/></svg><span>Tank menerobos senapan mesin, tapi lemah di belakang.</span></p></div></div>
+<div id="dif"></div><div id="gq"><span id="gl0">Grafis</span><div id="gb"></div></div><button class="go" id="b1" disabled>Memuat medan 3D…</button><button id="b2" hidden>Langsung main tanpa panduan</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*SIM*/
+</script>
+<script>
+/*GAME*/
+</script>
+</body></html>

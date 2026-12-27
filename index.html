@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World of War</title>
+<meta name="claude:search" content="Prototipe game strategi real-time 3D bertema Perang Dunia II dengan kamera dari atas. Pemain memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik di pantai tropis melawan AI. Ada cover, tembakan yang membuat musuh tiarap, serangan samping, granat, dan panduan bermain. Tampilannya realistis: air memantul, bayangan lembut, kabut, asap, dan cahaya sore. Mirip Company of Heroes, RTS, wargame.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#2a3220;--pan:#323b27;--line:#56623f;--ink:#f6f3e4;--mute:#c3c9ae;--blue:#4aa8ff;--red:#ff5b3a;--go:#ffcf3a}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:#8f9f86;color:var(--ink);font:500 16px/1.35 "Saira Semi Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:4px 12px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid var(--go);outline-offset:1px}
+.go{background:var(--go);border-color:var(--go);color:#241d00}h1,h2,p{margin:0}h1,h2{font:400 40px/1.05 "Saira Stencil One","Arial Narrow",sans-serif}
+svg.i{width:26px;height:26px;fill:currentColor;flex:none}
+canvas{display:block}#gl,#ov{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--dk,0px))}#ov{touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="inf" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z"/></symbol>
+<symbol id="mg" viewBox="0 0 24 24"><path d="M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z"/></symbol>
+<symbol id="tank" viewBox="0 0 24 24"><path d="M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z"/></symbol>
+</defs></svg>
+<style>
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:flex-start;padding:8px;pointer-events:none}#top>*{pointer-events:auto}
+#score{flex:1;max-width:520px;margin:0 auto;background:#2a3220e6;border:1px solid var(--line);border-radius:8px;padding:5px 10px 7px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
+#score b{font-size:22px;line-height:1;font-weight:700}#tk0{color:#7cc0ff}#tk1{color:#ff8a70;text-align:right}
+#pts{display:flex;justify-content:center;gap:6px}#pts i{font-style:normal;font-weight:700;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#6d7560;color:#fff}
+.tb{height:6px;border-radius:3px;background:#0006;overflow:hidden}.tb i{display:block;height:100%}#bars{grid-column:1/4;display:grid;grid-template-columns:1fr 1fr;gap:6px}#bars div:first-child i{background:var(--blue)}#bars div:last-child i{background:var(--red);margin-left:auto}
+#side{position:absolute;right:8px;top:80px;display:grid;gap:6px;justify-items:end}#mini{border:1px solid var(--line);border-radius:6px;width:72px;height:106px;background:#48562f;touch-action:none}
+#side button{width:44px;padding:0;background:#2a3220e6}
+#say{position:absolute;left:8px;right:92px;top:80px;display:grid;gap:6px;justify-items:start;pointer-events:none}#guide{background:var(--go);color:#241d00;border-radius:8px;padding:9px 12px;font-size:17px;line-height:1.28;max-width:420px;pointer-events:auto;box-shadow:0 3px 0 #0005}
+#guide button{background:none;border:0;color:#4a3c00;padding:0;min-height:32px;text-decoration:underline;font-size:15px;font-weight:500}
+#say p.m{background:#2a3220e6;border-radius:6px;padding:4px 10px;font-size:15px}
+</style>
+<canvas id="gl"></canvas><canvas id="ov" aria-label="Medan perang. Ketuk regu untuk memilih, lalu ketuk tujuan"></canvas>
+<div id="hud" hidden>
+<div id="top"><div id="score"><b id="tk0"></b><div id="pts"></div><b id="tk1"></b><div id="bars"><div class="tb"><i id="tb0"></i></div><div class="tb"><i id="tb1"></i></div></div></div></div>
+<div id="say"><div id="guide" hidden></div><div id="msg" aria-live="polite" style="display:grid;gap:4px;justify-items:start"></div></div>
+<div id="side"><canvas id="mini" width="120" height="176" aria-label="Peta kecil"></canvas><button id="pause" aria-label="Jeda">II</button><button id="snd" aria-label="Suara">♪</button></div>
+<style>
+#dock{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 8px 10px;display:grid;gap:8px;justify-items:center}#dock>div{width:100%;max-width:640px}
+#acts{position:absolute;left:0;right:0;bottom:100%;padding:0 8px 8px;margin:auto;display:flex;gap:8px;justify-content:center;pointer-events:none}#acts button{pointer-events:auto;min-width:92px;box-shadow:0 2px 0 #0005}#acts .on{background:var(--go);color:#241d00;border-color:var(--go)}
+#cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#cards button{padding:4px 5px 6px;display:grid;justify-items:center;gap:3px;min-height:54px;color:#a9d6ff}#cards button[aria-pressed=true]{border-color:var(--go);background:#4b5636;box-shadow:inset 0 0 0 1px var(--go)}
+#cards .tb{width:100%;height:5px}#cards .none{border:1px dashed var(--line);border-radius:6px;min-height:54px}
+#buy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#buy button{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr;gap:0 7px;text-align:left;align-items:center;padding:5px 8px;font-size:15px;line-height:1.15}#buy svg{grid-row:1/3}#buy small{font-size:14px;font-weight:500;color:var(--mute)}
+#buy i{position:absolute;left:0;bottom:0;height:4px;background:var(--go)}#res{display:flex;justify-content:space-between;font-size:15px}#res b{font-weight:700;font-size:17px;color:var(--go)}
+.pulse{animation:pu 1s infinite alternate}@keyframes pu{to{box-shadow:0 0 0 4px var(--go)}}
+@media(min-width:760px){#side #mini{width:120px;height:176px}#say{right:150px}}@media(max-width:350px){#buy small{font-size:13px}#buy svg{display:none}}
+</style>
+<div id="dock"><div id="acts"></div><div id="cards"></div><div><div id="res"></div></div><div id="buy"></div></div>
+</div>
+<style>
+#menu{position:absolute;inset:0;display:grid;align-content:space-between;justify-items:center;gap:16px;padding:24px 16px 16px;overflow-y:auto;background:linear-gradient(#1a2112c9,#1a211233 38%,#1a2112c9)}
+#menu header{text-align:center;text-shadow:0 2px 0 #0008}#menu h1{font-size:clamp(44px,13vw,76px)}#box{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;width:100%;max-width:480px;display:grid;gap:12px}
+#tri{display:grid;gap:8px}#tri p{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center}#tri svg{color:#a9d6ff}
+#dif{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#gq{display:grid;gap:4px;font-size:15px;color:var(--mute)}#gb{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#gb button{padding:4px 2px;font-size:15px}#gb [aria-pressed=true],#dif [aria-pressed=true]{background:var(--ink);color:#20260f}
+.fig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fig div{background:var(--pan);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.2}.fig b{display:block;font-size:26px;font-weight:700}
+</style>
+<div id="menu"><header><h1 id="mt">World of War</h1><p id="ms">Pantai Tarakan, 1945</p></header>
+<div id="box"><div id="mb"><div id="tri">
+<p><svg class="i"><use href="#mg"/></svg><span>Senapan mesin membuat infanteri tiarap.</span></p>
+<p><svg class="i"><use href="#inf"/></svg><span>Infanteri merebut titik dan memutar dari samping.</span></p>
+<p><svg class="i"><use href="#tank"/></svg><span>Tank menerobos senapan mesin, tapi lemah di belakang.</span></p></div></div>
+<div id="dif"></div><div id="gq"><span id="gl0">Grafis</span><div id="gb"></div></div><button class="go" id="b1" disabled>Memuat medan 3D…</button><button id="b2" hidden>Langsung main tanpa panduan</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== DATA: semua angka balancing =====
+// Koordinat meter. x kiri-kanan, z minus = utara (markas merah), z plus = selatan (markas biru).
+const CFG = {
+  W: 60, H: 88, dt: .05, tickets: 300, bleed: .42, capTime: 7, capR: 6, popMax: 6, start: 150, income: 3.2, perPoint: .5,
+  base: [{ x: 0, z: 37 }, { x: 0, z: -37 }],
+  points: [{ n: 'A', x: -18, z: 0 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 18, z: 0 }],
+  U: {
+    inf:  { n: 'Infanteri', cost: 100, men: 6, hp: 126, sp: 5.2, rng: 21, see: 28, dps: 10.5, build: 5, r: 1.5 },
+    mg:   { n: 'Senapan mesin', cost: 130, men: 3, hp: 63, sp: 4.2, rng: 27, see: 29, dps: 13, arc: .85, set: 2.5, build: 7, r: 1.4 },
+    tank: { n: 'Tank', cost: 300, men: 1, hp: 420, sp: 6, rng: 23, see: 24, build: 12, r: 2.4 },
+  },
+  gren: { rng: 15, fly: 1.3, r: 3.6, dmg: 52, cd: 22 },
+  at: { rng: 10, cd: 5.5, dmg: [65, 105, 190] },          // granat antitank otomatis: depan, samping, belakang
+  shell: { cd: 3.2, r: 3.2, dmg: 36, tank: [80, 125, 180] },
+  prone: 45, pin: 90,
+  // separuh peta, sisi lain dicerminkan
+  obst: [
+    { k: 'rumah', x: -10.5, z: 14, w: 2.6, d: 2.2 }, { k: 'rumah', x: 11, z: 17, w: 2.4, d: 2.6 }, { k: 'batu', x: -23.5, z: 13, w: 2.2, d: 1.8 },
+    { k: 'batu', x: 24, z: 9, w: 1.8, d: 2.2 }, { k: 'kilang', x: -8.8, z: 3.4, w: 2.3, d: 2.3 }, { k: 'bangkai', x: 4.5, z: 24, w: 1.6, d: 2.4 },
+  ],
+  cover: [ // x, z, sudut dinding, jenis
+    [-18, 3.9, 0, 'karung'], [0, 3.9, 0, 'karung'], [18, 3.9, 0, 'karung'], [-12.6, -1.5, 1.571, 'karung'], [-24.5, 4, 1.571, 'pagar'],
+    [4.5, 11.5, 0, 'pagar'], [-3.5, 14, 0, 'pagar'], [-18, 17, 0, 'pagar'], [18, 14, 0, 'pagar'], [11.8, 6.5, .6, 'pagar'], [-3, 23, 0, 'karung'], [9, 26, 0, 'karung'],
+  ],
+  diff: {
+    mudah:  { n: 'Mudah', inc: .68, think: 4, skill: .15 },
+    normal: { n: 'Normal', inc: .95, think: 2, skill: .6 },
+    sulit:  { n: 'Sulit', inc: 1.2, think: 1.1, skill: 1 },
+  },
+};
+{ const m = a => a === 0 ? 0 : a;
+  CFG.obst = CFG.obst.flatMap(o => [o, { ...o, x: m(-o.x), z: m(-o.z), k: o.k === 'rumah' ? 'tangki' : o.k }]);
+  CFG.cover = CFG.cover.flatMap(c => [c, [m(-c[0]), m(-c[1]), c[2], c[3]]]); }
+
+// ===== SIM: logika murni, tanpa DOM. State G adalah JSON biasa =====
+const Sim = (() => {
+  const C = CFG, U = C.U, HW = C.W / 2, HH = C.H / 2, hyp = Math.hypot;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+  const D = (a, b) => hyp(a.x - b.x, a.z - b.z), ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+  const rnd = G => { let t = G.rng = (G.rng + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  // --- posisi cover: tiap dinding punya dua sisi ---
+  const SLOT = C.cover.flatMap(([x, z, a], i) => [1, -1].map(s => { const nx = -Math.sin(a) * s, nz = Math.cos(a) * s; return { id: i * 2 + (s < 0 ? 1 : 0), x: x + nx * 1.25, z: z + nz * 1.25, nx, nz, a }; }));
+
+  // --- grid jalan, terpisah untuk orang dan tank ---
+  const gi = (x, z) => clamp(Math.floor(x + HW), 0, C.W - 1) + clamp(Math.floor(z + HH), 0, C.H - 1) * C.W;
+  const mk = pad => { const g = new Uint8Array(C.W * C.H); for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) { const x = i + .5 - HW, z = j + .5 - HH; if (Math.abs(x) > HW - 1.5 || Math.abs(z) > HH - 2 || C.obst.some(o => Math.abs(x - o.x) < o.w + pad && Math.abs(z - o.z) < o.d + pad)) g[i + j * C.W] = 1; } return g; };
+  const GRID = { inf: mk(.7), tank: mk(1.7) }; GRID.mg = GRID.inf;
+  const free = (g, x, z) => !g[gi(x, z)];
+  function clear(g, x0, z0, x1, z1) { const n = Math.ceil(hyp(x1 - x0, z1 - z0) / .5); for (let i = 1; i <= n; i++) if (!free(g, x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; return true; }
+  function nearFree(g, x, z) { x = clamp(x, -HW + 2, HW - 2); z = clamp(z, -HH + 3, HH - 3); if (free(g, x, z)) return [x, z]; for (let r = 1; r < 9; r += .7) for (let k = 0; k < 12; k++) { const a = k * .5236, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; if (Math.abs(u) < HW - 1.6 && Math.abs(v) < HH - 2.1 && free(g, u, v)) return [u, v]; } return [x, z]; }
+  function path(kind, x0, z0, x1, z1) {
+    const g = GRID[kind], W = C.W, N = W * C.H;[x1, z1] = nearFree(g, x1, z1);
+    if (clear(g, x0, z0, x1, z1)) return [[x1, z1]];
+    const s = gi(...nearFree(g, x0, z0)), e = gi(x1, z1), ex = e % W, ez = e / W | 0, cost = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), heap = [[0, s]]; cost[s] = 0;
+    const push = v => { let i = heap.push(v) - 1; while (i) { const p = i - 1 >> 1; if (heap[p][0] <= heap[i][0]) break;[heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break;[heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return t; };
+    while (heap.length) {
+      const [, c] = pop(); if (c === e) break; const cx = c % W, cz = c / W | 0;
+      for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) {
+        const nx = cx + dx, nz = cz + dz, n = nx + nz * W; if ((!dx && !dz) || nx < 0 || nz < 0 || nx >= W || nz >= C.H || g[n] || (dx && dz && (g[cx + dx + cz * W] || g[cx + nz * W]))) continue;
+        const w = cost[c] + (dx && dz ? 1.414 : 1); if (w < cost[n]) { cost[n] = w; from[n] = c; push([w + hyp(nx - ex, nz - ez), n]); }
+      }
+    }
+    if (from[e] < 0) return [[x1, z1]];
+    const pts = [[x1, z1]]; for (let c = from[e]; c !== s && c >= 0; c = from[c]) pts.push([c % W + .5 - HW, (c / W | 0) + .5 - HH]); pts.reverse();
+    const out = []; let px = x0, pz = z0; for (let i = 0; i < pts.length;) { let j = pts.length - 1; while (j > i && !clear(g, px, pz, ...pts[j])) j--; out.push(pts[j]);[px, pz] = pts[j]; i = j + 1; } return out;
+  }
+  function los(a, b) { for (const o of C.obst) { if (o.k === 'bangkai') continue; let t0 = 0, t1 = 1, ok = true; for (const [p, q, c, h] of [[a.x, b.x, o.x, o.w - .2], [a.z, b.z, o.z, o.d - .2]]) { const d = q - p; if (Math.abs(d) < 1e-6) { if (Math.abs(p - c) > h) { ok = false; break; } continue; } let u = (c - h - p) / d, v = (c + h - p) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; } } if (ok) return false; } return true; }
+
+  // --- state ---
+  function newGame(seed, diff, guide) {
+    const G = { v: 1, rng: seed | 0, t: 0, diff, hold: guide ? 1 : 0, ids: 1, units: [], proj: [], ev: [], over: null, tick: [C.tickets, C.tickets],
+      pt: C.points.map(() => ({ own: -1, by: -1, p: 0 })), sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0 })) };
+    for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
+    return G;
+  }
+  function spawn(G, s, k, dx = 0) {
+    const b = C.base[s], z = b.z + (s ? 5 : -5), a = s ? 0 : Math.PI;
+    G.units.push({ id: G.ids++, s, k, x: b.x + dx, z, px: b.x + dx, pz: z, a, ta: a, hp: U[k].hp, sup: 0, path: [], cov: -1, goal: -1, st: 'idle', set: 0, focus: 0, tgt: 0, cd: 0, cx: 0, gcd: 0, acd: 0, hit: -9, sh: -9, vis: 0, think: 0, want: null, pt: -1 });
+  }
+  const men = u => Math.max(0, Math.ceil(u.hp / U[u.k].hp * U[u.k].men - .001)), get = (G, id) => G.units.find(u => u.id === id);
+  const count = (G, s) => G.units.filter(u => u.s === s).length + G.sd[s].q.length;
+  const can = (G, s, k) => count(G, s) >= C.popMax ? 'Pasukan penuh' : G.sd[s].sup < U[k].cost ? 'Pasokan kurang' : '';
+  function buy(G, s, k) { if (can(G, s, k)) return false; G.sd[s].sup -= U[k].cost; G.sd[s].q.push({ k, t: U[k].build }); return true; }
+
+  // slot cover kosong terdekat dari titik tujuan
+  function slotNear(G, u, x, z, r, facing) {
+    let best = null, m = r; for (const q of SLOT) { if (G.units.some(o => o.id !== u.id && (o.cov === q.id || o.goal === q.id)) || !free(GRID.inf, q.x, q.z)) continue; let d = hyp(q.x - x, q.z - z); if (facing !== undefined) d += (Math.sin(facing) * -q.nx + Math.cos(facing) * -q.nz) < .3 ? 4 : 0; if (d < m) { m = d; best = q; } } return best;
+  }
+  const homeFace = s => s ? 0 : Math.PI;
+  function move(G, u, x, z, snap = true) {
+    if (u.st === 'retreat') return false; u.focus = 0; u.want = null; u.goal = -1;
+    if (snap && u.k !== 'tank') { const q = slotNear(G, u, x, z, 5, homeFace(u.s)); if (q) { x = q.x; z = q.z; u.goal = q.id; } }
+    u.path = path(u.k, u.x, u.z, x, z); u.st = 'move'; u.cov = -1; u.set = 0; return true;
+  }
+  function attack(G, u, id) { if (u.st === 'retreat') return; u.want = null; u.focus = id; u.rp = 0; }
+  function retreat(G, u) { const b = C.base[u.s]; u.focus = 0; u.want = null; u.goal = -1; u.cov = -1; u.set = 0; u.sup = 0; u.st = 'retreat'; u.path = path(u.k, u.x, u.z, b.x + (u.id % 5 - 2) * 2.4, b.z + (u.s ? 5 : -5)); }
+  function grenade(G, u, x, z) { if (u.k !== 'inf' || u.gcd > 0 || u.st === 'retreat') return false; u.want = [x, z]; u.rp = 0; return true; }
+
+  const armor = (t, f) => { const d = Math.abs(wrap(ang(t, f) - t.a)); return d < 1.05 ? 0 : d < 2.1 ? 1 : 2; };
+  const covered = (u, f) => { if (u.cov < 0) return false; const q = SLOT[u.cov], d = D(u, f) || 1; return ((f.x - u.x) * -q.nx + (f.z - u.z) * -q.nz) / d > .35; };
+  function hurt(G, u, dmg, f, sup = 0, pierce = 0) {
+    if (u.hp <= 0) return; const was = men(u), cv = covered(u, f);
+    if (u.k !== 'tank') { if (cv) dmg *= pierce || .4; if (u.st === 'retreat') { dmg *= .35; sup = 0; } else if (u.sup >= C.prone) dmg *= .65; u.sup = Math.min(110, u.sup + sup * (cv ? .5 : 1)); if (sup > .5) u.sh = G.t; }
+    u.hp -= dmg; u.hit = G.t; if (men(u) < was && u.k !== 'tank') G.ev.push({ k: 'die', id: u.id, s: u.s, x: u.x, z: u.z, n: was - men(u) });
+    if (u.hp <= 0) { G.sd[u.s].lost++; G.sd[1 - u.s].kill++; G.ev.push({ k: 'gone', id: u.id, s: u.s, u: u.k, x: u.x, z: u.z, a: u.a }); }
+  }
+  function blast(G, s, x, z, r, dmg, sup, tankDmg, pierce) {
+    G.ev.push({ k: 'boom', x, z, r }); const f = { x, z };
+    for (const u of G.units) { const d = hyp(u.x - x, u.z - z); if (u.s === s || d > r + (u.k === 'tank' ? 1.2 : .4)) continue; const q = 1 - .6 * Math.min(1, d / r); if (u.k === 'tank') hurt(G, u, tankDmg * q, f); else hurt(G, u, dmg * q, f, sup, pierce); }
+  }
+
+  // --- satu langkah simulasi ---
+  function step(G) {
+    if (G.over) return; const dt = C.dt; G.t += dt; const tk = Math.round(G.t / dt);
+    for (const s of [0, 1]) {
+      const sd = G.sd[s], n = G.pt.filter(p => p.own === s).length; if (!(s && G.hold)) sd.sup = Math.min(600, sd.sup + (C.income + n * C.perPoint) * (s ? C.diff[G.diff].inc : 1) * dt);
+      if (sd.q.length && (sd.q[0].t -= dt) <= 0) { const q = sd.q.shift(); spawn(G, s, q.k, (G.ids % 3 - 1) * 3.5); G.ev.push({ k: 'spawn', s, u: q.k }); }
+    }
+    if (tk % 4 === 0) look(G);
+    for (const u of G.units) { u.px = u.x; u.pz = u.z; }
+    for (const u of G.units) if (u.hp > 0) unit(G, u, dt, tk);
+    for (const p of G.proj) if ((p.t -= dt) <= 0) { if (p.k === 'at') { const u = get(G, p.id); if (u) { const h = armor(u, p.f); hurt(G, u, C.at.dmg[h], p.f); G.ev.push({ k: 'boom', x: u.x, z: u.z, r: 1.6, hit: h }); } } else blast(G, p.s, p.x, p.z, C.gren.r, C.gren.dmg, 30, 70, 1); }
+    G.proj = G.proj.filter(p => p.t > 0); G.units = G.units.filter(u => u.hp > 0);
+    // markas menembak penyerang
+    if (tk % 5 === 0) for (const s of [0, 1]) { const b = C.base[s], e = G.units.filter(u => u.s !== s && D(u, b) < 17).sort((a, c) => D(a, b) - D(c, b))[0]; if (e) { hurt(G, e, e.k === 'tank' ? 9 : 6, b, 6); G.ev.push({ k: 'shot', s, w: 'mg', x: b.x, z: b.z, X: e.x, Z: e.z, h: 4 }); } }
+    G.pt.forEach((p, i) => {
+      const c = C.points[i], on = [0, 1].map(s => G.units.some(u => u.s === s && u.k !== 'tank' && u.st !== 'retreat' && D(u, c) < C.capR)); p.con = on[0] && on[1];
+      if (on[0] !== on[1]) { const s = on[0] ? 0 : 1; if (p.own === s) p.p = Math.max(0, p.p - dt / C.capTime); else { if (p.by !== s) { p.p -= 2 * dt / C.capTime; if (p.p <= 0) { p.p = 0; p.by = s; } } else p.p += dt / C.capTime; if (p.p >= 1) { p.own = s; p.p = 0; p.by = -1; G.sd[s].cap++; G.ev.push({ k: 'cap', s, i }); } } }
+      else if (!on[0]) p.p = Math.max(0, p.p - .3 * dt / C.capTime);
+    });
+    if (!G.hold) { const d = G.pt.filter(p => p.own === 0).length - G.pt.filter(p => p.own === 1).length; if (d) { const l = d > 0 ? 1 : 0; G.tick[l] = Math.max(0, G.tick[l] - Math.abs(d) * C.bleed * dt); if (!G.tick[l]) { G.over = { win: 1 - l, t: G.t }; } } ai(G, 1, C.diff[G.diff]); }
+  }
+  function look(G) { for (const u of G.units) { const o = 1 - u.s; u.vis = G.t - (u.fire ?? -9) < 1 && G.units.some(e => e.s === o && D(e, u) < 32) || G.units.some(e => e.s === o && D(e, u) < U[e.k].see && los(e, u)) || D(C.base[o], u) < 22 ? 1 : 0; } }
+
+  function pick(G, u) {
+    const S = U[u.k], f = u.focus && get(G, u.focus); let best = null, m = 1e9;
+    for (const e of G.units) { if (e.s === u.s || !e.vis || e.hp <= 0) continue; const d = D(u, e); if (d > S.rng || !los(u, e)) continue;
+      let w = d + (e.k === 'tank' ? (u.k === 'tank' ? -8 : 25) : 0) + (e.st === 'retreat' ? 6 : 0) + (covered(e, u) ? 4 : 0); if (u.k === 'mg' && Math.abs(wrap(ang(u, e) - u.a)) > S.arc) w += 40; if (f && e.id === f.id) w -= 100; if (w < m) { m = w; best = e; } }
+    return best;
+  }
+  const shot = (G, u, e, w) => { u.fire = G.t; G.ev.push({ k: 'shot', s: u.s, id: u.id, to: e.id, w, x: u.x, z: u.z, X: e.x, Z: e.z }); };
+
+  function unit(G, u, dt, tk) {
+    const S = U[u.k], b = C.base[u.s]; for (const k of ['cd', 'cx', 'gcd', 'acd']) if (u[k] > 0) u[k] -= dt;
+    if (G.t - u.sh > 1.2) u.sup = Math.max(0, u.sup - 17 * dt);
+    const pinned = u.sup >= C.pin && u.st !== 'retreat', prone = u.sup >= C.prone && u.st !== 'retreat';
+    if (D(u, b) < 10 && G.t - u.hit > 2.5 && u.hp < S.hp && G.sd[u.s].sup > 1) { const h = (u.k === 'tank' ? 16 : 9) * dt; u.hp = Math.min(S.hp, u.hp + h); G.sd[u.s].sup -= h * .25; }
+    // perintah serang dan granat: dekati dulu kalau belum terjangkau
+    if (u.focus && !get(G, u.focus)) u.focus = 0;
+    if (u.want) { const [x, z] = u.want, q = { x, z }; if (D(u, q) <= C.gren.rng) { if (!pinned) { G.proj.push({ k: 'gren', s: u.s, t: C.gren.fly, T: C.gren.fly, x, z, fx: u.x, fz: u.z }); G.ev.push({ k: 'throw', s: u.s }); u.gcd = C.gren.cd; u.want = null; if (u.st === 'move') { u.path = []; u.goal = -1; u.st = 'idle'; } } } else if ((u.rp = (u.rp || 0) - dt) <= 0) { u.rp = 1; u.path = path(u.k, u.x, u.z, x, z); u.st = 'move'; u.cov = -1; u.goal = -1; } }
+    else if (u.focus && (u.rp = (u.rp || 0) - dt) <= 0) { u.rp = .6; const e = get(G, u.focus), near = u.k === 'inf' ? (e.k === 'inf' ? 13 : 8) : S.rng * .8, seen = e.vis && D(u, e) < near && los(u, e); if (seen) { if (u.st === 'move') { u.st = 'idle'; u.path = []; u.goal = -1; } } else if (!(u.k === 'mg' && u.set > 0 && e.vis && D(u, e) < S.rng && los(u, e))) { u.path = path(u.k, u.x, u.z, e.x, e.z); u.st = 'move'; u.cov = -1; u.goal = -1; u.set = 0; } }
+    // gerak
+    if (u.path.length && !pinned) {
+      const [x, z] = u.path[0], d = hyp(x - u.x, z - u.z), h = Math.atan2(x - u.x, z - u.z); let sp = S.sp * (u.st === 'retreat' ? 1.55 : prone ? .35 : 1);
+      if (u.k === 'tank') { let q = wrap(h - u.a); const rev = Math.abs(q) > 2 && d < 14 && u.path.length === 1; if (rev) q = wrap(q + Math.PI); u.a = wrap(u.a + clamp(q, -1.9 * dt, 1.9 * dt)); if (Math.abs(q) > .5) sp *= .15; if (rev) sp *= -.7; const m = Math.min(Math.abs(sp) * dt, d) * Math.sign(sp); if (Math.abs(q) < 1.2) { if (d < 1) { u.x += (x - u.x) / (d || 1) * Math.abs(m); u.z += (z - u.z) / (d || 1) * Math.abs(m); } else { u.x += Math.sin(u.a) * m; u.z += Math.cos(u.a) * m; } } }
+      else { const m = Math.min(sp * dt, d); u.a = wrap(u.a + clamp(wrap(h - u.a), -9 * dt, 9 * dt)); if (d > 0) { u.x += (x - u.x) / d * m; u.z += (z - u.z) / d * m; } }
+      if (hyp(x - u.x, z - u.z) < (u.k === 'tank' ? .9 : .15)) { u.path.shift(); if (!u.path.length) { if (u.goal >= 0) { u.cov = u.goal; const q = SLOT[u.cov]; u.a = Math.atan2(-q.nx, -q.nz); } else if (u.k === 'mg') u.a = homeFace(u.s); u.goal = -1; u.st = 'idle'; } }
+    }
+    // jaga jarak antar regu
+    if (u.cov < 0 || u.st === 'move') for (const o of G.units) if (o !== u && o.hp > 0) { const d = D(u, o), r = (S.r + U[o.k].r) * .8; if (d < r && d > .01) { const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? .3 : .12), nx = u.x + (u.x - o.x) / d * p, nz = u.z + (u.z - o.z) / d * p; if (free(GRID[u.k], nx, nz)) { u.x = nx; u.z = nz; } } }
+    if (u.st === 'retreat') { u.tgt = 0; return; }
+    const moving = u.st === 'move'; if (tk % 5 === u.id % 5) { const e = pick(G, u); u.tgt = e ? e.id : 0; }
+    const e = u.tgt && get(G, u.tgt); if (e && e.hp <= 0) return;
+    if (u.k === 'mg') {
+      if (moving || pinned) { u.set = 0; return; } if (u.set < 1) { u.set = Math.min(1, u.set + dt / S.set); return; } if (!e) return;
+      if (Math.abs(wrap(ang(u, e) - u.a)) > S.arc) { u.turn = (u.turn || 0) + dt; if (u.turn > 2) { u.a = ang(u, e); u.set = 0; u.turn = 0; } return; } u.turn = 0;
+      if (u.cd <= 0) { u.cd = .2; const d = D(u, e), q = (d < 14 ? 1 : .75) * (prone ? .5 : 1); shot(G, u, e, 'mg'); hurt(G, e, S.dps * .2 * q * (e.k === 'tank' ? .05 : 1), u, 8.5 * (prone ? .4 : 1)); for (const o of G.units) if (o !== e && o.s === e.s && o.k !== 'tank' && D(o, e) < 4) hurt(G, o, .3, u, 4); }
+    } else if (u.k === 'inf') {
+      const tk2 = u.acd <= 0 && !pinned && G.units.find(o => o.s !== u.s && o.k === 'tank' && o.vis && D(o, u) < C.at.rng && los(o, u)); if (tk2) { u.acd = C.at.cd; G.proj.push({ k: 'at', id: tk2.id, t: .7, T: .7, x: tk2.x, z: tk2.z, fx: u.x, fz: u.z, f: { x: u.x, z: u.z } }); G.ev.push({ k: 'throw', s: u.s }); }
+      if (!e || pinned) return; if (!moving && u.cov < 0) u.a = wrap(u.a + clamp(wrap(ang(u, e) - u.a), -6 * dt, 6 * dt));
+      if (u.cd <= 0) { u.cd = .5; const d = D(u, e), q = (men(u) / S.men) * (d < 8 ? 1.25 : d < 14 ? 1 : .65) * (moving ? .35 : 1) * (prone ? .4 : 1); const fl = e.k === 'mg' && Math.abs(wrap(ang(e, u) - e.a)) > U.mg.arc ? 2.2 : 1; shot(G, u, e, 'inf'); hurt(G, e, S.dps * .5 * q * fl * (e.k === 'tank' ? .03 : 1), u, 1.5); }
+    } else {
+      const w = e ? ang(u, e) : u.a, q = wrap(w - u.ta); u.ta = wrap(u.ta + clamp(q, -2.2 * dt, 2.2 * dt)); if (!e || Math.abs(wrap(w - u.ta)) > .15) return;
+      if (u.cx <= 0 && e.k !== 'tank' && D(u, e) < 17) { u.cx = .25; shot(G, u, e, 'mg'); hurt(G, e, 1.3, u, 3); }
+      if (u.cd <= 0) { u.cd = C.shell.cd; shot(G, u, e, 'cannon'); if (e.k === 'tank') { const h = armor(e, u); hurt(G, e, C.shell.tank[h], u); G.ev.push({ k: 'boom', x: e.x, z: e.z, r: 1.6, hit: h }); } else { const miss = rnd(G) > (moving ? .5 : .78) ? 2 + rnd(G) * 2 : 0, a = rnd(G) * 6.28; blast(G, u.s, e.x + Math.sin(a) * miss, e.z + Math.cos(a) * miss, C.shell.r, C.shell.dmg, 28, 40, .7); } }
+    }
+  }
+
+  // --- AI: dipakai musuh, dan kedua pihak saat uji otomatis ---
+  function ai(G, s, o) {
+    const sd = G.sd[s], mine = G.units.filter(u => u.s === s), foe = G.units.filter(u => u.s !== s && u.vis), nk = k => mine.filter(u => u.k === k).length + sd.q.filter(q => q.k === k).length;
+    if (G.t >= sd.ai) {
+      sd.ai = G.t + o.think; const fk = k => foe.filter(u => u.k === k).length; let k = nk('inf') < 2 ? 'inf' : !nk('mg') ? 'mg' : fk('tank') > nk('tank') || (o.skill > .4 && fk('mg') > 1) || (G.t > 150 && !nk('tank')) ? 'tank' : nk('inf') < 3 ? 'inf' : nk('tank') < 2 ? 'tank' : 'mg';
+      if (!sd.q.length) buy(G, s, k);
+    }
+    for (const u of mine) {
+      if (u.st === 'retreat' || G.t < u.think) continue; u.think = G.t + o.think * (.7 + rnd(G) * .6);
+      const S = U[u.k], h = u.hp / S.hp, b = C.base[s], hot = G.t - u.hit < 3;
+      if (hot && h < (u.k === 'tank' ? .3 : .36) && D(u, b) > 14 && rnd(G) < .45 + o.skill * .5) { retreat(G, u); continue; }
+      if (D(u, b) < 11 && h < .85 && sd.sup > 20) continue;
+      const seen = foe.filter(e => D(e, u) < 30);
+      if (u.k === 'inf') {
+        const g = G.proj.find(p => p.k === 'gren' && p.s !== s && hyp(p.x - u.x, p.z - u.z) < 4.2); if (g && rnd(G) < o.skill * .6) { const a = Math.atan2(u.x - g.x, u.z - g.z); move(G, u, u.x + Math.sin(a) * 6, u.z + Math.cos(a) * 6, false); continue; }
+        const t = seen.find(e => e.k !== 'tank' && e.st !== 'move' && D(e, u) < 14.5 && (e.cov >= 0 || e.k === 'mg')); if (t && u.gcd <= 0 && rnd(G) < .25 + o.skill * .55) { grenade(G, u, t.x, t.z); continue; }
+        const m = seen.find(e => e.k === 'mg' && e.set >= 1 && D(e, u) < 28); if (m && rnd(G) < o.skill * .8 && u.sup < C.pin) { const c = wrap(ang(m, u) - m.a) >= 0 ? 1 : -1, a = m.a + c * 1.9; if (Math.abs(wrap(ang(m, u) - m.a)) < 1.1) { move(G, u, clamp(m.x + Math.sin(a) * 11, -27, 27), m.z + Math.cos(a) * 11, false); u.pt = -1; u.think = G.t + 4; continue; } attack(G, u, m.id); continue; }
+        const tk = seen.find(e => e.k === 'tank' && D(e, u) < 13); if (tk && rnd(G) < o.skill * .7) { attack(G, u, tk.id); continue; }
+      }
+      if (u.k === 'tank') { const c = seen.find(e => e.k === 'inf' && D(e, u) < 9.5 && e.sup < C.prone); if (c && rnd(G) < o.skill) { const a = ang(c, u); move(G, u, u.x + Math.sin(a) * 11, u.z + Math.cos(a) * 11); continue; } const t = seen.sort((a, c2) => (a.k === 'mg' ? -9 : 0) + D(a, u) - (c2.k === 'mg' ? -9 : 0) - D(c2, u))[0]; if (t && rnd(G) < .5 + o.skill * .4) { attack(G, u, t.id); continue; } }
+      if (u.k === 'mg' && u.set > 0 && u.tgt) continue;
+      let best = -1, w = -1e9; G.pt.forEach((p, i) => { const c = C.points[i], al = mine.filter(q => q !== u && q.pt === i).length, en = foe.filter(e => D(e, c) < 14).length; const v = (p.own === s ? (u.k === 'mg' ? 2 : -1) : 4) + (p.own === 1 - s ? 1.5 : 0) - al * 2.6 + (u.k === 'inf' ? -en * .4 : en * 1.2) - D(u, c) * .09 + (u.pt === i ? 1.6 : 0) + rnd(G) * 1.2; if (v > w) { w = v; best = i; } });
+      const c = C.points[best]; if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue; u.pt = best; move(G, u, c.x, c.z + (u.k === 'tank' ? (s ? -8 : 8) : s ? -4 : 4));
+    }
+  }
+  return { SLOT, newGame, step, buy, can, count, move, attack, retreat, grenade, men, get, slotNear, los, look, ai, homeFace, D, ang, wrap, clamp, covered, spawn, armor };
+})();
+</script>
+<script>
+{ // ===== TAMPILAN 3D: membaca state G dan memanggil Sim =====
+const $ = i => document.getElementById(i), C = CFG, U = C.U, T = window.THREE, SC = ['#4aa8ff', '#ff5b3a'], KS = ['inf', 'mg', 'tank'];
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('wow.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('wow.' + k, JSON.stringify(v)); } catch {} } };
+const hyp = Math.hypot, TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = Sim.clamp, wrap = Sim.wrap;
+let seedR = 7; const rr = () => { const v = Math.sin(seedR++ * 127.1) * 43758.5453; return v - Math.floor(v); };
+let G = null, mode = 'menu', sel = new Set(), aim = false, diff = store.get('diff') || 'mudah', step = -1, tips = new Set(), acc = 0, last = 0, shake = 0, muted = !!store.get('mute');
+
+if (!T) { $('b1').textContent = 'Three.js gagal dimuat. Cek koneksi lalu muat ulang.'; throw new Error('three'); }
+let ren; try { ren = new T.WebGLRenderer({ canvas: $('gl'), antialias: false, alpha: false, powerPreference: 'high-performance' }); } catch (e) { $('b1').textContent = 'Browser ini tidak mendukung WebGL.'; throw e; }
+const scene = new T.Scene(), cam3 = new T.PerspectiveCamera(50, 1, 4, 430), cam = { x: 0, z: 20, h: 44 }; ren.autoClear = true; ren.outputEncoding = T.LinearEncoding; ren.toneMapping = T.NoToneMapping;
+if (!ren.capabilities.isWebGL2) { $('b1').textContent = 'Grafis ini butuh WebGL 2. Coba browser lain.'; throw new Error('webgl2'); }
+const sun = new T.DirectionalLight(new T.Color(1, .8, .56), 3.1); sun.castShadow = true; scene.add(sun, sun.target); sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { near: 10, far: 170 }); ren.shadowMap.enabled = true; ren.shadowMap.type = T.BasicShadowMap;
+const AUTO = matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700 ? 'mid' : 'high';
+// ===== MESIN GRAFIS =====
+// Tingkat grafis. sq bayangan, ao/fog jumlah sampel, refl skala pantulan, bloom jumlah tingkat
+const QS = {
+  low:  { n: 'Ringan', pr: 1,    sh: 1024, sq: 0, tri: 0, msaa: 0, ao: 0,  fog: 0,  refl: 0,   every: 1, bloom: 3, grass: 1500 },
+  mid:  { n: 'Sedang', pr: 1.5,  sh: 1536, sq: 1, tri: 0, msaa: 0, ao: 6,  fog: 7,  refl: .4,  every: 2, bloom: 4, grass: 5000 },
+  high: { n: 'Tinggi', pr: 2,    sh: 2048, sq: 2, tri: 1, msaa: 1, ao: 11, fog: 14, refl: .6,  every: 1, bloom: 5, grass: 15000 },
+};
+const WY = -.45, SUN = new T.Vector3(-.62, .6, -.4).normalize(), SUNC = new T.Color(1, .8, .56);
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// --- noise prosedural di GLSL ---
+const SST = 'float sst(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}\n';
+const NOISE = SST + `
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s/.9375;}
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+`;
+const CAUS = `
+float caus(vec2 p,float t){float c=0.;mat2 r=mat2(.8,.6,-.6,.8);vec2 q=p;for(int i=0;i<3;i++){q=r*q*1.25+vec2(sin(t*.7+q.y*1.7),cos(t*.6+q.x*1.9))*.42;float a=1.-abs(sin(q.x+t*.35)*sin(q.y-t*.3));c+=pow(a,7.);}return c*.62;}
+`;
+
+// --- bayangan matahari lembut: makin jauh dari benda, makin kabur (PCSS) ---
+{
+  let s = T.ShaderChunk.shadowmap_pars_fragment; const a = s.indexOf('float getShadow('), b = s.indexOf('if ( frustumTest ) {', a), c = s.indexOf('return shadow;', b);
+  s = s.slice(0, a) + `
+#ifndef SQ
+#define SQ 1
+#endif
+float sIgn(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+float pcss(sampler2D m,vec3 c,float u){
+  float a=sIgn(gl_FragCoord.xy)*6.2832,z=0.,n=0.;const int BL=SQ==2?10:SQ==1?6:4,PC=SQ==2?18:SQ==1?10:6;
+  for(int i=0;i<BL;i++){float r=sqrt((float(i)+.5)/float(BL)),t=float(i)*2.39996+a;float d=unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*r*u*.8));if(d<c.z){z+=d;n+=1.;}}
+  if(n<.5)return 1.;
+  float w=clamp((c.z-z/n)*160.*.075,.05,.85)*u,s=0.;
+  for(int i=0;i<PC;i++){float r=sqrt((float(i)+.5)/float(PC)),t=float(i)*2.39996+a+1.7;s+=step(c.z,unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*r*w)));}
+  return s/float(PC);
+}
+` + s.slice(a, b) + 'if ( frustumTest ) { shadow = pcss( shadowMap, shadowCoord.xyz, shadowRadius );\n}\n' + s.slice(c);
+  T.ShaderChunk.shadowmap_pars_fragment = s;
+}
+
+// --- tekstur detail prosedural: normal (RG), kekasaran (B), rongga (A) ---
+const LAY = { rumput: 0, tanah: 1, pasir: 2, batu: 3, logam: 4, kain: 5, kayu: 6, daun: 7, air: 8, genteng: 9 }, LSC = [.42, .3, .22, .4, .55, 1.5, .7, 1.1, .12, .62];
+const detail = (() => {
+  const N = 256, L = 10, out = new Uint8Array(N * N * 4 * L), H = new Float32Array(N * N), Q = new Float32Array(N * N);
+  const hs = (x, y, s) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const tn = (u, v, px, py, s) => { const x = u * px, y = v * py, i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const a = i % px, b = (i + 1) % px, c = j % py, d = (j + 1) % py; return lerp(lerp(hs(a, c, s), hs(b, c, s), f), lerp(hs(a, d, s), hs(b, d, s), f), g); };
+  const fbm = (u, v, p, s, o = 4) => { let r = 0, a = .5, t = 0; for (let i = 0; i < o; i++) { r += a * tn(u, v, p, p, s + i); t += a; a *= .5; p *= 2; } return r / t; };
+  const worley = (u, v, p, s) => { const x = u * p, y = v * p, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9; for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const cx = i + dx, cy = j + dy, wx = (cx + p) % p, wy = (cy + p) % p, d = hyp(cx + hs(wx, wy, s) - x, cy + hs(wx, wy, s + 9) - y); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return [a, b]; };
+  // tiap lapisan: [tinggi 0..1, kekasaran 0..1]
+  const F = [
+    (u, v) => { const h = fbm(u, v, 24, 1, 3) * .6 + tn(u, v, 90, 34, 5) * .4; return [h, .62 - h * .2]; },
+    (u, v) => { const w = worley(u, v, 26, 11), p = smooth(.34, .08, w[0]) * smooth(.45, .75, tn(u, v, 11, 11, 3)); const h = fbm(u, v, 7, 13, 6) * .94 + p * .06; return [h * .9 + tn(u, v, 120, 120, 17) * .1, .66 - p * .1]; },
+    (u, v) => { const k = fbm(u, v, 5, 21, 3), h = .5 + .5 * Math.sin((v * 13 + k * 2.2) * TAU); return [h * .26 + fbm(u, v, 6, 26, 3) * .45 + fbm(u, v, 64, 24, 2) * .3, .62]; },
+    (u, v) => { const w = worley(u, v, 6, 31), c = smooth(.0, .07, w[1] - w[0]), h = fbm(u, v, 8, 33, 5); return [h * .7 * (.55 + .45 * c) + .22 * c, .45 + h * .3]; },
+    (u, v) => { const d = fbm(u, v, 4, 41, 2), c = smooth(.60, .68, fbm(u, v, 14, 43, 4)), sc = smooth(.90, .97, tn(u, v, 7, 150, 47)) * smooth(.5, .7, tn(u, v, 9, 9, 48)); return [.62 + d * .22 - c * .28 - sc * .16 + tn(u, v, 128, 128, 49) * .035, .42 + c * .38 + d * .16 - sc * .25]; },
+    (u, v) => { const a = Math.sin(u * TAU * 42) * Math.sin(v * TAU * 42), f = fbm(u, v, 4, 51, 3); return [.45 + a * .16 + f * .55 - .2, .55 + a * .1]; },
+    (u, v) => { const f = tn(u + .04 * tn(u, v, 4, 4, 60), v, 46, 5, 61), g = tn(u, v, 100, 9, 62); return [f * .6 + g * .4, .4 + f * .4]; },
+    (u, v) => { const a = Math.abs((u * 4 % 1) - .5) * 2, b = Math.abs(((v * 14 + a * 2.2) % 1) - .5) * 2; return [.5 + smooth(.8, 1, a) * .4 + smooth(.72, 1, b) * .16 + fbm(u, v, 16, 71, 2) * .12, .36 + b * .16]; },
+    (u, v) => { const h = fbm(u, v, 5, 81, 4); return [1 - Math.abs(h * 2 - 1), .5]; },
+    (u, v) => { const r = v * 8, k = Math.floor(r), x = u * 6 + (k % 2) * .5, fx = x - Math.floor(x), fy = r - k, e = Math.min(smooth(0, .07, fx), smooth(1, .93, fx)) * smooth(0, .14, fy); return [e * (.55 + .3 * (1 - fy)) + fbm(u, v, 24, 91, 3) * .2, .5 + hs(Math.floor(x) % 6, k, 92) * .25]; },
+  ], ST = [2.6, 3.2, 1.5, 3.4, 2.2, 1.5, 2.6, 1.6, 2.6, 3.4];
+  for (let l = 0; l < L; l++) {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [h, r] = F[l](x / N, y / N); H[x + y * N] = h; Q[x + y * N] = r; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const g = (a, b) => H[((a + N) % N) + ((b + N) % N) * N], dx = (g(x - 1, y) - g(x + 1, y)) * ST[l] * 2, dy = (g(x, y - 1) - g(x, y + 1)) * ST[l] * 2, q = 1 / Math.sqrt(dx * dx + dy * dy + 1), o = (x + y * N + l * N * N) * 4; out[o] = (dx * q * .5 + .5) * 255; out[o + 1] = (dy * q * .5 + .5) * 255; out[o + 2] = clamp(Q[x + y * N], 0, 1) * 255; out[o + 3] = clamp(H[x + y * N], 0, 1) * 255; }
+  }
+  const t = new T.DataTexture2DArray(out, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+})();
+
+// uniform bersama
+const UU = { uT: { value: 0 }, uDet: { value: detail }, uSc: { value: LSC }, uFl: { value: [new T.Vector4(), new T.Vector4()] }, uSunC: { value: SUNC.clone().multiplyScalar(3.1) }, uMask: { value: null }, uStamp: { value: null }, uRefl: { value: null }, uRM: { value: new T.Matrix4() }, uRon: { value: 0 } };
+const mats = []; // material yang ikut berubah saat tingkat grafis berubah
+const FRAG0 = `
+precision highp sampler2DArray;
+uniform sampler2DArray uDet;uniform float uT,uSc[10];uniform vec4 uFl[2];uniform vec3 uSunC;varying vec3 vWP;
+${NOISE}${CAUS}`;
+// cahaya tambahan setelah BRDF: tembus cahaya (SSS), rim Fresnel, kilat ledakan
+const LIT = `
+{ vec3 V=geometry.viewDir,Ls=directLight.direction;vec3 sc=mix(uSunC,directLight.color,.8);
+  #ifdef SSS
+  float bk=pow(saturate(dot(V,-normalize(Ls+normal*.4))),2.5)*1.5+saturate(dot(-normal,Ls))*.6+.10;
+  reflectedLight.directDiffuse+=sc*bk*SSS*(diffuseColor.rgb*vec3(1.25,1.15,.55)+diffuseColor.rgb*diffuseColor.rgb);
+  #endif
+  float fr=pow(1.-saturate(dot(normal,V)),3.2);
+  reflectedLight.directSpecular+=(sc*(.35+.65*saturate(dot(Ls,-V)+.6))+vec3(.25,.4,.6))*fr*RIM;
+  vec3 nW=inverseTransformDirection(normal,viewMatrix);
+  for(int i=0;i<2;i++){vec3 d=uFl[i].xyz-vWP;float a=uFl[i].w/(1.+dot(d,d)*.22);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.52,.18)*a*(.25+.75*saturate(dot(nW,normalize(d))));}
+}`;
+// material serbaguna: lapisan tekstur, kekasaran, logam, dan SSS datang dari tiap titik model
+function uber(o = {}) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.two ? T.DoubleSide : T.FrontSide, envMapIntensity: o.env ?? .85 }); if (o.two) m.shadowSide = T.DoubleSide;
+  Object.assign(m.defines, { RIM: (o.rim ?? .1).toFixed(3) }); if (o.wind) m.defines.WIND = 1; if (o.sss !== 0) m.defines.SSS = 'vM.w'; if (o.mud) m.defines.MUD = 1; m.defines.RUST = (o.rust ?? .7).toFixed(2);
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, UU);
+    s.vertexShader = 'attribute vec4 aM;attribute vec2 aN;varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON,vWP;varying mat3 vNM;uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vM=aM;vE=aN;vON=objectNormal;mat3 im=mat3(1.);vec3 ip=vec3(0.);float is=1.;
+      #ifdef USE_INSTANCING
+      im=mat3(instanceMatrix);ip=instanceMatrix[3].xyz;is=length(im[0]);
+      #endif
+      vOP=position*is;
+      #ifdef WIND
+      vec3 wp=im*position+ip;float g=sin(uT*1.2+ip.x*.21+ip.z*.17)*.55+sin(uT*3.1+wp.x*.9+wp.z*.8)*.22+.3;
+      transformed+=transpose(im)*vec3(g,-abs(g)*.18,g*.4)*aN.y/(is*is);
+      #endif
+      vNM=normalMatrix*im/is;vWP=(modelMatrix*vec4(im*transformed+ip,1.)).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON;varying mat3 vNM;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec4 dt;vec3 dn;float rgh,mtl=vM.z;{
+        float L=floor(vM.x+.5);vec3 bw=pow(abs(normalize(vON)),vec3(5.));bw/=dot(bw,vec3(1.));vec3 q=vOP*uSc[int(L)];
+        #ifdef TRI
+        vec4 a=texture(uDet,vec3(q.zy,L)),b=texture(uDet,vec3(q.xz,L)),c=texture(uDet,vec3(q.xy,L));
+        dt=a*bw.x+b*bw.y+c*bw.z;dn=vec3(0.,a.g*2.-1.,a.r*2.-1.)*bw.x+vec3(b.r*2.-1.,0.,b.g*2.-1.)*bw.y+vec3(c.rg*2.-1.,0.)*bw.z;
+        #else
+        if(bw.y>=bw.x&&bw.y>=bw.z){dt=texture(uDet,vec3(q.xz,L));dn=vec3(dt.r*2.-1.,0.,dt.g*2.-1.);}else if(bw.x>bw.z){dt=texture(uDet,vec3(q.zy,L));dn=vec3(0.,dt.g*2.-1.,dt.r*2.-1.);}else{dt=texture(uDet,vec3(q.xy,L));dn=vec3(dt.rg*2.-1.,0.);}
+        #endif
+        float g=vn(vWP.xz*.8+vWP.y*1.3)*.6+vn(vWP.xz*3.1-vWP.y*2.)*.4;
+        diffuseColor.rgb*=mix(.55,1.18,dt.a)*(.8+.4*g);rgh=clamp(vM.y+(dt.b-.5)*.7+(g-.5)*.12,.06,1.);
+        if(L==4.){float ch=sst(.62,.8,dt.b);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.04)*(.6+g),ch*RUST);mtl*=1.-ch*.7;}
+        #ifdef MUD
+        float md=sst(1.05,.05,vOP.y+(g-.5)*1.1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.1,.055)*(.7+.6*g),md*.72);rgh=mix(rgh,.92,md*.7);mtl*=1.-md*.8;
+        #endif
+      }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mtl;')
+      .replace('#include <normal_fragment_maps>', 'normal=normalize(vNM*(normalize(vON)+dn*.85))*faceDirection;')
+      .replace('#include <aomap_fragment>', LIT + `
+      { float oc=vE.x*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc*oc; }
+      #ifndef WIND
+      totalEmissiveRadiance+=vColor*vE.y;
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'uber' + JSON.stringify(o); mats.push(m); return m;
+}
+// tanah: rumput, tanah, pasir dicampur dengan noise, lalu basah dan caustics di dekat air
+function groundMat() {
+  const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .75 }); m.defines.RIM = '.02';
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, UU);
+    s.vertexShader = 'varying vec3 vWP;varying mat3 vNM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying mat3 vNM;uniform sampler2D uMask,uStamp;')
+      .replace('#include <color_fragment>', `
+      vec2 p=vWP.xz;vec4 mk=texture2D(uMask,vec2((p.x+55.)/110.,(75.-p.y)/150.));vec4 st=vec4(0.);if(abs(p.x)<30.&&abs(p.y)<44.)st=texture2D(uStamp,vec2((p.x+30.)/60.,(44.-p.y)/88.));
+      vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
+      float n1=fb(p*.085),n2=fb(p*.37+9.),wd=vWP.y-(${WY.toFixed(2)});
+      float sd=sst(27.,35.,p.y+(n2-.5)*9.+(ds.a-.5)*2.);
+      float rd=sst(.34,.62,mk.r*(.72+.5*n2)+(dd.a-dg.a)*.24+sst(.66,.8,n1)*.35);
+      vec3 gr=mix(vec3(.062,.088,.020),vec3(.150,.165,.042),n1);gr=mix(gr,vec3(.25,.205,.085),sst(.52,.8,n2)*.65);gr*=mix(.45,1.35,dg.a);
+      vec3 di=mix(vec3(.150,.092,.045),vec3(.330,.225,.125),d2.a*.5+n2*.5)*mix(.5,1.3,dd.a);
+      vec3 sn=mix(vec3(.46,.345,.205),vec3(.62,.49,.31),n2)*mix(.75,1.12,ds.a);
+      diffuseColor.rgb=mix(mix(gr,di,rd),sn,sd);vec4 dt=mix(mix(dg,dd,rd),ds,sd);
+      float cr=sst(.15,.7,mk.g+(dd.a-.5)*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.056,.032)*mix(.6,1.5,dd.a),cr*.85);dt=mix(dt,dd,cr);
+      float tr=st.g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.032,.018),tr*.82);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.015,.012)*(.6+dd.a),clamp(st.r*(.55+.7*n2),0.,1.)*.92);
+      float rgh=clamp(.86+(dt.b-.5)*.5,.3,1.),wet=sst(.34,.02,wd+(dt.a-.5)*.14);
+      diffuseColor.rgb*=mix(1.,.40,wet);rgh=mix(rgh,.16,wet*wet);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}')
+      .replace('#include <aomap_fragment>', LIT + `
+      { float oc=(1.-mk.b)*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc;reflectedLight.directDiffuse*=mix(1.,oc,.35);
+        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`);
+  };
+  m.customProgramCacheKey = () => 'ground'; mats.push(m); return m;
+}
+
+// --- langit: dipakai untuk pantulan dan cahaya sekitar ---
+const SKYF = `
+vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(1.05,.74,.46),vec3(.30,.47,.74),pow(sst(0.,.75,h),.55));vec3 s=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float k=max(dot(d,s),0.);
+  c+=vec3(1.,.62,.3)*(pow(k,6.)*.45+pow(k,60.)*1.2);vec2 q=d.xz/(h+.18)*1.4+t*.012;float n=sst(.46,.78,fb(q));c=mix(c,mix(vec3(.62,.60,.62),vec3(1.5,1.2,.92),pow(k,2.)*.7+.3),n*.8*sst(.02,.2,h));return d.y<0.?mix(c,vec3(.16,.15,.09),sst(0.,-.15,d.y)):c;}
+`;
+const skyM = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uT: UU.uT }, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vD;uniform float uT;${NOISE}${SKYF}void main(){gl_FragColor=vec4(sky(normalize(vD),uT),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}` }));
+skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = new T.PMREMGenerator(ren); scene.environment = g.fromScene(e, 0, .1, 900).texture; g.dispose(); scene.add(skyM); }
+
+// --- air: Fresnel, pantulan planar, serapan kedalaman, buih ---
+const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
+  vertexShader: 'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+  fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
+  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz;float sea=sst(36.,42.,p.y);
+    vec2 a=texture(uDet,vec3(p*.10+vec2(uT*.018,-uT*.03),8.)).rg*2.-1.,b=texture(uDet,vec3(p*.27+vec2(-uT*.035,-uT*.022),8.)).rg*2.-1.,c=texture(uDet,vec3(p*.8+uT*.05,8.)).rg*2.-1.;
+    vec2 w=(a*.55+b*.5+c*.25)*mix(.16,.62,sea);vec3 N=normalize(vec3(w.x,1.,w.y)),V=normalize(cameraPosition-vWP),R=reflect(-V,N);R.y=abs(R.y);
+    float F=.10+.90*pow(1.-max(dot(N,V),0.),4.);F=mix(max(F,.34),F*.72,sea);
+    vec3 rf=sky(R,uT);if(uRon>.5){vec4 r=texture2D(uRefl,clamp(vR.xy/vR.w+w*.045,.002,.998));rf=mix(rf,r.rgb,r.a);}
+    vec3 S=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float sp=pow(max(dot(normalize(S+V),N),0.),520.)*5.;
+    float ab=1.-exp(-vD*mix(1.5,1.35,sea));vec3 body=mix(vec3(.050,.040,.022),mix(vec3(.035,.255,.235),vec3(.006,.075,.115),sst(.3,3.,vD)),sea);
+    float wv=sin(p.y*1.15-uT*.9+fb(p*.16)*7.)*.5+.5,fn=fb(p*2.3+uT*.12),fo=sea*(sst(.20,.0,vD+(fn-.5)*.22-wv*.07)*sst(.34,.56,fn+wv*.2)*.9+sst(.95,1.,wv)*sst(1.5,.35,vD)*sst(.5,.66,fn)*.75);
+    float al=clamp(ab+F,0.,1.);vec3 col=body*ab*(1.-F)*1.6+rf*F+uSunC*sp*.7;
+    fo=clamp(fo,0.,.92);col=mix(col,vec3(1.15,1.08,.98),fo);al=mix(al,1.,fo);float ed=sst(0.,.035,vD);gl_FragColor=vec4(col*ed,al*ed); }` });
+
+// --- partikel: asap diberi cahaya, api dan kilat memancar (HDR) ---
+const PN = 460, pGeo = new T.InstancedBufferGeometry(); pGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pGeo.setIndex([0, 1, 2, 0, 2, 3]);
+const pA = ['iP', 'iC', 'iR'].map(n => { const a = new T.InstancedBufferAttribute(new Float32Array(PN * 4), 4); a.setUsage(T.DynamicDrawUsage); pGeo.setAttribute(n, a); return a; });
+const partM = new T.Mesh(pGeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
+  vertexShader: 'attribute vec4 iP,iC,iR;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;void main(){vC=iC;vR=iR.xyz;float c=cos(iR.x),s=sin(iR.x);vQ=position.xy;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=mat2(c,s,-s,c)*position.xy*iP.w;vec3 l=(viewMatrix*vec4(' + SUN.toArray().map(v => v.toFixed(4)).join() + ',0.)).xyz;vL=vec3(mat2(c,-s,s,c)*l.xy,l.z);gl_Position=projectionMatrix*m;}',
+  fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform vec3 uSunC;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;
+  ${SST}void main(){float r=length(vQ);if(r>1.)discard;float n=texture(uDet,vec3(vQ*.17+vR.zz*vec2(.37,.71),8.)).a;
+    if(vR.y<.5){float a=clamp(sst(1.,.35,r+(n-.72)*.95)*vC.a*1.25,0.,1.);vec3 N=normalize(vec3(vQ+(n-.5)*.5,sqrt(max(1.-r*r,.02))));float l=max(dot(N,vL)*.65+.35,0.);gl_FragColor=vec4(vC.rgb*(vec3(.42,.46,.52)+uSunC*l*.62)*(.65+.5*n)*a,a);}
+    else if(vR.y<1.5){float a=sst(.95,.1,r+n*.75-.3)*vC.a;vec3 c=mix(vC.rgb,vC.rgb*vec3(1.4,1.3,.9)+vec3(.45,.26,.05),sst(.6,.0,r));gl_FragColor=vec4(c*a*3.4,a*.35);}
+    else{float a=pow(1.-r,2.2)*vC.a;gl_FragColor=vec4(vC.rgb*a*6.,0.);} }` }));
+partM.frustumCulled = false; partM.renderOrder = 5; scene.add(partM);
+
+// --- cap dinamis di tanah: gosong ledakan (R) dan jejak tank (G) ---
+const stampRT = new T.WebGLRenderTarget(720, 1056, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), stampS = new T.Scene(), stampC = new T.OrthographicCamera(-30, 30, 44, -44, -1, 1), stampQ = []; UU.uStamp.value = stampRT.texture;
+const stampM = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.MaxEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: { k: { value: 0 }, s: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform float k,s;${NOISE}void main(){float a;if(k<.5){float r=length(v),t=atan(v.y,v.x);a=sst(1.,.42,r+(fb(vec2(cos(t),sin(t))*2.6+s+r)-.45)*.9);gl_FragColor=vec4(a,0.,0.,a);}else{a=sst(1.,.7,abs(v.x))*sst(1.,.6,abs(v.y))*(.62+.38*step(.5,fract(v.y*1.5+s)));gl_FragColor=vec4(0.,a,0.,a);}}` })); m.visible = false; m.frustumCulled = false; stampS.add(m); return m; });
+const stamp = (k, x, z, w, h, a = 0) => { if (stampQ.length < 200) stampQ.push([k, x, z, w, h, a]); };
+let stampClear = true;
+function stampRun() { if (stampClear) { ren.setRenderTarget(stampRT); ren.setClearColor(0, 0); ren.clear(); stampClear = false; } if (!stampQ.length) return; ren.autoClear = false; stampM.forEach(m => { const q = stampQ.shift(); m.visible = !!q; if (!q) return; m.position.set(q[1], -q[2], 0); m.scale.set(q[3], q[4], 1); m.rotation.z = q[5]; m.material.uniforms.k.value = q[0]; m.material.uniforms.s.value = q[0] ? 0 : q[1] * 3; }); ren.setRenderTarget(stampRT); ren.render(stampS, stampC); ren.autoClear = true; }
+
+// --- pasca-render ---
+const HF = ren.extensions.get('EXT_color_buffer_float') || ren.extensions.get('EXT_color_buffer_half_float') ? T.HalfFloatType : T.UnsignedByteType;
+const qS = new T.Scene(), qC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; qS.add(quad);
+const fsm = (u, f, x) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;\n' + f, ...x });
+const pass = (m, t) => { quad.material = m; ren.setRenderTarget(t); ren.render(qS, qC); };
+const PU = { tS: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tF: { value: null }, tSh: { value: null }, uSM: { value: new T.Matrix4() }, uIVP: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector2() }, uFow: { value: 0 }, uAOn: { value: 1 }, uProj: { value: 1 }, uT: UU.uT, uSunC: UU.uSunC, uBl: { value: 1 } };
+const WPOS = 'uniform sampler2D tD;uniform mat4 uIVP;uniform vec3 uCam;vec3 wpos(vec2 u,float d){vec4 q=uIVP*vec4(vec3(u,d)*2.-1.,1.);return q.xyz/q.w;}\n';
+// AO layar + kabut volumetrik dengan berkas cahaya, setengah resolusi
+const aoMat = fsm(PU, `#include <packing>
+${NOISE}${WPOS}uniform sampler2D tSh;uniform mat4 uSM;uniform float uT,uProj;uniform vec2 uPx;
+void main(){float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float D=distance(P,uCam),j=ign(gl_FragCoord.xy),ao=1.;
+  #if NA>0
+  if(d<1.){vec3 N=normalize(cross(dFdx(P),dFdy(P)));float R=1.5,o=0.,sr=R*uProj/D;
+    for(int i=0;i<NA;i++){float r=(float(i)+.6)/float(NA),t=float(i)*2.39996+j*6.2832;vec2 u=vUv+vec2(cos(t),sin(t))*r*sr*vec2(uPx.x/uPx.y,1.);vec3 v=wpos(u,texture2D(tD,u).r)-P;float q=dot(v,v);o+=max(0.,dot(v,N)-.05-D*.0012)/(q+.12)*step(q,R*R*1.8);}
+    ao=clamp(1.-o*1.55/float(NA),0.,1.);}
+  #endif
+  vec3 dir=(P-uCam)/D;float t0=max((uCam.y-10.)/max(-dir.y,.05),0.),t1=min(D,230.),ds=max(t1-t0,0.)/float(NV),T=1.,sc=0.;
+  for(int i=0;i<NV;i++){vec3 q=uCam+dir*(t0+(float(i)+j)*ds);float e=1.+sst(26.,50.,abs(q.x))*2.2+sst(-38.,-70.,q.z)*2.6;
+    float dn=.0078*e*exp(-max(q.y,0.)*.24)*(.25+1.6*sst(.3,.8,vn(q.xz*.085+vec2(uT*.09,uT*.04))*.7+vn(q.xz*.24-uT*.06+q.y*.3)*.3));
+    vec4 s=uSM*vec4(q,1.);float v=1.;if(all(greaterThan(s.xy,vec2(0.)))&&all(lessThan(s.xy,vec2(1.))))v=step(s.z-.002,unpackRGBAToDepth(texture2D(tSh,s.xy)));
+    float a=1.-exp(-dn*ds);sc+=T*a*v;T*=1.-a;}
+  gl_FragColor=vec4(ao,1.-T,sc,clamp(D/260.,0.,1.));}`);
+const blMat = fsm(PU, 'uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=texture2D(tA,vUv);vec3 s=c.rgb;float w=1.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){if(x==0&&y==0)continue;vec4 q=texture2D(tA,vUv+vec2(x,y)/uPx);float k=step(abs(q.a-c.a),.012);s+=q.rgb*k;w+=k;}gl_FragColor=vec4(s/w,1.);}');
+const brMat = fsm(PU, SST + 'uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 q=min(texture2D(tS,vUv+(vec2(i&1,i>>1)-.5)*e).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}');
+const dnMat = fsm(PU, 'uniform sampler2D tB;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=texture2D(tB,vUv).rgb*.25;for(int i=0;i<4;i++)c+=texture2D(tB,vUv+(vec2(i&1,i>>1)*2.-1.)*e).rgb*.1875;gl_FragColor=vec4(c,1.);}');
+const upMat = fsm(PU, 'uniform sampler2D tB;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=texture2D(tB,vUv).rgb*.2;for(int i=0;i<4;i++){c+=texture2D(tB,vUv+(vec2(i&1,i>>1)*2.-1.)*e).rgb*.1;vec2 k=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.);c+=texture2D(tB,vUv+k*e*1.4).rgb*.1;}gl_FragColor=vec4(c,1.);}', { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
+// gabungan akhir: AO, kabut, fog of war, bloom, lalu ACES Filmic
+const coMat = fsm(PU, `${NOISE}${WPOS}uniform sampler2D tS,tA,tB,tF;uniform float uFow,uAOn,uT,uBl;uniform vec3 uSunC;uniform vec2 uPx;
+vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
+void main(){vec3 c=texture2D(tS,vUv).rgb;float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float l=dot(c,vec3(.3,.6,.1));
+  vec3 fA=vec3(.42,.50,.56),fS=uSunC*vec3(.62,.56,.46);
+  if(uAOn>.5){vec4 a=texture2D(tA,vUv);c*=mix(mix(a.r*a.r,1.,.12),1.,clamp(l*.55,0.,.8));c=c*(1.-a.g)+fA*a.g*.62+fS*a.b*.62;}
+  else{float D=distance(P,uCam),f=(1.-exp(-D*.0028))*exp(-max(P.y,0.)*.12);f=clamp(f+sst(26.,60.,abs(P.x))*.22+sst(-38.,-80.,P.z)*.35,0.,.8);c=mix(c,fA*.5+fS*.35,f);}
+  if(uFow>.5){vec2 u=vec2((P.x+30.)/60.,(44.-P.z)/88.);float w=texture2D(tF,clamp(u,.01,.99)).r;float g=dot(c,vec3(.3,.6,.1));c=mix(c,mix(vec3(g),c,.45)*vec3(.37,.43,.51),w*.85);}
+  c+=texture2D(tB,vUv).rgb*.17*uBl;
+  c=aces(c*1.28);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.09);c=mix(c,c*c*(3.-2.*c),.25);c*=mix(vec3(.93,.99,1.07),vec3(1.03,1.,.95),sst(.05,.5,dot(c,vec3(.33))));
+  vec2 q=vUv-.5;c*=1.-dot(q,q)*.42;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
+  c+=(h21(gl_FragCoord.xy+fract(uT)*91.)-.5)*.022;gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));}`);
+const fxMat = fsm(PU, `uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec4 m=texture2D(tS,vUv);float a=texture2D(tS,vUv+vec2(-1,-1)*e).a,b=texture2D(tS,vUv+vec2(1,-1)*e).a,c=texture2D(tS,vUv+vec2(-1,1)*e).a,d=texture2D(tS,vUv+e).a,lo=min(m.a,min(min(a,b),min(c,d))),hi=max(m.a,max(max(a,b),max(c,d)));
+  if(hi-lo<max(.05,hi*.11)){gl_FragColor=vec4(m.rgb,1.);return;}
+  vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float r=max((a+b+c+d)*.03125,.0078);g=clamp(g/(min(abs(g.x),abs(g.y))+r),-8.,8.)*e;
+  vec3 A=.5*(texture2D(tS,vUv+g*(1./3.-.5)).rgb+texture2D(tS,vUv+g*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(tS,vUv-g*.5).rgb+texture2D(tS,vUv+g*.5).rgb);float l=dot(B,vec3(.299,.587,.114));gl_FragColor=vec4(l<lo||l>hi?A:B,1.);}`);
+
+let RT = {}, qn = 'mid', q = QS.mid, rw = 1, rh = 1, fno = 0;
+function targets() {
+  Object.values(RT).flat().forEach(t => { t?.depthTexture?.dispose?.(); t?.dispose?.(); }); const o = { type: HF, minFilter: T.LinearFilter, magFilter: T.LinearFilter, stencilBuffer: false }, n = { ...o, depthBuffer: false }, h = v => Math.max(2, Math.round(v));
+  RT = { s: new (q.msaa ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget)(rw, rh, o), b: [] }; RT.s.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType);
+  if (q.fog) { const p = { ...n, type: T.UnsignedByteType }; RT.a = new T.WebGLRenderTarget(h(rw / 2), h(rh / 2), p); RT.a2 = new T.WebGLRenderTarget(h(rw / 2), h(rh / 2), p); }
+  if (q.refl) RT.r = new T.WebGLRenderTarget(h(rw * q.refl), h(rh * q.refl), o); if (!q.msaa) RT.l = new T.WebGLRenderTarget(rw, rh, { ...n, type: T.UnsignedByteType });
+  for (let i = 0, a = rw / 2, b = rh / 2; i < q.bloom; i++, a /= 2, b /= 2) RT.b.push(new T.WebGLRenderTarget(h(a), h(b), n)); UU.uRefl.value = RT.r ? RT.r.texture : null; UU.uRon.value = RT.r ? 1 : 0;
+}
+function setQ(k) {
+  qn = k; q = QS[k]; for (const m of mats) { m.defines.SQ = q.sq; if (q.tri) m.defines.TRI = 1; else delete m.defines.TRI; m.needsUpdate = true; }
+  if (q.fog) { aoMat.defines = { NA: q.ao, NV: q.fog }; aoMat.needsUpdate = true; } sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } if (grassI) grassI.children.forEach(m => m.count = Math.round(m.userData.n * Math.min(1, q.grass / QS.high.grass))); if (rw > 1) targets();
+}
+// kamera cermin untuk pantulan planar
+const rc = new T.PerspectiveCamera(), rv = new T.Vector4(), rq = new T.Vector4(), rp = new T.Plane(), BIAS = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
+function mirror() {
+  rc.position.set(cam3.position.x, 2 * WY - cam3.position.y, cam3.position.z); rc.up.set(0, -1, 0); rc.lookAt(cam3.userData.tx, 2 * WY, cam3.userData.tz); rc.updateMatrixWorld(); rc.matrixWorldInverse.copy(rc.matrixWorld).invert(); rc.projectionMatrix.copy(cam3.projectionMatrix); UU.uRM.value.copy(BIAS).multiply(rc.projectionMatrix).multiply(rc.matrixWorldInverse);
+  rp.setFromNormalAndCoplanarPoint(V.set(0, 1, 0), new T.Vector3(0, WY + .02, 0)); rp.applyMatrix4(rc.matrixWorldInverse); rv.set(rp.normal.x, rp.normal.y, rp.normal.z, rp.constant); const p = rc.projectionMatrix.elements; rq.x = (Math.sign(rv.x) + p[8]) / p[0]; rq.y = (Math.sign(rv.y) + p[9]) / p[5]; rq.z = -1; rq.w = (1 + p[10]) / p[14]; rv.multiplyScalar(2 / rv.dot(rq)); p[2] = rv.x; p[6] = rv.y; p[10] = rv.z + 1; p[14] = rv.w; rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
+}
+function draw(now) {
+  if (rw < 2) return; fno++; UU.uT.value = now / 1000 % 3600; stampRun();
+  if (RT.r && fno % q.every === 0 && sun.shadow.map) { mirror(); const h = [waterM, grassI, groundM].map(o => [o, o.visible]); h.forEach(([o]) => o.visible = false); ren.shadowMap.autoUpdate = false; ren.setRenderTarget(RT.r); ren.setClearColor(0, 0); ren.clear(); ren.render(scene, rc); ren.shadowMap.autoUpdate = true; h.forEach(([o, v]) => o.visible = v); }
+  skyM.visible = false; ren.setRenderTarget(RT.s); ren.setClearColor(0x8a8a78, 1); ren.render(scene, cam3); skyM.visible = true;
+  PU.tD.value = RT.s.depthTexture; PU.uIVP.value.copy(cam3.projectionMatrix).multiply(cam3.matrixWorldInverse).invert(); PU.uCam.value.copy(cam3.position); PU.uAOn.value = q.fog ? 1 : 0; PU.uFow.value = mode === 'menu' ? 0 : 1; PU.uProj.value = .5 / Math.tan(cam3.fov * Math.PI / 360);
+  if (q.fog && sun.shadow.map) { PU.tSh.value = sun.shadow.map.texture; PU.uSM.value.copy(sun.shadow.matrix); PU.uPx.value.set(RT.a.height, RT.a.width); pass(aoMat, RT.a); PU.uPx.value.set(RT.a.width, RT.a.height); PU.tA.value = RT.a.texture; pass(blMat, RT.a2); }
+  const px = t => PU.uPx.value.set(t.width, t.height); PU.tS.value = RT.s.texture; px(RT.b[0]); pass(brMat, RT.b[0]);
+  for (let i = 1; i < RT.b.length; i++) { PU.tB.value = RT.b[i - 1].texture; px(RT.b[i - 1]); pass(dnMat, RT.b[i]); } ren.autoClear = false; for (let i = RT.b.length - 1; i > 0; i--) { PU.tB.value = RT.b[i].texture; px(RT.b[i]); pass(upMat, RT.b[i - 1]); } ren.autoClear = true;
+  PU.tA.value = RT.a2 ? RT.a2.texture : null; PU.tB.value = RT.b[0].texture; PU.tF.value = fogT; pass(coMat, RT.l || null); if (RT.l) { PU.tS.value = RT.l.texture; px(RT.l); pass(fxMat, null); }
+}
+
+// ===== DUNIA: medan berkontur dan model =====
+// layar kecil memakai model lebih ringan
+const HD = (store.get('gfx') || 'auto') === 'auto' ? AUTO === 'high' : store.get('gfx') === 'high';
+// noise untuk bentuk tanah
+const nh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(nh(i, j), nh(i + 1, j), f), lerp(nh(i, j + 1), nh(i + 1, j + 1), f), g); }, nf = (x, y) => n2(x, y) * .55 + n2(x * 2.1 + 5, y * 2.1) * .3 + n2(x * 4.3, y * 4.3 + 9) * .15;
+const CR = []; { // kawah: yang dalam terisi air
+  const ok = (x, z, r) => C.points.every(p => hyp(p.x - x, p.z - z) > r + 2) && C.cover.every(c => hyp(c[0] - x, c[1] - z) > r + 2.4) && C.obst.every(o => hyp(o.x - x, o.z - z) > r + 3) && C.base.every(b => hyp(b.x - x, b.z - z) > 9) && z < 29;
+  for (let i = 0, t = 0; i < 40 && t < 900; t++) { const wet = i < 11, r = wet ? 1.9 + rr() * 1.1 : .7 + rr() * 1.3, x = (rr() - .5) * 54, z = (rr() - .5) * 68; if (ok(x, z, r) && CR.every(c => hyp(c[0] - x, c[1] - z) > (c[2] + r) * 1.15)) { CR.push([x, z, r, wet ? .78 + rr() * .3 : r * .3]); i++; } }
+}
+function hill(x, z) { const e = Math.max(Math.abs(x) - 31, 0), f = Math.max(-z - 46, 0), v = (e * .2 + e * e * .006 + f * .16 + f * f * .005) * (.55 + .9 * nf(x * .06, z * .06)) * (1 - smooth(16, 40, z)); return 11 * (1 - Math.exp(-v / 11)); }
+function height(x, z) {
+  let h = (nf(x * .13 + 3, z * .13) - .5) * .75 * (1 - smooth(24, 34, z) * .8) * (.35 + .65 * smooth(4, 10, Math.min(...C.points.map(p => hyp(p.x - x, p.z - z)))));
+  if (z > 33) h -= Math.pow((z - 33) / 8.5, 1.5) * .46; h = Math.max(h, -5);
+  for (const [a, b, r, d] of CR) { const q = hyp(x - a, z - b) / r; if (q < 1.7) h += q < 1 ? -d * (1 - q * q) * (1 - .25 * q) + .14 * q * q * Math.min(1, r * .7) : .14 * Math.min(1, r * .7) * (1 - (q - 1) / .7); }
+  return h + hill(x, z);
+}
+const HX = 221, HZ = 301, HG = new Float32Array(HX * HZ); for (let j = 0; j < HZ; j++) for (let i = 0; i < HX; i++) HG[i + j * HX] = height(i * .5 - 55, j * .5 - 75);
+function hAt(x, z) { const u = clamp((x + 55) * 2, 0, HX - 1.01), v = clamp((z + 75) * 2, 0, HZ - 1.01), i = u | 0, j = v | 0, f = u - i, g = v - j, k = i + j * HX; return lerp(lerp(HG[k], HG[k + 1], f), lerp(HG[k + HX], HG[k + HX + 1], f), g); }
+const foot = (x, z) => Math.max(hAt(x, z), WY - .3); // tinggi kaki: air dangkal hanya setinggi betis
+
+// peta campuran tanah: R jalan, G kawah, B bayangan kontak yang dipanggang
+let roadAt; {
+  const W = 880, H = 1200, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true }), X = x => (x + 55) / 110 * W, Z = z => (z + 75) / 150 * H, S = W / 110; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
+  const road = (w, c, ...p) => { g.strokeStyle = c; g.lineWidth = w * S; g.beginPath(); g.moveTo(X(p[0]), Z(p[1])); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(X(p[i]), Z(p[i + 1]), X(p[i + 2]), Z(p[i + 3])); g.stroke(); };
+  for (const [w, c] of [[5.6, '#380000'], [4.4, '#480000'], [3.2, '#500000'], [2, '#300000']]) { road(w, c, 0, 36, -1, 18, 0, 0, 1, -18, 0, -36); road(w, c, 0, 30, -16, 24, -18, 0, -17, -22, 0, -30); road(w, c, 0, 30, 17, 22, 18, 0, 16, -24, 0, -30); road(w * .7, c, -18, 0, -9, -2, 0, 0, 9, 2, 18, 0); }
+  const blob = (x, z, rx, rz, a, c) => { g.save(); g.translate(X(x), Z(z)); g.rotate(a); g.scale(rx * S, rz * S); const q = g.createRadialGradient(0, 0, .1, 0, 0, 1); q.addColorStop(0, c); q.addColorStop(.55, c); q.addColorStop(1, '#000'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); };
+  for (const p of C.points) blob(p.x, p.z, 7.5, 7, 0, '#c00000'); for (const b of C.base) blob(b.x, b.z, 11, 8, 0, '#900000'); for (const [x, z, r] of CR) blob(x, z, r * 1.45, r * 1.45, 0, '#00d800');
+  for (const o of C.obst) { blob(o.x, o.z, o.w * 1.75, o.d * 1.75, 0, '#0000b0'); blob(o.x, o.z, o.w * 1.7, o.d * 1.7, 0, '#600000'); } for (const [x, z, a] of C.cover) blob(x, z, 3.5, 1.35, a, '#0000b8');
+  const d = g.getImageData(0, 0, W, H).data; roadAt = (x, z) => { const i = (clamp(X(x) | 0, 0, W - 1) + clamp(Z(z) | 0, 0, H - 1) * W) * 4; return Math.max(d[i], d[i + 1]) / 255; };
+  const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.flipY = true; UU.uMask.value = t;
+}
+// jaring tanah rapat di medan, renggang di luar. Air memakai jaring yang sama supaya tepinya pas
+let groundM, waterM; {
+  const axis = (a, b, st, far, n) => { const o = []; for (let i = n; i > 0; i--) o.push(a - far * Math.pow(i / n, 2.2)); for (let v = a; v <= b + 1e-6; v += st) o.push(v); for (let i = 1; i <= n; i++) o.push(b + far * Math.pow(i / n, 2.2)); return o; };
+  const gs = HD ? .5 : .75, xs = axis(-33, 33, gs, 130, HD ? 26 : 16), zs = axis(-50, 58, gs, 120, HD ? 24 : 15), nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), idx = [], wp = [], wd = [], wi = [], wm = new Map();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (i + j * nx) * 3; pos[k] = xs[i]; pos[k + 1] = height(xs[i], zs[j]); pos[k + 2] = zs[j]; }
+  const wv = v => { if (!wm.has(v)) { wm.set(v, wd.length); wp.push(pos[v * 3], WY, pos[v * 3 + 2]); wd.push(WY - pos[v * 3 + 1]); } return wm.get(v); };
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = i + j * nx, b = a + 1, c = a + nx, d = c + 1; for (const t of [[a, c, b], [b, c, d]]) { idx.push(...t); if (t.some(v => pos[v * 3 + 1] < WY)) wi.push(...t.map(wv)); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); groundM = new T.Mesh(g, groundMat()); groundM.receiveShadow = true; groundM.frustumCulled = false; scene.add(groundM);
+  const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); w.setAttribute('dep', new T.Float32BufferAttribute(wd, 1)); w.setIndex(wi); waterM = new T.Mesh(w, waterMat); waterM.frustumCulled = false; waterM.renderOrder = 1; scene.add(waterM);
+}
+
+// --- alat bangun model: tiap bagian punya bahan sendiri [lapisan, kekasaran, logam, SSS] ---
+const MT = { kain: [5, .92, 0, .05], kulit: [5, .5, 0, .5], cat: [4, .58, .25, 0], baja: [4, .34, .95, 0], karat: [4, .8, .4, 0], rantai: [4, .55, .75, 0], karet: [1, .92, 0, 0], kayu: [6, .74, 0, 0], batu: [3, .9, 0, 0], beton: [3, .82, 0, 0], karung: [5, .96, 0, .12], daun: [7, .5, 0, .85], rumput: [7, .7, 0, .8], batang: [6, .9, 0, 0], terpal: [5, .9, 0, .4], genteng: [9, .72, 0, 0], bata: [9, .85, 0, 0], tanah: [1, .95, 0, 0], kaca: [8, .06, .3, 0] };
+const box = (w, h, d) => new T.BoxGeometry(w, h, d), cyl = (a, b, h, n = 12, open) => new T.CylinderGeometry(a, b, h, n, 1, !!open), ball = (r, w = 12, h = 8) => new T.SphereGeometry(r, w, h);
+const lathe = (pts, n = 12) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
+const caps = (r, l, n = 8) => { const p = [], k = 2; if (!HD) n = Math.min(n, 6); for (let i = 0; i <= k; i++) { const a = -Math.PI / 2 + i * Math.PI / 2 / k; p.push([Math.max(.0001, Math.cos(a) * r), Math.sin(a) * r - l / 2]); } for (let i = 0; i <= k; i++) { const a = i * Math.PI / 2 / k; p.push([Math.max(.0001, Math.cos(a) * r), Math.sin(a) * r + l / 2]); } return lathe(p, n); };
+// kotak bersudut bulat dengan normal halus
+function rbox(w, h, d, r = .06) { if (Math.max(w, h, d) < (HD ? .2 : .42)) return new T.BoxGeometry(w, h, d); const g = new T.BoxGeometry(1, 1, 1, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, s = [w / 2, h / 2, d / 2]; r = Math.min(r, ...s); for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)].map((t, k) => Math.abs(t) > .4 ? Math.sign(t) * s[k] : Math.sign(t) * (s[k] - r)), c = v.map((t, k) => clamp(t, -(s[k] - r), s[k] - r)), e = v.map((t, k) => t - c[k]), l = Math.hypot(...e) || 1; p.setXYZ(i, ...c.map((t, k) => t + e[k] / l * r)); n.setXYZ(i, ...e.map(t => t / l)); } return g; }
+// batu: bola yang dilekukkan noise
+function rock(r, s = 1, d = 2) { if (!HD) d = Math.max(d - 1, r < .3 ? 0 : 1); const g = new T.IcosahedronGeometry(r, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = .74 + .5 * (n2(x * 1.7 + s * 7, y * 1.7 + z * 1.3 + s) * .65 + n2(x * 4 + z * 3 + s, y * 4) * .35); p.setXYZ(i, x * r * k, y * r * k, z * r * k); } g.computeVertexNormals(); return smoothN(g); }
+function smoothN(g) { const p = g.attributes.position, n = g.attributes.normal, m = new Map(), K = i => [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 200)).join(); for (let i = 0; i < p.count; i++) { const k = K(i), a = m.get(k) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); m.set(k, a); } for (let i = 0; i < p.count; i++) { const a = m.get(K(i)), l = Math.hypot(...a) || 1; n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); } return g; }
+const prof = (pts, w, bev = .05) => { const s = new T.Shape(); pts.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); const g = new T.ExtrudeGeometry(s, { depth: w - bev * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -w / 2 + bev); g.rotateY(-Math.PI / 2); return g; }; // profil samping (z maju, y atas)
+const mtx = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz));
+const P = (geo, col, mat, ...a) => ({ geo, col, mat, m: mtx(...a) });
+const at = (ps, x, y, z, ry = 0, s = 1) => { const m = mtx(x, y, z, 0, ry, 0, s, s, s); return ps.map(p => ({ ...p, m: m.clone().multiply(p.m) })); };
+const limb = (a, b, r, col, mat, n = 6) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), l = A.distanceTo(B); return { geo: n < 6 || r < .05 ? cyl(r, r, l, 5, 1) : caps(r, l, n), col, mat, m: new T.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new T.Vector3(1, 1, 1)) }; };
+function merge(ps, o = {}) { // o.ao: tinggi gradasi gelap dekat tanah, o.y: tinggi tanah
+  let n = 0; const gs = ps.map(p => { const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone(); g.applyMatrix4(p.m); n += g.attributes.position.count; return g; }), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), am = new Float32Array(n * 4), an = new Float32Array(n * 2), c = new T.Color(); let k = 0;
+  gs.forEach((g, i) => { const p = ps[i], a = g.attributes.position.array, b = g.attributes.normal.array, w = g.attributes.wind?.array, cc = g.attributes.shade?.array, mt = MT[p.mat], v = 1 + (rr() - .5) * .16; c.set(p.col).convertSRGBToLinear(); const L = a.length / 3; pos.set(a, k * 3); nor.set(b, k * 3); for (let j = 0; j < L; j++) { const s = v * (cc ? cc[j] : 1), q = (k + j) * 3; col[q] = c.r * s; col[q + 1] = c.g * s; col[q + 2] = c.b * s; am.set(mt, (k + j) * 4); const y = a[j * 3 + 1] - (o.gy ? o.gy(a[j * 3], a[j * 3 + 2]) : 0); an[(k + j) * 2] = o.ao ? .4 + .6 * smooth(0, o.ao, y) : p.ao ?? 1; an[(k + j) * 2 + 1] = w ? w[j] : p.em || 0; } k += L; });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('aM', new T.BufferAttribute(am, 4)); g.setAttribute('aN', new T.BufferAttribute(an, 2)); return g;
+}
+const VM = uber({ mud: 1, rim: .05 }), VS = uber({ rim: .24, two: 1, rust: .1 }), VT = uber({ mud: 1, rim: .26, env: 1.1, rust: .16 }), VL = uber({ wind: 1, two: 1, rim: .05, env: .6 });
+const inst = (g, m, n, sh = true) => { const k = new T.InstancedMesh(g, m, n); k.count = 0; k.castShadow = sh; k.receiveShadow = true; k.frustumCulled = false; scene.add(k); return k; };
+
+// --- bangunan dan cover ---
+const M = {
+  rumah: () => { const w = '#cdb98f', d = '#a8936a', o = [P(rbox(5.4, .35, 4.6, .05), '#7f7560', 'beton', 0, .12, 0)], wall = (x, z, l, ry, hs) => hs.forEach((h, i) => o.push(P(rbox(l / hs.length + .01, h, .3, .03), i % 3 ? w : '#c2ad82', 'beton', x + Math.cos(ry) * (-l / 2 + (i + .5) * l / hs.length), .2 + h / 2, z - Math.sin(ry) * (-l / 2 + (i + .5) * l / hs.length), 0, ry, 0)));
+    wall(0, -2, 5, 0, [2.8, 2.8, 2.7, 2.3, 1.7, 1.9, 1.2, .8]); wall(-2.35, 0, 4, 1.571, [2.8, 2.8, 2.8, 2.7, 2.8, 2.8]); wall(2.35, 0, 4, 1.571, [.9, .6, 1.1, 1.5, 1.2, .8]); wall(-1.7, 2, 1.5, 0, [2.8, 2.6, 2.1]); wall(1.6, 2, 1.6, 0, [.5, 1.1, 1.5]);
+    for (let i = 0; i < 7; i++) o.push(P(rbox(.5, .28, .32, .03), ['#a1543a', '#8f4a35', '#ad6145'][i % 3], 'bata', 1.2 + rr() * 1.6, .34 + rr() * .1, -1.4 + rr() * 3, rr(), rr() * 3, rr()));
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) if (s < 0 ? i < 6 : i < 4) o.push(P(rbox(.5, .1, 2.65, .04), ['#8f5540', '#834b38', '#9a5f48'][i % 3], 'genteng', -2.5 + i * .5, 3.42 - Math.abs(s) * .02, s * 1.12, s * .52, 0, 0));
+    for (let i = 0; i < 6; i++) o.push(P(box(.13, .13, 5), '#5a3f27', 'kayu', -2.4 + i * .95, 2.95 - (i > 3 ? (i - 3) * .32 : 0), 0, i > 3 ? .12 : 0, 0, i > 3 ? .15 : 0)); o.push(P(box(4.6, .16, .16), '#4d3521', 'kayu', -.4, 4, 0, 0, 0, -.03), P(rbox(.95, 1.9, .09, .02), '#4b3a28', 'kayu', -.55, 1.15, 2.25, -.2, .5, 0), P(rock(.7, 3, 1), '#a99770', 'batu', 1.4, .45, .5), P(rock(.5, 5, 1), d, 'batu', .5, .35, 1.2), P(rock(.42, 8, 1), w, 'batu', 2.6, .25, 2.5), P(rbox(.8, .8, .8, .04), '#7b6038', 'kayu', -1.5, .7, -1.2, 0, .3, 0)); return o; },
+  tangki: () => { const c = '#9d9b8b', r = '#8a5335', o = [P(cyl(2.3, 2.3, 3.4, 28), c, 'cat', 0, 1.7, 0), P(lathe([[2.3, 0], [2.36, .05], [1.8, .34], [.9, .55], [.001, .6]], 28), '#8d8b7c', 'cat', 0, 3.4, 0), P(cyl(2.6, 2.7, .3, 28), '#7d7662', 'beton', 0, .1, 0)]; for (const y of [.35, 1.3, 2.3, 3.3]) o.push(P(new T.TorusGeometry(2.32, .055, 6, 28), r, 'karat', 0, y, 0, 1.571, 0, 0)); for (let i = 0; i < 9; i++) o.push(P(box(.5, .05, .05), '#54524a', 'baja', 0, .3 + i * .38, 2.42)); for (const s of [-1, 1]) o.push(P(cyl(.035, .035, 3.6, 6), '#54524a', 'baja', s * .27, 1.8, 2.42)); o.push(P(cyl(.17, .17, 3, 10), r, 'karat', -2.9, .42, .6, 1.571, 0, 0), P(cyl(.26, .26, .16, 10), '#5c4334', 'karat', -2.9, .42, 1.2, 1.571, 0, 0), P(new T.TorusGeometry(.28, .04, 6, 12), '#9c3b28', 'cat', -2.9, .92, .6, 1.571, 0, 0), P(cyl(.05, .05, .5, 6), '#444', 'baja', -2.9, .68, .6), P(cyl(.3, .3, .2, 12), '#77756a', 'cat', .9, 3.95, .3)); return o; },
+  kilang: () => { const k = '#5c4331', o = [P(rbox(4, .45, 4, .06), '#7d735c', 'beton', 0, .12, 0), P(rbox(1.4, .9, 1.1, .08), '#6d3a28', 'cat', 0, .8, 0), P(cyl(.4, .4, 1.3, 14), '#4e4a42', 'baja', .2, 1.25, 0, 0, 0, 1.571), P(cyl(.1, .1, 8.6, 8), '#3b332a', 'baja', 0, 4.4, 0), P(rbox(.7, .5, .9, .05), '#4c4a42', 'cat', 1.1, .6, .9), P(cyl(.3, .3, .85, 14), '#7a4a30', 'karat', -1.3, .75, 1.3), P(cyl(.3, .3, .85, 14), '#4f5a44', 'cat', -1.3, .75, .65)], leg = (x, z, y) => { const t = y / 9.6, s = 1.72 * (1 - t) + .32 * t; return [x * s, y, z * s]; };
+    const cs = [[1, 1], [1, -1], [-1, -1], [-1, 1]]; for (const [x, z] of cs) o.push(limb(leg(x, z, .2), leg(x, z, 9.6), .1, k, 'kayu', 6)); const ys = [.4, 2.3, 4.2, 6, 7.8, 9.5]; ys.forEach((y, i) => cs.forEach((c, j) => { const n = cs[(j + 1) % 4]; o.push(limb(leg(...c, y), leg(...n, y), .065, '#6e5139', 'kayu', 5)); if (ys[i + 1]) { o.push(limb(leg(...c, y), leg(...n, ys[i + 1]), .045, '#6e5139', 'kayu', 4), limb(leg(...n, y), leg(...c, ys[i + 1]), .045, '#614731', 'kayu', 4)); } })); o.push(P(rbox(1.3, .14, 1.3, .03), '#584330', 'kayu', 0, 9.6, 0), P(cyl(.3, .3, .16, 14), '#4a4a46', 'baja', 0, 9.95, 0, 0, 0, 1.571)); return o; },
+  batu: () => [P(rock(1.75, 1, 3), '#7f7c6e', 'batu', -.4, .55, .2, 0, .4, 0, 1.1, .85, .95), P(rock(1.25, 2, 3), '#8b8878', 'batu', 1.1, .4, -.5, .4, 0, 0), P(rock(.8, 3), '#74716a', 'batu', .7, .3, 1.1, 0, 1, 0), P(rock(.95, 4), '#6d6f58', 'batu', -1.4, .3, -1), P(rock(.4, 5, 1), '#8b8878', 'batu', 2, .1, .8), P(rock(.35, 6, 1), '#7f7c6e', 'batu', -1.9, .1, .9)],
+  bangkai: () => { const c = '#4c4a3a', b = '#37302a', o = [P(rbox(1.8, .3, 4.4, .05), b, 'karat', 0, .8, 0, 0, 0, .1), P(rbox(1.8, .9, 1.25, .12), c, 'karat', .02, 1.45, 1, .06, 0, .1), P(rbox(1.7, .1, 1.3, .04), '#403c30', 'karat', -.05, 2.05, .95, .1, 0, .16), P(rbox(1.35, .65, 1, .12), '#57503e', 'karat', .05, 1.15, 2.05, 0, 0, .1), P(rbox(1.9, .5, .08, .02), c, 'kayu', .1, 1.3, -2.15, .2, 0, .1), P(rbox(.08, .55, 2.5, .02), c, 'kayu', -.95, 1.35, -.95, 0, 0, .25), P(rbox(.08, .45, 1.6, .02), c, 'kayu', 1.1, 1.1, -1.2, .1, 0, -.4)]; for (let i = 0; i < 3; i++) o.push(P(new T.TorusGeometry(.92, .035, 5, 10, Math.PI), '#3a352c', 'baja', .02, 1.55, -.4 - i * .7, 0, 0, .1)); for (const [x, z] of [[-1, 1.75], [1, 1.75], [-1, -1.3], [1.15, -1.6]]) o.push(P(new T.TorusGeometry(.4, .15, 8, 16), '#1c1917', 'karet', x, .5, z, 0, 1.571, 0), P(cyl(.24, .24, .16, 12), '#453f35', 'karat', x, .5, z, 0, 0, 1.571)); return o; },
+  karung: () => { const o = [], cs = ['#a8936a', '#96825b', '#b39e74', '#8d7a56'], g = ball(.5, HD ? 9 : 7, HD ? 6 : 4); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = v => Math.sign(v) * Math.pow(Math.abs(v) * 2, .72) / 2; p.setXYZ(i, k(x), k(y), k(z)); } g.computeVertexNormals(); smoothN(g); } for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - (r === 3 ? 2 : r % 2); i++) for (const s of r < 2 ? [-.24, .26] : [0]) o.push(P(g, cs[(i + r * 2 + (s > 0 ? 1 : 0)) % 4], 'karung', -2.42 + i * .96 + (r % 2 ? .46 : 0) + (r === 3 ? .9 : 0) + (rr() - .5) * .07, .13 + r * .265, s + (rr() - .5) * .07, (rr() - .5) * .16, (rr() - .5) * .2, (rr() - .5) * .1, .99, .34, r < 2 ? .56 : .66)); return o; },
+  pagar: () => { const o = [], hs = [.95, 1, .9, .7, 1, 1.05, .95, .55, .8]; for (let i = 0; i < 9; i++) for (let y = 0, k = 0; y < hs[i] - .05; k++) { const h = .24 + rr() * .14; o.push(P(rock(.36, i + k * 3, 1), ['#8d8876', '#9b9683', '#7f7a69', '#898068'][(i * 3 + k) % 4], 'batu', -2.35 + i * .59 + (k % 2 ? .16 : 0) + (rr() - .5) * .08, y + h * .5, (rr() - .5) * .1, rr() * .3, rr() * 6, rr() * .3, 1.02, h * 1.5, .95)); y += h * .82; } for (let i = 0; i < 5; i++) o.push(P(rock(.22, i, 1), '#8c8772', 'batu', -2 + rr() * 4.4, .06, (rr() < .5 ? -1 : 1) * (.55 + rr() * .5))); return o; },
+};
+const ALLOBJ = [];
+{
+  const all = ALLOBJ, G0 = (x, z) => hAt(x, z); C.obst.forEach(o => all.push(...at(M[o.k](), o.x, G0(o.x, o.z) - .03, o.z, o.z < 0 ? Math.PI : 0))); C.cover.forEach(([x, z, a, k]) => { const m = M[k](), c = Math.cos(a), s = Math.sin(a); m.forEach(p => { const lx = p.m.elements[12]; p.m.elements[13] += G0(x + c * lx, z + s * lx); }); all.push(...at(m, x, 0, z, -a)); });
+  // kapal pendarat
+  const L = '#59665f', D2 = '#46524c', ship = [P(prof([[-3.9, .35], [-3.1, 0], [6.6, 0], [7.4, .8], [7.4, 2.5], [-3.4, 2.5], [-3.9, 2.2]], .32, .04), L, 'cat', -2.55, 0, 0), P(prof([[-3.9, .35], [-3.1, 0], [6.6, 0], [7.4, .8], [7.4, 2.5], [-3.4, 2.5], [-3.9, 2.2]], .32, .04), L, 'cat', 2.55, 0, 0), P(rbox(5, .3, 10.6, .05), D2, 'cat', 0, .3, 1.8), P(rbox(4.9, .18, 3.3, .05), '#6a756d', 'cat', 0, .28, -5, .2, 0, 0), P(rbox(5.2, 1.6, 2, .1), L, 'cat', 0, 2.1, 6.4), P(rbox(1.7, 1.4, 1.5, .12), D2, 'cat', 0, 3.5, 6.3), P(box(1.4, .3, .06), '#1c2426', 'kaca', 0, 3.75, 5.53), P(cyl(.06, .08, 3.4, 8), '#3b413c', 'baja', .5, 5.6, 6.6), P(cyl(.3, .34, .5, 12), '#3b413c', 'cat', -1.6, 3.1, 6.3), P(cyl(.05, .06, 1.7, 8), '#2b2d2a', 'baja', -1.6, 3.5, 5.6, 1.4, 0, 0)];
+  for (let i = 0; i < 9; i++) ship.push(P(box(.1, 2, .12), D2, 'cat', -2.76, 1.4, -2.4 + i * 1.05), P(box(.1, 2, .12), D2, 'cat', 2.76, 1.4, -2.4 + i * 1.05)); for (let i = 0; i < 7; i++) ship.push(P(box(4.5, .05, .1), '#58635b', 'cat', 0, .46, -2.6 + i * 1.1)); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) ship.push(P(new T.TorusGeometry(.36, .13, 7, 12), '#1d1b19', 'karet', s * 2.86, 1.2, -1.6 + i * 2.2, 0, 1.571, 0));
+  all.push(...at(ship, -9, -.42, 41.4, .12));
+  // tenda dan peti
+  const tent = new T.BufferGeometry(), tv = []; { const nX = 10, nZ = 6, f = (u, v) => { const x = (u - .5) * 4.4, e = Math.abs(x) / 2.2; return [x, 2.5 * (1 - Math.pow(e, 1.15)) - .22 * Math.sin(v * Math.PI) * (1 - e) - .05 * Math.sin(v * TAU * 3) * e, (v - .5) * 5.4]; }; for (let i = 0; i < nX; i++) for (let j = 0; j < nZ; j++) { const a = f(i / nX, j / nZ), b = f((i + 1) / nX, j / nZ), c = f(i / nX, (j + 1) / nZ), d = f((i + 1) / nX, (j + 1) / nZ); tv.push(...a, ...c, ...b, ...b, ...c, ...d); } tent.setAttribute('position', new T.Float32BufferAttribute(tv, 3)); tent.computeVertexNormals(); smoothN(tent); }
+  const crate = (x, y, z, s, ry) => at([P(rbox(1, .8, 1, .03), '#8a6b40', 'kayu', 0, .4, 0), ...[-.42, .42].flatMap(k => [P(box(.12, .84, 1.06), '#6f5431', 'kayu', k, .4, 0), P(box(1.06, .12, .12), '#6f5431', 'kayu', 0, .4 + k * .8, .5)])], x, y, z, ry, s);
+  all.push(...at([P(tent, '#6f7550', 'terpal'), P(cyl(.05, .05, 2.6, 6), '#5a4128', 'kayu', 0, 1.25, 2.72), P(cyl(.05, .05, 2.6, 6), '#5a4128', 'kayu', 0, 1.25, -2.72)], 9, G0(9, 36.4), 36.4, .3), ...crate(4.2, G0(4.2, 38.6), 38.6, 1.1, .2), ...crate(5.6, G0(5.6, 38.9), 38.9, 1, .6), ...crate(4.8, G0(4.8, 38.7) + .86, 38.7, .85, .9)); for (let i = 0; i < 4; i++) all.push(...at([P(cyl(.36, .36, .95, 16), i % 2 ? '#5b6248' : '#7a4a30', 'cat', 0, .48, 0), P(new T.TorusGeometry(.365, .025, 5, 16), '#444', 'baja', 0, .32, 0, 1.571, 0, 0), P(new T.TorusGeometry(.365, .025, 5, 16), '#444', 'baja', 0, .64, 0, 1.571, 0, 0)], 6.6 + (i % 2) * .8, G0(7, 32), 31.6 + (i > 1 ? .8 : 0), i));
+  // bunker
+  const B = '#8f8b7a', by = G0(0, -40) - .1; all.push(P(prof([[-3, 0], [3.2, 0], [2.6, 2.7], [-2.6, 2.7]], 9.6, .12), B, 'beton', 0, by, -40.2), P(rbox(10.2, .6, 6.2, .16), '#7e7a6a', 'beton', 0, by + 2.95, -40.2), P(rbox(6.4, .5, 1, .05), '#141310', 'karet', 0, by + 1.95, -37.75), P(rbox(3.4, 1.3, 3.2, .16), B, 'beton', 0, by + 3.8, -40.8), P(cyl(.07, .09, 2.2, 8), '#2a2a28', 'baja', -1.4, by + 1.95, -36.9, 1.571, 0, 0), P(cyl(.07, .09, 2.2, 8), '#2a2a28', 'baja', 1.4, by + 1.95, -36.9, 1.571, 0, 0));
+  for (let i = 0; i < 22; i++) all.push(P(rock(.4, i, 1), i % 2 ? '#6f7048' : '#7c7b5c', 'batu', -5 + i * .47, by + 3.2, -37.6 + rr() * .4)); const k7 = M.karung(), k8 = M.karung(); all.push(...at(k7, -7.6, G0(-7.6, -36), -36), ...at(k8, 7.6, G0(7.6, -36), -36), ...at(M.tangki(), 13, G0(13, -41), -41, 0, 1.2), ...at(M.tangki(), -14, G0(-14, -42), -42, 0, 1.1));
+  // tiang listrik dan puing kecil
+  for (const [x, z, r] of [[-27, 20, .05], [-27.5, 2, -.08], [-26.5, -18, .12], [27.5, 22, -.05], [27, -2, .1], [28, -22, -.22]]) all.push(...at([P(cyl(.11, .15, 7, 8), '#5b4a37', 'kayu', 0, 3.4, 0, 0, 0, r), P(box(1.9, .12, .12), '#4f3f2e', 'kayu', -r * 6.2, 6.3, 0, 0, 0, r), ...[-.8, 0, .8].map(k => P(cyl(.06, .08, .2, 6), '#cfd4cf', 'kaca', -r * 6.4 + k, 6.48 + k * r, 0))], x, G0(x, z), z, .4)); for (let i = 0; i < 46; i++) { const x = (rr() - .5) * 56, z = (rr() - .5) * 64; if (roadAt(x, z) < .75) all.push(P(rock(.12 + rr() * .2, i, 1), '#837d6b', 'batu', x, G0(x, z) + .03, z, 0, rr() * 6, 0, 1, .7, 1)); }
+  const zone = new Map(); for (const p of all) { const e = p.m.elements, k = Math.floor((e[12] + 60) / 20) + ',' + Math.floor((e[14] + 60) / 20); zone.has(k) ? zone.get(k).push(p) : zone.set(k, [p]); } for (const ps of zone.values()) { const m = new T.Mesh(merge(ps, { ao: .9, gy: hAt }), VM); m.castShadow = m.receiveShadow = true; scene.add(m); }
+}
+
+// --- tanaman: tiap daun model sendiri, bergoyang kena angin ---
+const leafGeo = () => ({ p: [], n: [], w: [], s: [], tri(a, b, c, n, w, s) { this.p.push(...a, ...b, ...c); this.n.push(...n, ...n, ...n); this.w.push(...w); this.s.push(...s); }, done() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('wind', new T.Float32BufferAttribute(this.w, 1)); g.setAttribute('shade', new T.Float32BufferAttribute(this.s, 1)); return g; } });
+const nrm = v => { const l = Math.hypot(...v) || 1; return v.map(t => t / l); };
+let grassI = null; {
+  // palem
+  const trunk = new T.CylinderGeometry(.13, .24, 6.6, HD ? 8 : 5, HD ? 9 : 5, true), tp = trunk.attributes.position, lean = y => .9 * Math.pow(y / 6.6, 1.8), tw = []; trunk.translate(0, 3.3, 0); for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), k = 1 + .07 * ((Math.round(y / .733) % 2) ? 1 : -1); tp.setXYZ(i, tp.getX(i) * k + lean(y), y, tp.getZ(i) * k); tw.push(.16 * Math.pow(y / 6.6, 2)); } trunk.setAttribute('wind', new T.Float32BufferAttribute(tw, 1)); trunk.computeVertexNormals();
+  const palm = seed => { const f = leafGeo(), top = [lean(6.6), 6.55, 0]; for (let k = 0, K = HD ? 13 : 10; k < K; k++) { const a = k / K * TAU + nh(k, seed) * .5, up = k % 3 === 0 ? 1.15 : k % 3 === 1 ? .62 : .12, len = 2.9 + nh(k, seed + 3) * .8, dx = Math.cos(a), dz = Math.sin(a), at2 = t => [top[0] + dx * len * t * (1 - .12 * up * t), top[1] + up * t * 1.5 - (1.15 + (1 - up) * .7) * t * t * len * .52, dz * len * t * (1 - .12 * up * t)]; const NS = HD ? 12 : 8; for (let i = 0; i < NS; i++) { const t0 = i / NS, t1 = (i + 1) / NS, A = at2(t0), B2 = at2(t1), L = .95 * Math.sin(Math.PI * Math.min(.98, .16 + t0 * .82)) + .12, wA = .16 + t0 * t0 * .42, wB = .16 + t1 * t1 * .42; for (const s of [-1, 1]) { const side = [-dz * s, 0, dx * s], tip = [A[0] + side[0] * L + dx * L * .5, A[1] - L * (.32 + .25 * nh(i, k)), A[2] + side[2] * L + dz * L * .5], mid = [(A[0] + B2[0]) / 2, (A[1] + B2[1]) / 2 + .015, (A[2] + B2[2]) / 2]; f.tri(A, tip, mid, nrm([side[0] * .35 + dx * .2, 1, side[2] * .35 + dz * .2]), [wA, wB + .1, wB], [.72, 1.12, .8]); } } }
+    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU, d = 1.5, A = top, tip = [top[0] + Math.cos(a) * .55, top[1] - d, Math.sin(a) * .55], m = [top[0] + Math.cos(a + .35) * .4, top[1] - .5, Math.sin(a + .35) * .4]; f.tri(A, tip, m, nrm([Math.cos(a), .3, Math.sin(a)]), [.16, .3, .2], [.5, .45, .5]); } return f.done(); };
+  const palmG = merge([P(trunk, '#6e5a44', 'batang'), P(palm(1), '#4f7a2c', 'daun'), ...[0, 1, 2, 3].map(k => P(rock(.16, k, 0), '#6a5a2c', 'kayu', lean(6.6) + Math.cos(k * 1.6) * .24, 6.32, Math.sin(k * 1.6) * .24))], { ao: 0 });
+  // semak dan pohon rimbun
+  const clump = (n, r, seed, low = .1) => { const f = leafGeo(), big = HD ? 1 : 1.35; if (!HD) n = n * .55 | 0; for (let i = 0; i < n; i++) { const a = nh(i, seed) * TAU, e = low + (1 - low) * nh(i, seed + 1), y = e, c = Math.sqrt(1 - y * y), d = [Math.cos(a) * c, y, Math.sin(a) * c], k = r * (.5 + .5 * nh(i, seed + 2)), L = r * (.42 + .3 * nh(i, seed + 4)) * big, s = nrm([-d[2] + nh(i, 5) - .5, .35 * (nh(i, 6) - .5), d[0] + nh(i, 7) - .5]), B2 = d.map(v => v * k), T2 = [B2[0] + d[0] * L, B2[1] + d[1] * L * .5 - L * .28, B2[2] + d[2] * L], q = [0, 1, 2].map(j => (B2[j] + T2[j]) / 2 + s[j] * L * .27 + (j === 1 ? .04 * r : 0)), p2 = [0, 1, 2].map(j => (B2[j] + T2[j]) / 2 - s[j] * L * .27 + (j === 1 ? .04 * r : 0)), N = nrm([d[0], d[1] + .55, d[2]]), sh = .45 + .75 * k / r * (.55 + .45 * y); f.tri(B2, q, T2, N, [.03, .1, .16], [sh * .7, sh, sh * 1.15]); f.tri(B2, T2, p2, N, [.03, .16, .1], [sh * .7, sh * 1.15, sh * .95]); } return f.done(); };
+  const bushG = merge([P(clump(70, 1, 11), '#51702f', 'daun', 0, .05, 0, 0, 0, 0, 1.15, .85, 1.15), P(clump(30, .7, 17), '#64843a', 'daun', .7, .05, .35)]);
+  const treeG = merge([limb([0, -.3, 0], [.25, 4.2, 0], .24, '#5b4b3a', 'batang', 7), limb([.25, 3.4, 0], [1.6, 5.6, .5], .12, '#5b4b3a', 'batang', 6), limb([.25, 3.6, 0], [-1.3, 5.4, -.6], .12, '#5b4b3a', 'batang', 6), P(clump(90, 2.1, 21, -.25), '#41622a', 'daun', .3, 6, 0), P(clump(70, 1.7, 25, -.2), '#4b6d2e', 'daun', 1.9, 5.3, .7), P(clump(70, 1.7, 29, -.2), '#3c5a27', 'daun', -1.6, 5.1, -.8), P(clump(50, 1.4, 33, -.2), '#557632', 'daun', .2, 5.2, 1.7)]);
+  const pal = [], bush = [], tree = [], near = (x, z, r) => C.points.every(p => hyp(p.x - x, p.z - z) > 8.5) && C.cover.every(c => hyp(c[0] - x, c[1] - z) > r) && C.obst.every(o => hyp(o.x - x, o.z - z) > r + 1.5) && CR.every(c => hyp(c[0] - x, c[1] - z) > c[2] + 1) && roadAt(x, z) < .3;
+  for (let i = 0; i < 128; i++) { const s = rr() < .5 ? -1 : 1, x = s * (28 + rr() * rr() * 26), z = -64 + rr() * 100; pal.push([x, z]); } for (let i = 0; i < 92; i++) { const n = i % 3 === 0, s = rr() < .5 ? -1 : 1; tree.push(n ? [(rr() - .5) * 90, -49 - rr() * 22] : [s * (33 + rr() * 26), -62 + rr() * 84]); } for (let i = 0; i < 110; i++) { const x = (rr() - .5) * 54, z = -32 + rr() * 60; if (near(x, z, 3)) bush.push([x, z]); } for (let i = 0; i < 170; i++) bush.push([(rr() < .5 ? -1 : 1) * (26.8 + rr() * 16), -58 + rr() * 88]);
+  const O = new T.Object3D(), tint = new T.Color();
+  const veg = (geo, list, cell, sh, r, parent = scene) => { const cs = new Map(); list.forEach(o => { const k = Math.floor(o.x / cell) + ',' + Math.floor(o.z / cell); cs.has(k) ? cs.get(k).push(o) : cs.set(k, [o]); }); for (const l of cs.values()) { const gg = new T.BufferGeometry(); for (const k in geo.attributes) gg.setAttribute(k, geo.attributes[k]); const m = new T.InstancedMesh(gg, VL, l.length); let y = 0, x = 0, z = 0; l.forEach((o, i) => { O.position.set(o.x, o.y, o.z); O.rotation.set(o.rx || 0, o.a, o.rz || 0); O.scale.setScalar(o.s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, tint.setRGB(...o.c)); x += o.x; y += o.y; z += o.z; }); const n = l.length, c = new T.Vector3(x / n, y / n + r * .5, z / n); gg.boundingSphere = new T.Sphere(c, Math.max(...l.map(o => hyp(o.x - c.x, o.z - c.z))) + r); m.userData.n = n; m.castShadow = sh; m.receiveShadow = true; parent.add(m); } };
+  const mk = (a, s0, s1) => a.map(([x, z]) => { const v = .78 + rr() * .42; return { x, y: hAt(x, z) - .08, z, a: rr() * 6.3, rx: (rr() - .5) * .14, rz: (rr() - .5) * .14, s: s0 + rr() * s1, c: [v * (1 + rr() * .22), v, v * .92] }; });
+  veg(palmG, mk(pal, .9, .5), 30, true, 10); veg(bushG, mk(bush, .55, .75), 30, true, 2); veg(treeG, mk(tree, .9, .7), 30, true, 12);
+  // rumput
+  const gb = leafGeo(); for (let i = 0; i < 9; i++) { const a = nh(i, 3) * TAU, r = nh(i, 4) * .22, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .26 + nh(i, 6) * .34, b = nh(i, 8) * TAU, w = .035, ln = .1 + nh(i, 9) * .2, c = Math.cos(b), s = Math.sin(b); gb.tri([x - c * w, 0, z - s * w], [x + c * w, 0, z + s * w], [x - s * ln, h, z + c * ln], nrm([-s * .25, 1, c * .25]), [0, 0, .17], [.5, .5, 1.35]); }
+  const N = HD ? QS.high.grass : QS.mid.grass * 1.6 | 0, gl = []; for (let t = 0; gl.length < N && t < N * 5; t++) { const x = (rr() - .5) * 76, z = -52 + rr() * 82; if (roadAt(x, z) > .22 || rr() > .25 + 1.1 * nf(x * .2, z * .2) || z > 25 + nh(x, 1) * 5 || CR.some(c => hyp(c[0] - x, c[1] - z) < c[2] * 1.1) || C.obst.some(o => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d)) continue; const d = nf(x * .37 + 9, z * .37), v = .7 + rr() * .5; gl.push({ x, y: hAt(x, z) - .02, z, a: rr() * 6.3, s: (HD ? .8 : .95) + rr() * .9, c: [v * (1 + d * .55), v, v * (.95 - d * .3)] }); }
+  grassI = new T.Group(); scene.add(grassI); veg(merge([P(gb.done(), '#76883a', 'rumput')]), gl, 13, false, 1.5, grassI);
+}
+// bendera titik: kain bergelombang
+const flags = C.points.map(p => { const g = new T.Group(), y = hAt(p.x, p.z), pole = new T.Mesh(merge([P(cyl(.06, .09, 7.2, 10), '#a49c88', 'kayu', 0, 3.5, 0), P(ball(.13, 10, 8), '#c9a040', 'baja', 0, 7.15, 0), P(rock(.4, 3, 2), '#7f7a69', 'batu', .1, .05, .1)]), VM), cg = new T.PlaneGeometry(2.3, 1.4, 14, 6).translate(1.2, 0, 0), n = cg.attributes.position.count, wa = new Float32Array(n), cl = new T.Mesh(merge([(() => { for (let i = 0; i < n; i++) wa[i] = 0; const q = P(cg, '#ffffff', 'terpal'); return q; })()]), uber({ two: 1, rim: .15 })); cl.material.color = new T.Color(); pole.castShadow = cl.castShadow = true; pole.receiveShadow = true; g.add(pole, cl); g.position.set(p.x, y, p.z); scene.add(g); cl.userData.p = cl.geometry.attributes.position.array.slice(); return cl; });
+
+// --- tentara, senapan mesin, tank ---
+const UNI = [{ u: '#516571', d: '#424f57', h: '#3d5463', w: '#857a58', b: '#4aa8ff', t: '#53666d', t2: '#44555c' }, { u: '#7f5b46', d: '#64493a', h: '#6b4431', w: '#6a6040', b: '#ff5b3a', t: '#765443', t2: '#614437' }], SK = '#b98a66';
+const helm = [[.001, .235], [.09, .228], [.165, .19], [.205, .115], [.215, .02], [.262, -.045], [.258, -.062], [.2, -.02]];
+const bodyG = UNI.map(c => merge([
+  P(rbox(.5, .5, .3, .11), c.u, 'kain', 0, 1.2, 0), P(rbox(.44, .24, .28, .1), c.u, 'kain', 0, .9, 0), P(rbox(.47, .075, .31, .02), c.w, 'kain', 0, .93, 0), ...[-.15, -.05, .07, .17].map(x => P(rbox(.085, .11, .07, .02), c.w, 'kain', x, .92, .17)), P(box(.05, .5, .02), c.w, 'kain', -.13, 1.2, .155, 0, 0, .1), P(box(.05, .5, .02), c.w, 'kain', .13, 1.2, .155, 0, 0, -.1),
+  P(rbox(.36, .36, .19, .06), '#6e674a', 'kain', 0, 1.22, -.24), P(caps(.075, .34, 8), '#7d7452', 'kain', 0, 1.45, -.24, 0, 0, 1.571), P(cyl(.07, .07, .2, 10), '#4e5a48', 'cat', -.2, .88, -.17), P(rbox(.13, .16, .08, .02), c.w, 'kain', .19, .86, -.15),
+  P(cyl(.065, .075, .12, 8), SK, 'kulit', 0, 1.47, .01), P(ball(.128, HD ? 10 : 7, HD ? 7 : 5), SK, 'kulit', 0, 1.59, .025, 0, 0, 0, .95, 1.12, 1.02), P(ball(.03, 6, 5), SK, 'kulit', 0, 1.585, .155), P(lathe(helm, HD ? 16 : 10), c.h, 'cat', 0, 1.63, 0, -.05, 0, 0, .84, .98, .98), P(new T.TorusGeometry(.212, .016, 3, HD ? 16 : 10), c.b, 'kain', 0, 1.665, 0, 1.52, 0, 0, .85, .99, 1),
+  limb([-.27, 1.38, 0], [-.31, 1.13, .13], .075, c.u, 'kain'), limb([-.31, 1.13, .13], [-.04, 1.17, .47], .06, c.u, 'kain'), limb([.27, 1.38, 0], [.32, 1.12, .03], .075, c.u, 'kain'), limb([.32, 1.12, .03], [.1, 1.12, .2], .06, c.u, 'kain'), P(ball(.055, 7, 6), SK, 'kulit', .01, 1.19, .53), P(ball(.055, 7, 6), SK, 'kulit', .08, 1.13, .25),
+  P(rbox(.055, .13, .34, .02), '#5d3d22', 'kayu', .08, 1.15, .1, .22, 0, 0), P(rbox(.055, .075, .62, .02), '#67452a', 'kayu', .05, 1.2, .5), P(cyl(.017, .017, .55, 6), '#26282a', 'baja', .04, 1.225, .95, 1.571, 0, 0), P(box(.03, .05, .16), '#26282a', 'baja', .06, 1.25, .28), P(cyl(.009, .013, .2, 5), '#9aa0a2', 'baja', .04, 1.2, 1.24, 1.571, 0, 0)]));
+const legG = UNI.map(c => merge([limb([0, .04, 0], [0, -.32, .04], .095, c.d, 'kain', 8), limb([0, -.32, .04], [0, -.62, 0], .072, c.d, 'kain', 8), P(cyl(.082, .076, .2, 8), c.w, 'kain', 0, -.56, 0), P(rbox(.13, .12, .29, .045), '#33261b', 'kain', 0, -.72, .05)]));
+const mgG = merge([P(rbox(.13, .15, .72, .03), '#2f302e', 'baja', 0, .64, .15), P(cyl(.058, .058, .78, 12), '#2a2b2a', 'baja', 0, .66, .85, 1.571, 0, 0), ...[0, 1, 2, 3, 4].map(i => P(new T.TorusGeometry(.06, .011, 4, 10), '#3b3c3a', 'baja', 0, .66, .56 + i * .14)), P(cyl(.035, .025, .16, 8), '#1c1d1c', 'baja', 0, .66, 1.3, 1.571, 0, 0), P(rbox(.07, .15, .3, .03), '#5d3d22', 'kayu', 0, .6, -.34), P(rbox(.22, .19, .28, .02), '#4c5138', 'cat', .21, .58, .18), P(rbox(.05, .03, .2, .01), '#b08d3c', 'baja', .11, .7, .18), limb([0, .55, .25], [.42, 0, .75], .024, '#3a3b38', 'baja', 5), limb([0, .55, .25], [-.42, 0, .75], .024, '#3a3b38', 'baja', 5), limb([0, .55, .15], [0, 0, -.55], .024, '#3a3b38', 'baja', 5)]);
+const trackPath = t => { const L = [[2.15, .62], [1.75, .13], [-1.7, .13], [-2.2, .6], [-1.95, .96], [1.85, .98]], n = L.length; let s = 0; const d = L.map((a, i) => { const b = L[(i + 1) % n]; return hyp(b[0] - a[0], b[1] - a[1]); }), tot = d.reduce((a, b) => a + b); t = t % 1 * tot; for (let i = 0; i < n; i++) { if (t <= s + d[i]) { const a = L[i], b = L[(i + 1) % n], k = (t - s) / d[i]; return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), Math.atan2(b[1] - a[1], b[0] - a[0])]; } s += d[i]; } return [...L[0], 0]; };
+const hullG = UNI.map(c => { const o = [P(prof([[-2.2, .55], [-1.9, .38], [1.75, .38], [2.32, .82], [1.35, 1.42], [-1.95, 1.42], [-2.3, 1.1]], 1.72, .05), c.t, 'cat'), P(prof([[-2.25, 1.02], [2.1, 1.02], [1.35, 1.44], [-1.98, 1.44]], 2.75, .04), c.t, 'cat'), P(rbox(1.35, .1, 1, .04), c.t2, 'cat', 0, 1.47, -1.45), ...[0, 1, 2, 3, 4, 5].map(i => P(box(1.2, .05, .07), '#2c2a25', 'cat', 0, 1.53, -1.85 + i * .16)), P(rbox(.55, .34, .3, .08), c.t2, 'cat', -.45, 1.34, 1.42, -.5, 0, 0), P(ball(.15, 10, 8), c.t2, 'cat', .5, 1.22, 1.72), P(cyl(.03, .03, .5, 6), '#262624', 'baja', .5, 1.24, 1.98, 1.571, 0, 0), P(cyl(.09, .09, .1, 10), '#d8d3bd', 'kaca', -.95, 1.35, 1.6, 1.571, 0, 0), P(cyl(.09, .09, .1, 10), '#d8d3bd', 'kaca', .95, 1.35, 1.6, 1.571, 0, 0), P(rbox(.8, .34, .5, .04), '#75653e', 'kayu', -.75, 1.64, -1.95), P(caps(.13, 1.1, 8), '#6d6a4a', 'terpal', .5, 1.62, -2.05, 0, 0, 1.571), P(rbox(.24, .36, .16, .03), c.t2, 'cat', 1.25, 1.62, -.9), P(rbox(.24, .36, .16, .03), c.t2, 'cat', 1.25, 1.62, -1.12), P(cyl(.07, .07, .8, 8), '#4a3a30', 'karat', -.9, 1.15, -2.35, 1.571, 0, 0), P(cyl(.025, .025, 2.6, 6), '#5a5a55', 'baja', -1.2, 1.5, .1, 1.571, 0, 0), P(box(.09, .03, 1.5), '#6b4a2c', 'kayu', 1.15, 1.47, .6), ...[-.5, -.25, 0, .25, .5].map(x => P(rbox(.23, .09, .32, .02), '#3d3a34', 'rantai', x, .98, 2.1, -.95, 0, 0))];
+  for (const s of [-1, 1]) { o.push(P(rbox(.62, .06, 4.55, .02), c.t2, 'cat', s * 1.18, 1.08, -.05)); for (let i = 0; i < 38; i++) { const [z, y, a] = trackPath(i / 38); o.push(P(box(.52, .065, .24), i % 2 ? '#3e3a34' : '#36332e', 'rantai', s * 1.18, y, z, -a, 0, 0), P(box(.5, .07, .05), '#4a463e', 'rantai', s * 1.18, y - Math.cos(a) * .0 + (y < .3 ? -.03 : .0), z, -a, 0, 0)); } for (const z of [-1.5, -.75, 0, .75, 1.5]) o.push(P(cyl(.33, .33, .3, 18), '#2a2622', 'karet', s * 1.18, .47, z, 0, 0, 1.571), P(lathe([[.001, .19], [.09, .19], [.12, .15], [.25, .12], [.27, .16], [.27, 0]], 14), c.t2, 'cat', s * 1.18, .47, z, 0, 0, -s * 1.571)); o.push(P(cyl(.3, .3, .2, 12), c.t2, 'cat', s * 1.18, .66, 2, 0, 0, 1.571), P(cyl(.27, .27, .2, 16), c.t2, 'cat', s * 1.18, .65, -2.02, 0, 0, 1.571)); for (const z of [-1, .1, 1.1]) o.push(P(cyl(.1, .1, .26, 10), '#3a362f', 'karet', s * 1.18, .87, z, 0, 0, 1.571)); } return merge(o, { ao: .8 }); });
+const turG = UNI.map((c, i) => { const cast = lathe([[1.08, 0], [1.14, .1], [1.1, .32], [.95, .55], [.7, .68], [.001, .72]], 22), o = [P(cyl(.95, .98, .14, 22), '#33312b', 'cat', 0, 1.47, 0), i ? P(prof([[-1.15, 0], [.75, 0], [1, .3], [.7, .68], [-1.05, .68], [-1.35, .3]], 1.85, .07), c.t, 'cat', 0, 1.52, 0) : P(cast, c.t, 'cat', 0, 1.5, -.05, 0, 0, 0, .95, 1, 1.12), P(rbox(i ? 1.35 : 1.15, .48, .75, .1), c.t, 'cat', 0, 1.88, -1.15), P(rbox(.78, .5, .34, .13), c.t2, 'cat', 0, 1.82, 1.02), P(cyl(.12, .16, .5, 12), c.t2, 'cat', 0, 1.84, 1.3, 1.571, 0, 0), P(cyl(.075, .1, 2, 12), c.t, 'cat', 0, 1.85, 2.4, 1.571, 0, 0), P(cyl(.125, .125, .32, 12), '#33332f', 'baja', 0, 1.86, 3.45, 1.571, 0, 0), P(cyl(.095, .095, .1, 12), '#1a1a18', 'karet', 0, 1.86, 3.62, 1.571, 0, 0), P(cyl(.36, .4, .24, 16), c.t2, 'cat', -.36, 2.24, -.32), P(cyl(.33, .33, .07, 16), c.t, 'cat', -.36, 2.4, -.32), ...[0, 1, 2, 3, 4, 5].map(k => P(box(.14, .08, .04), '#11181a', 'kaca', -.36 + Math.sin(k * 1.047) * .385, 2.27, -.32 + Math.cos(k * 1.047) * .385, 0, k * 1.047, 0)), P(cyl(.27, .27, .07, 14), c.t2, 'cat', .42, 2.2, -.3), P(cyl(.012, .02, 2.3, 5), '#222', 'baja', .78, 3.1, -1, .08, 0, -.06), P(rbox(1.25, .32, .42, .05), '#6d6a4a', 'terpal', 0, 1.86, -1.72), P(cyl(.03, .03, .8, 6), '#262624', 'baja', .05, 2.5, .15, 1.571, 0, 0), P(rbox(.1, .13, .36, .03), '#2f302e', 'baja', .05, 2.48, -.28), P(cyl(.025, .025, .3, 6), '#333', 'baja', .05, 2.34, -.2)]; for (const s of [-1, 1]) o.push(P(rbox(.05, .3, .55, .02), c.b, 'cat', s * (i ? .965 : .74), 1.88, i ? -.35 : -1.12)); if (i) for (let k = 0; k < 14; k++) o.push(P(ball(.03, 5, 4), c.t2, 'cat', (k % 2 ? 1 : -1) * .95, 1.66 + (k > 6 ? .42 : 0), -1 + (k % 7) * .26)); return merge(o); });
+const bodyI = bodyG.map(g => inst(g, VS, 90)), legI = legG.map(g => inst(g, VS, 180)), mgI = inst(mgG, VS, 12), WRECK = uber({ mud: 1, rim: .02 }); WRECK.color.setRGB(.13, .11, .1);
+const debI = inst(merge([P(rock(1, 2, 1), '#5a4630', 'tanah')]), VM, 160), traI = inst(box(.05, .05, 1), new T.MeshBasicMaterial({ color: 0xffffff }), 90, false), nadeI = inst(merge([P(ball(.12, 10, 8), '#39402c', 'cat', 0, 0, 0, 0, 0, 0, 1, 1.35, 1), P(cyl(.04, .05, .12, 8), '#777', 'baja', 0, .19, 0)]), VS, 16); traI.receiveShadow = false; traI.material.color.setRGB(14, 7.5, 2.2);
+// kabut perang (diterapkan saat gabungan akhir)
+const fogC = document.createElement('canvas'); fogC.width = 60; fogC.height = 88; const fg = fogC.getContext('2d'), fogT = new T.CanvasTexture(fogC);
+function fogPaint() { if (mode === 'menu') return; fg.fillStyle = '#fff'; fg.fillRect(0, 0, 60, 88); const eye = (x, z, r) => { const k = fg.createRadialGradient(x + 30, z + 44, r * .7, x + 30, z + 44, r); k.addColorStop(0, '#000'); k.addColorStop(1, '#0000'); fg.fillStyle = k; fg.beginPath(); fg.arc(x + 30, z + 44, r, 0, TAU); fg.fill(); }; for (const u of G.units) if (!u.s) eye(u.x, u.z, U[u.k].see); eye(C.base[0].x, C.base[0].z, 22); fogT.needsUpdate = true; }
+
+// --- suara ---
+let ac = null, nb = null; const lastS = {};
+const wake = () => { if (ac || muted) { ac?.resume?.(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch { ac = null; } };
+function noise(k, x, z, vol, f, dur, gap = .05) { if (!ac || muted || mode === 'menu') return; const t = ac.currentTime; if (t - (lastS[k] || -1) < gap) return; lastS[k] = t; const d = hyp(x - cam.x, z - cam.z), v = vol * clamp(1.15 - d / 55, .08, 1), s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.playbackRate.value = .8 + Math.random() * .4; l.type = 'lowpass'; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(Math.max(60, f * .2), t + dur); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(l).connect(g).connect(ac.destination); s.start(t, Math.random() * .5, dur); }
+function tone(fs, v = .08) { if (!ac || muted) return; fs.forEach((f, i) => { const t = ac.currentTime + i * .11, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .23); }); }
+
+// --- efek ---
+const parts = [], debris = [], tracers = [], corpses = [], wrecks = [], view = new Map(), FL = [0, 1].map(() => ({ x: 0, y: 0, z: 0, i: 0 })), Rn = Math.random, j2 = () => Rn() - .5;
+// jenis: 0 asap, 1 api, 2 kilat
+const part = (k, x, y, z, vx, vy, vz, life, s0, s1, c, a = 1, dl = 0) => { if (parts.length < PN - 4) parts.push({ k, x, y, z, vx, vy, vz, t: -dl, life, s0, s1, c: (part[c] ??= new T.Color(c).convertSRGBToLinear()), a, r: Rn() * 6.3, w: j2() * 1.2, n: Rn() * 9 }); };
+const chunk = (x, y, z, vx, vy, vz, s) => { if (debris.length < 155) debris.push({ x, y, z, vx, vy, vz, s, t: 0, r: Rn() * 6, w: j2() * 16 }); };
+const glow = (x, y, z, i) => { const f = FL[0].i < FL[1].i ? FL[0] : FL[1]; if (i > f.i) Object.assign(f, { x, y, z, i }); };
+function boom(x, z, r) {
+  const big = r > 2.5, n = big ? 1 : .5, y = hAt(x, z), wet = y < WY - .1; glow(x, y + 1.6, z, big ? 34 : 13); part(2, x, y + 1, z, 0, 0, 0, .16, 4.4 * n, 5.5 * n, '#ffc27a', 1);
+  for (let i = 0; i < 13 * n; i++) part(1, x + j2() * r * .7, y + .5 + Rn() * .6, z + j2() * r * .7, j2() * 5, 2 + Rn() * 4.5, j2() * 5, .3 + Rn() * .3, .5 * n + .2, 1.5 * n, i % 3 ? '#ff7a22' : '#ffb347', .9);
+  for (let i = 0; i < 12 * n; i++) part(0, x + j2() * r * .8, y + .5, z + j2() * r * .8, j2() * 3.2, 1.6 + Rn() * 2.6, j2() * 3.2, 1.9 + Rn() * 2, 1.1 * n + .2, 4.2 * n, wet ? '#aab4b0' : i % 3 ? '#8a765c' : '#4c4640', .8, .05);
+  for (let i = 0; i < 7 * n; i++) { const a = Rn() * TAU; part(0, x + Math.cos(a) * r * .6, y + .25, z + Math.sin(a) * r * .6, Math.cos(a) * 5, .5, Math.sin(a) * 5, 1.4, .7, 2.8 * n + .3, '#a08a66', .6); }
+  for (let i = 0; i < 18 * n; i++) chunk(x + j2(), y + .3, z + j2(), j2() * 13, 5 + Rn() * 9, j2() * 13, .05 + Rn() * .13); for (let i = 0; i < 10 * n; i++) part(2, x, y + .6, z, j2() * 15, 5 + Rn() * 9, j2() * 15, .5 + Rn() * .5, .13, .04, '#ffa040', 1);
+  if (big) stamp(0, x, z, r * 1.2, r * 1.2, Rn() * 6); shake = Math.min(1, shake + .4 * n * clamp(1.2 - hyp(x - cam.x, z - cam.z) / 40, 0, 1)); noise('boom', x, z, .55 * n, 900, .8, .08);
+}
+const vis = u => !u.s || u.vis || mode === 'menu' || G.over;
+function events() {
+  for (const e of G.ev) {
+    if (e.k === 'shot') { const a = view.get(e.id), U0 = Sim.get(G, e.id); if (U0 && !vis(U0)) continue; let x = e.x, z = e.z, h = e.h || 1.5; const X = e.X + j2() * 2, Z = e.Z + j2() * 2, d = Math.atan2(X - x, Z - z), n = e.w === 'inf' ? 2 : 1, cn = e.w === 'cannon';
+      for (let i = 0; i < n; i++) { const m = a?.men?.[Rn() * a.men.length | 0]; let fx = m ? m.x : x, fz = m ? m.z : z; const o = cn ? 4.3 : a?.men ? 1.7 : 1.8; if (cn || (U0 && U0.k === 'tank')) h = 2.1; fx += Math.sin(d) * o; fz += Math.cos(d) * o; const fy = foot(fx, fz) + h; if (tracers.length < 88) tracers.push({ x: fx, y: fy, z: fz, X, Y: foot(X, Z) + .9, Z, t: 0, d: hyp(X - fx, Z - fz) / (cn ? 130 : 85), w: cn ? 2.6 : 1 }); part(2, fx, fy, fz, 0, 0, 0, .07, cn ? 2.6 : .75, cn ? 3 : .5, '#ffd08a', 1); glow(fx, fy, fz, cn ? 16 : 2.4); if (!cn && Rn() < .4) part(0, fx, fy, fz, Math.sin(d) * 1.5, .5, Math.cos(d) * 1.5, .6, .12, .5, '#a8a49a', .3); if (cn) for (let v = 0; v < 9; v++) part(v < 3 ? 1 : 0, fx, fy, fz, Math.sin(d) * (3 + Rn() * 6) + j2() * 2, .4 + Rn(), Math.cos(d) * (3 + Rn() * 6) + j2() * 2, v < 3 ? .16 : 1 + Rn() * .6, .35, v < 3 ? .8 : 1.5, v < 3 ? '#ff9a3a' : '#a39c8c', .55); }
+      if (!cn && Rn() < .5) { const y = foot(X, Z); part(0, X, y + .15, Z, j2(), 1.8, j2(), .5, .14, .55, '#8d7753', .5); if (Rn() < .3) chunk(X, y + .1, Z, j2() * 3, 3, j2() * 3, .04); } if (cn) { noise('can', x, z, .5, 1400, .5); shake = Math.min(1, shake + .15); for (let v = 0; v < 6; v++) part(0, x + j2() * 3, hAt(x, z) + .3, z + j2() * 3, j2() * 2, .4, j2() * 2, 1, .4, 1.5, '#8d7753', .3); } else if (e.w === 'mg') noise('mg' + e.s, x, z, .16, 2600, .09, .085); else noise('rif', x, z, .12, 3400, .12, .07); }
+    else if (e.k === 'boom') { boom(e.x, e.z, e.r); if (e.hit === 2) float('Belakang tank!', e.x, e.z); else if (e.hit === 1) float('Samping tank', e.x, e.z); }
+    else if (e.k === 'die') { const v = view.get(e.id); for (let i = 0; i < e.n && v?.men?.length; i++) { const m = v.men.splice(Rn() * v.men.length | 0, 1)[0]; corpses.push({ x: m.x, z: m.z, a: m.a, s: e.s, t: 0 }); } while (corpses.length > 44) corpses.shift(); }
+    else if (e.k === 'gone' && e.u === 'tank') { const v = view.get(e.id); boom(e.x, e.z, 3.4); if (v?.g) { v.g.children.forEach(c => c.material = WRECK); v.g.children[1].rotation.z = .16; v.g.visible = true; wrecks.push({ g: v.g, x: e.x, z: e.z, t: 0 }); view.delete(e.id); } }
+    else if (e.k === 'cap' && mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Titik ' + C.points[e.i].n + ' milikmu'); tone(e.s ? [330, 247] : [392, 523, 659]); }
+    else if (e.k === 'spawn' && !e.s && mode !== 'menu') { say(U[e.u].n + ' siap di markas'); tone([523]); }
+    if (e.k === 'gone' && !e.s && mode !== 'menu') say(U[e.u].n + ' hilang');
+  } G.ev.length = 0;
+}
+const floats = [], float = (t, x, z) => floats.push({ t, x, z, a: 0 });
+function say(t) { const p = document.createElement('p'); p.className = 'm'; p.textContent = t; $('msg').append(p); while ($('msg').children.length > 3) $('msg').firstChild.remove(); setTimeout(() => p.remove(), 3500); }
+
+// --- posisi tiap tentara mengikuti regunya ---
+const A = new T.Matrix4(), O = new T.Object3D(), O2 = new T.Object3D(), UP = new T.Vector3(0, 1, 0), NV3 = new T.Vector3();
+function formation(u, i) { if (u.cov >= 0) { const c = Sim.SLOT[u.cov], o = u.k === 'mg' ? [0, -.95, .95][i] : (i - 2.5) * .82; return [Math.cos(c.a) * o, Math.sin(c.a) * o]; } if (u.k === 'mg') { const [r, f] = [[0, 0], [-.85, -.35], [.85, -.35]][i]; return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f]; } const r = ((i % 3) - 1) * 1.25 + (i > 2 ? .4 : 0) + Math.sin(i * 5.3 + u.id) * .16, f = (i > 2 ? -.8 : .65) + Math.cos(i * 3.7 + u.id) * .2; return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f]; }
+function world(dt, al, now) {
+  const bn = [0, 0], ln = [0, 0]; let mn = 0; const live = new Set();
+  const soldier = (s, x, z, a, pr, cr, ph, run, sink = 0, back = 0) => { if (bn[s] >= 90) return; const bob = run && !pr ? Math.abs(Math.sin(ph)) * .07 : 0; O.position.set(x, foot(x, z) + pr * .2 - sink + bob - cr * .02, z); O.rotation.set(back ? -1.5 * back : pr * 1.42 + (run ? .16 : 0), a, 0, 'YXZ'); O.scale.set(1.24, 1.24 * (1 - .28 * cr), 1.24); O.updateMatrix(); bodyI[s].setMatrixAt(bn[s]++, O.matrix); for (const k of [-1, 1]) { O2.position.set(k * .115, .82, 0); O2.rotation.set(run ? Math.sin(ph + (k > 0 ? Math.PI : 0)) * .8 : cr * (k > 0 ? .75 : -.55) + (back || pr ? k * .12 : 0), 0, back ? k * .14 : 0); O2.scale.set(1, 1, 1); O2.updateMatrix(); A.multiplyMatrices(O.matrix, O2.matrix); legI[s].setMatrixAt(ln[s]++, A); } };
+  for (const u of G.units) {
+    live.add(u.id); let v = view.get(u.id); const x = lerp(u.px, u.x, al), z = lerp(u.pz, u.z, al), show = vis(u); if (!v) { v = { fade: 0, sx: undefined }; view.set(u.id, v); if (u.k === 'tank') { v.g = new T.Group(); for (const m of [new T.Mesh(hullG[u.s], VT), new T.Mesh(turG[u.s], VT)]) { m.castShadow = m.receiveShadow = true; v.g.add(m); } v.g.scale.setScalar(1.12); v.tx = x; v.tz = z; scene.add(v.g); } else v.men = Array.from({ length: Sim.men(u) }, (_, i) => { const [a, b] = formation(u, i); return { i, x: x + a, z: z + b, a: u.a, pr: 0, cr: 0, ph: Rn() * 6 }; }); }
+    v.x = x; v.z = z;
+    if (u.k === 'tank') { v.g.visible = show; const s = Math.sin(u.a), c = Math.cos(u.a), hf = hAt(x + s * 2, z + c * 2), hb = hAt(x - s * 2, z - c * 2), hl = hAt(x + c * 1.3, z - s * 1.3), hr = hAt(x - c * 1.3, z + s * 1.3), fx = (hf - hb) / 4, rx = (hl - hr) / 2.6; NV3.set(-(fx * s + rx * c), 1, -(fx * c - rx * s)).normalize(); O.quaternion.setFromUnitVectors(UP, NV3); const kq = Math.min(1, dt * 8); v.y = v.y === undefined ? (hf + hb) / 2 : lerp(v.y, (hf + hb) / 2, kq); v.g.position.set(x, v.y, z); v.g.quaternion.slerp(O.quaternion, kq); v.g.children[0].rotation.y = u.a; const w = v.g.children[1]; w.rotation.y += wrap(u.ta - w.rotation.y) * Math.min(1, dt * 14); const mv = hyp(u.x - u.px, u.z - u.pz) > .05;
+      if (hyp(x - v.tx, z - v.tz) > .7) { for (const k of [-1, 1]) stamp(1, x + c * 1.32 * k, z - s * 1.32 * k, .32, .5, u.a); v.tx = x; v.tz = z; } if (show && mv && Rn() < dt * 16) part(0, x - s * 2.6 + j2() * 2, hAt(x, z) + .3, z - c * 2.6 + j2() * 2, 0, .7, 0, 1.5, .6, 2.4, '#a8926c', .5); if (show && Rn() < dt * 6) part(0, x - s * 2.7 - c * .9, v.y + 1.35, z - c * 2.7 + s * .9, -s * .8, .8, -c * .8, .9, .12, .55, '#4a4744', .3); if (show && u.hp < U.tank.hp * .45 && Rn() < dt * 10) part(0, x, v.y + 2.4, z, .4, 2.2, 0, 1.8, .6, 2.4, '#3a3632', .8); continue; }
+    const pinned = u.sup >= C.prone && u.st !== 'retreat', f = u.tgt && Sim.get(G, u.tgt); let faceA = u.a; if (f && u.k === 'inf' && u.st !== 'move') faceA = Math.atan2(f.x - x, f.z - z);
+    v.men.sort((a, b) => a.i - b.i); if (v.men.length < Sim.men(u)) for (let i = 0; i < U[u.k].men && v.men.length < Sim.men(u); i++) if (!v.men.some(m => m.i === i)) v.men.push({ i, x, z, a: u.a, pr: 0, cr: 0, ph: 0 });
+    for (const m of v.men) { const [ox, oz] = formation(u, m.i), tx = x + ox, tz = z + oz, d = hyp(tx - m.x, tz - m.z), sp = Math.min(d, Math.max(6.5, d * 3) * dt * (pinned ? .5 : u.st === 'retreat' ? 1.6 : 1)); const run = d > .12; if (d > 9) { m.x = tx; m.z = tz; } else if (d > .02) { m.x += (tx - m.x) / d * sp; m.z += (tz - m.z) / d * sp; } m.a += wrap((run ? Math.atan2(tx - m.x, tz - m.z) : faceA + Math.sin(m.i * 7 + u.id) * .12) - m.a) * Math.min(1, dt * 10); m.ph += dt * 12.5; m.pr = lerp(m.pr, pinned ? 1 : 0, Math.min(1, dt * 7)); m.cr = lerp(m.cr, !run && (u.cov >= 0 || u.k === 'mg' && u.st !== 'move') ? 1 : 0, Math.min(1, dt * 7)); if (show) { soldier(u.s, m.x, m.z, m.a, m.pr, m.cr, m.ph, run); if (run && Rn() < dt * 1.6) { const y = hAt(m.x, m.z), w = y < WY; part(0, m.x, Math.max(y, WY) + .1, m.z, j2(), w ? 1.6 : .5, j2(), .6, .12, .5, w ? '#c9d4d2' : '#9a8560', .3); } } }
+    if (u.k === 'mg' && show && mn < 12) { const c = u.st === 'move' || u.st === 'retreat', g0 = v.men[0], gx = c && g0 ? g0.x : x + Math.sin(u.a) * .5, gz = c && g0 ? g0.z : z + Math.cos(u.a) * .5; O.position.set(gx, foot(gx, gz) + (c ? .8 : u.cov >= 0 ? .4 : 0), gz); v.ga = (v.ga ?? u.a) + wrap((f && !c ? Math.atan2(f.x - x, f.z - z) : u.a) - (v.ga ?? u.a)) * Math.min(1, dt * 8); O.rotation.set(0, v.ga, 0, 'YXZ'); O.scale.setScalar(1.3); O.updateMatrix(); mgI.setMatrixAt(mn++, O.matrix); }
+  }
+  for (const [id, v] of view) if (!live.has(id)) { if (v.g) scene.remove(v.g); view.delete(id); }
+  for (let i = corpses.length; i--;) { const c = corpses[i]; c.t += dt; if (c.t > 16) { corpses.splice(i, 1); continue; } soldier(c.s, c.x, c.z, c.a, 0, 0, 0, false, Math.max(-.2, (c.t - 14) * .4 - .2), Math.min(1, c.t * 3.5)); }
+  const fire = (x, y, z, r, k) => { if (Rn() < dt * 13 * k) part(1, x + j2() * r, y, z + j2() * r, .3, 2 + Rn() * 1.6, 0, .6 + Rn() * .4, 1.15 * k, .4, Rn() < .3 ? '#ffb347' : '#ff6a1c', .8); if (Rn() < dt * 5 * k) part(0, x + j2() * r, y + 1.4, z + j2() * r, 1.1, 2.8, .2, 5, 1.2, 5.2 * k, '#3a3632', .8); if (Rn() < dt * 4 * k) part(2, x + j2() * r, y + 1, z + j2() * r, j2() * 2 + .8, 3 + Rn() * 2, j2() * 2, 1.4, .09, .03, '#ff9030', 1); };
+  for (let i = wrecks.length; i--;) { const w = wrecks[i]; w.t += dt; fire(w.x, hAt(w.x, w.z) + 1.9, w.z, 1.2, clamp(1.3 - w.t / 26, .2, 1)); if (w.t > 26) { scene.remove(w.g); wrecks.splice(i, 1); } }
+  fire(13, hAt(13, -41) + 4.6, -41, 1.6, 1.25); fire(-14, hAt(-14, -42) + 4.2, -42, 1.4, 1);
+  for (const s of [0, 1]) { bodyI[s].count = bn[s]; legI[s].count = ln[s]; bodyI[s].instanceMatrix.needsUpdate = legI[s].instanceMatrix.needsUpdate = true; } mgI.count = mn; mgI.instanceMatrix.needsUpdate = true;
+  let n = 0; const [aP, aC, aR] = pA.map(a => a.array); for (let i = parts.length; i--;) if ((parts[i].t += dt) > parts[i].life) parts.splice(i, 1); for (const h of [0, 1]) for (const p of parts) { if (p.t < 0 || (p.k > 0) !== (h > 0)) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const dr = Math.exp(-dt * (p.k ? .6 : 1.9)); p.vx *= dr; p.vz *= dr; if (p.k === 2 && p.s0 < .2) p.vy -= 11 * dt; else p.vy *= Math.exp(-dt * .9); p.r += p.w * dt; const k = p.t / p.life, o = n++ * 4; aP[o] = p.x; aP[o + 1] = p.y; aP[o + 2] = p.z; aP[o + 3] = lerp(p.s0, p.s1, Math.sqrt(k)); aC[o] = p.c.r; aC[o + 1] = p.c.g; aC[o + 2] = p.c.b; aC[o + 3] = p.a * (p.k === 0 ? Math.min(1, k * 9) * (1 - k) * (1.5 - k * .5) : 1 - k * k); aR[o] = p.r; aR[o + 1] = p.k; aR[o + 2] = p.n; } pGeo.instanceCount = n; pA.forEach(a => a.needsUpdate = true);
+  n = 0; for (let i = debris.length; i--;) { const p = debris[i]; p.t += dt; if (p.t > 2.6) { debris.splice(i, 1); continue; } p.vy -= 19 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const y = hAt(p.x, p.z) + p.s * .4; if (p.y < y) { p.y = y; p.vy *= -.28; p.vx *= .5; p.vz *= .5; p.w *= .5; } p.r += p.w * dt; O.position.set(p.x, p.y, p.z); O.rotation.set(p.r, p.r * 1.7, 0); O.scale.setScalar(p.s * clamp((2.6 - p.t) * 3, .01, 1)); O.updateMatrix(); debI.setMatrixAt(n++, O.matrix); } debI.count = n; debI.instanceMatrix.needsUpdate = true;
+  n = 0; for (let i = tracers.length; i--;) { const t = tracers[i]; t.t += dt; const k = t.t / t.d; if (k >= 1) { tracers.splice(i, 1); continue; } O.position.set(lerp(t.x, t.X, k), lerp(t.y, t.Y, k), lerp(t.z, t.Z, k)); O.rotation.set(0, Math.atan2(t.X - t.x, t.Z - t.z), 0); O.scale.set(t.w, t.w, 2.1); O.updateMatrix(); traI.setMatrixAt(n++, O.matrix); } traI.count = n; traI.instanceMatrix.needsUpdate = true;
+  n = 0; for (const p of G.proj) { if (n >= 16) break; const k = 1 - p.t / p.T; O.position.set(lerp(p.fx, p.x, k), lerp(foot(p.fx, p.fz) + 1.6, hAt(p.x, p.z) + .2, k) + Math.sin(k * Math.PI) * 4, lerp(p.fz, p.z, k)); O.rotation.set(k * 14, 0, k * 6); O.scale.setScalar(1.6); O.updateMatrix(); nadeI.setMatrixAt(n++, O.matrix); } nadeI.count = n; nadeI.instanceMatrix.needsUpdate = true;
+  FL.forEach((f, i) => { UU.uFl.value[i].set(f.x, f.y, f.z, f.i); f.i *= Math.exp(-dt * 13); if (f.i < .05) f.i = 0; });
+  flags.forEach((f, i) => { const p = G.pt[i], w = p.own < 0 ? p.by : p.own; f.material.color.set(p.own < 0 ? '#c9c3b0' : SC[p.own]).convertSRGBToLinear(); const y = p.own < 0 ? 2.4 + p.p * 1.6 : p.by >= 0 ? 6.25 - p.p * 3.6 : 6.25; f.position.y = lerp(f.position.y || y, y, Math.min(1, dt * 5)); f.rotation.y = .28 + Math.sin(now / 2300 + i) * .12; const a = f.geometry.attributes.position, o = f.userData.p; for (let k = 0; k < a.count; k++) { const x = o[k * 3], s = x / 2.3; a.setXYZ(k, x - s * s * .12, o[k * 3 + 1] - s * s * .16, Math.sin(x * 2.9 - now / 190 + o[k * 3 + 1] * .8 + i) * .2 * s); } a.needsUpdate = true; f.geometry.computeVertexNormals(); });
+}
+
+// --- kamera ---
+const ov = $('ov'), g2 = ov.getContext('2d'), V = new T.Vector3(), RC = new T.Raycaster(), PL = new T.Plane(new T.Vector3(0, 1, 0), 0); let vw = 1, vh = 1, dpr = 1, qual = 1, slow = 1 / 50, fps = 0;
+function size() { vw = ov.clientWidth || 1; vh = ov.clientHeight || 1; dpr = Math.min(2, devicePixelRatio || 1); const p = Math.min(devicePixelRatio || 1, q.pr) * qual; ren.setPixelRatio(p); ren.setSize(vw, vh, false); rw = ren.domElement.width; rh = ren.domElement.height; targets(); ov.width = vw * dpr; ov.height = vh * dpr; cam3.aspect = vw / vh; cam3.fov = vw < vh ? 58 : 44; cam3.updateProjectionMatrix(); }
+const SX = new T.Vector3(), SY = new T.Vector3();
+function look() {
+  cam.h = clamp(cam.h, 16, 78); cam.x = clamp(cam.x, -26, 26); cam.z = clamp(cam.z, -38, 38); const j = shake * .5, a = j2(), b = j2(); cam3.position.set(cam.x + a * j, cam.h + b * j, cam.z + cam.h * .74); cam3.userData.tx = cam.x + a * j; cam3.userData.tz = cam.z; cam3.lookAt(cam.x + a * j, 0, cam.z); cam3.updateMatrixWorld(); cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert();
+  // bayangan mengikuti kamera, dikunci ke ukuran texel supaya tidak bergetar
+  const e = Math.ceil(clamp(cam.h * 1.12 + (vw > vh ? 8 : 0), 28, 74) / 6) * 6, s = sun.shadow.camera; if (s.right !== e) { s.left = s.bottom = -e; s.right = s.top = e; s.updateProjectionMatrix(); sun.shadow.radius = 1 / (2 * e); sun.shadow.normalBias = .03 + e * .0006; }
+  const t = 2 * e / q.sh; SX.set(SUN.z, 0, -SUN.x).normalize(); SY.crossVectors(SUN, SX).normalize(); V.set(cam.x, 0, cam.z - cam.h * .12); const u = V.dot(SX), w = V.dot(SY); V.addScaledVector(SX, Math.round(u / t) * t - u).addScaledVector(SY, Math.round(w / t) * t - w); sun.target.position.copy(V); sun.position.copy(V).addScaledVector(SUN, 90); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+}
+const scr = (x, y, z) => { V.set(x, y + hAt(x, z), z).project(cam3); return [(V.x + 1) / 2 * vw, (1 - V.y) / 2 * vh]; };
+const ground = (x, y) => { RC.setFromCamera({ x: x / vw * 2 - 1, y: 1 - y / vh * 2 }, cam3); return RC.ray.intersectPlane(PL, V) ? { x: V.x, z: V.z } : null; };
+
+// --- gambar bantu di atas 3D ---
+const IC = { inf: new Path2D('M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'), mg: new Path2D('M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z'), tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'), sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z') };
+const ring = (x, z, r, a0 = 0, a1 = TAU, pie) => { g2.beginPath(); if (pie) g2.lineTo(...scr(x, 0, z)); const n = 28; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; g2.lineTo(...scr(x + Math.sin(a) * r, 0, z + Math.cos(a) * r)); } if (pie) g2.closePath(); };
+const txt = (t, x, y, c, s = 14) => { g2.font = `600 ${s}px "Saira Semi Condensed",Arial,sans-serif`; g2.textAlign = 'center'; g2.lineWidth = 3.5; g2.strokeStyle = '#141a0ed0'; g2.strokeText(t, x, y); g2.fillStyle = c; g2.fillText(t, x, y); };
+const icon = (k, x, y, s, c) => { g2.save(); g2.translate(x - s / 2, y - s / 2); g2.scale(s / 24, s / 24); g2.fillStyle = c; g2.fill(IC[k]); g2.restore(); };
+function overlay(now, dt) {
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, vw, vh); if (mode === 'menu') return; g2.lineJoin = 'round'; const my = G.units.filter(u => sel.has(u.id)), foot = my.some(u => u.k !== 'tank');
+  C.points.forEach((p, i) => { const q = G.pt[i], c = q.own < 0 ? '#ffffff' : SC[q.own]; ring(p.x, p.z, C.capR); g2.strokeStyle = c; g2.globalAlpha = .75; g2.lineWidth = 2.5; g2.stroke(); g2.globalAlpha = .1; g2.fillStyle = c; g2.fill(); g2.globalAlpha = 1; if (q.by >= 0 && q.p > 0) { ring(p.x, p.z, C.capR, Math.PI, Math.PI - TAU * q.p); g2.strokeStyle = SC[q.by]; g2.lineWidth = 6; g2.stroke(); }
+    const [x, y] = scr(p.x, 8.4, p.z); g2.fillStyle = q.own < 0 ? '#5c6450' : SC[q.own]; g2.beginPath(); g2.arc(x, y, 14, 0, TAU); g2.fill(); g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.stroke(); g2.font = '700 17px "Saira Semi Condensed",Arial'; g2.textAlign = 'center'; g2.fillStyle = '#fff'; g2.fillText(p.n, x, y + 6); if (q.con) { const [a, b] = scr(p.x, 0, p.z + C.capR); txt('Diperebutkan', a, b + 14, '#ffe27a'); } });
+  if (foot) for (const s of Sim.SLOT) if (s.id % 2 === (s.nz < 0 || (s.nz < .01 && s.nx < 0) ? 1 : 0) || true) { if (Math.cos(0) * s.nz < -.2) continue; const [x, y] = scr(s.x, 0, s.z); if (x < 0 || y < 0 || x > vw || y > vh) continue; g2.globalAlpha = .7; icon('sh', x, y, 13, '#c9ffb0'); g2.globalAlpha = 1; }
+  for (const u of G.units) if (u.k === 'mg' && u.st !== 'move' && u.st !== 'retreat' && (u.s ? u.vis : sel.has(u.id))) { ring(u.x, u.z, U.mg.rng * (u.s ? .75 : 1), u.a - U.mg.arc, u.a + U.mg.arc, true); g2.fillStyle = SC[u.s]; g2.globalAlpha = u.set < 1 ? .07 : .15; g2.fill(); g2.globalAlpha = .6; g2.strokeStyle = SC[u.s]; g2.lineWidth = 1.5; g2.stroke(); g2.globalAlpha = 1; }
+  for (const p of G.proj) if (p.k === 'gren') { ring(p.x, p.z, C.gren.r); g2.fillStyle = p.s ? '#ff3b1f' : '#ffcf3a'; g2.globalAlpha = .3; g2.fill(); g2.globalAlpha = 1; if (p.s) txt('Granat!', ...scr(p.x, 0, p.z), '#ffb4a3', 16); }
+  for (const u of my) { const v = view.get(u.id); if (!v) continue; ring(v.x, v.z, U[u.k].r + 1); g2.strokeStyle = '#ffcf3a'; g2.lineWidth = 3; g2.stroke(); if (u.path.length) { const e = u.path[u.path.length - 1]; g2.setLineDash([6, 6]); g2.lineWidth = 2; g2.beginPath(); g2.moveTo(...scr(v.x, 0, v.z)); for (const q of u.path) g2.lineTo(...scr(q[0], 0, q[1])); g2.stroke(); g2.setLineDash([]); ring(e[0], e[1], 1); g2.stroke(); } if (aim && u.k === 'inf') { ring(v.x, v.z, C.gren.rng); g2.setLineDash([4, 5]); g2.lineWidth = 2; g2.stroke(); g2.setLineDash([]); } }
+  for (const u of G.units) { if (!vis(u)) continue; const v = view.get(u.id); if (!v) continue; const [x, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z), y = y0 - 8; if (x < -30 || x > vw + 30 || y < -30 || y > vh + 30) continue; v.sx = x; v.sy = y; const h = u.hp / U[u.k].hp;
+    g2.fillStyle = '#141a0ecc'; g2.beginPath(); g2.roundRect(x - 21, y - 12, 42, 28, 5); g2.fill(); g2.fillStyle = SC[u.s]; g2.beginPath(); g2.roundRect(x - 19, y - 10, 38, 18, 3); g2.fill(); icon(u.k, x, y - 1, 17, '#fff'); g2.fillStyle = '#0008'; g2.fillRect(x - 19, y + 10, 38, 4); g2.fillStyle = h > .6 ? '#8fe05a' : h > .35 ? '#ffcf3a' : '#ff5b3a'; g2.fillRect(x - 19, y + 10, 38 * h, 4);
+    if (u.cov >= 0) icon('sh', x + 28, y + 2, 15, '#b8ff9a'); const st = u.st === 'retreat' ? 'Mundur' : u.sup >= C.pin ? 'Tertahan' : u.sup >= C.prone ? 'Tiarap' : u.k === 'mg' && u.st === 'idle' && u.set < 1 && !u.s ? 'Menyiapkan' : ''; if (st) txt(st, x, y - 17, st === 'Mundur' || st === 'Menyiapkan' ? '#fff' : '#ffcf3a'); }
+  for (let i = floats.length; i--;) { const f = floats[i]; f.a += dt; if (f.a > 1.3) { floats.splice(i, 1); continue; } const [x, y] = scr(f.x, 4, f.z); txt(f.t, x, y - f.a * 26, '#ffe27a', 16); }
+  const gp = STEP[step]?.at?.(); if (gp) { const k = .5 + .5 * Math.sin(now / 220); ring(gp.x, gp.z, 2.4 + k * 1.3); g2.strokeStyle = '#ffcf3a'; g2.lineWidth = 5; g2.stroke(); const [x, y] = scr(gp.x, 0, gp.z), ex = clamp(x, 34, vw - 34), ey = clamp(y, 190, vh - 90), off = hyp(ex - x, ey - y) > 4, a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2; g2.save(); g2.translate(ex, off ? ey : ey - 52 - k * 10); g2.rotate(a); g2.fillStyle = '#ffcf3a'; g2.strokeStyle = '#241d00'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(20, 0); g2.lineTo(0, -15); g2.lineTo(0, -6); g2.lineTo(-17, -6); g2.lineTo(-17, 6); g2.lineTo(0, 6); g2.lineTo(0, 15); g2.closePath(); g2.fill(); g2.stroke(); g2.restore(); }
+}
+
+// --- panduan dan tip ---
+const mine = k => G.units.filter(u => !u.s && (!k || u.k === k)), nearP = (u, i, r = 7) => Sim.D(u, C.points[i]) < r, toP = (u, i) => nearP(u, i) || u.path.length && hyp(u.path.at(-1)[0] - C.points[i].x, u.path.at(-1)[1] - C.points[i].z) < 7;
+const STEP = [
+  { t: 'Ketuk regu infanterimu.', at: () => mine('inf')[0], ok: () => mine('inf').some(u => sel.has(u.id)) },
+  { t: 'Sekarang ketuk titik A. Geser layar kalau belum terlihat.', at: () => C.points[0], ok: () => mine('inf').some(u => toP(u, 0)) },
+  { t: 'Regu otomatis berlindung di karung pasir. Tunggu bendera A jadi biru.', ok: () => G.pt[0].own === 0 },
+  { t: 'Kamu butuh penahan. Beli Senapan mesin di bawah.', el: 'mg', ok: () => mine('mg').length || G.sd[0].q.some(q => q.k === 'mg') },
+  { t: 'Senapan mesin datang di markas. Pilih, lalu kirim ke titik B.', at: () => mine('mg').some(u => sel.has(u.id)) ? C.points[1] : mine('mg')[0], ok: () => mine('mg').some(u => toP(u, 1)) },
+  { t: 'Kipas biru adalah arah tembaknya. Ia butuh 2,5 detik untuk siap.', ok: () => mine('mg').some(u => u.set >= 1 && nearP(u, 1)) },
+  { t: 'Musuh bergerak! Kuasai 2 dari 3 titik sampai poin merah habis.', time: 9, go: 1 },
+];
+let stepT = 0; function guide() {
+  if (step < 0) return; const s = STEP[step]; if (!s) { step = -1; G.hold = 0; $('guide').hidden = true; hud(true); return; } if (s.go) G.hold = 0;
+  if (s.time ? G.t - stepT > s.time : s.ok()) { step++; stepT = G.t; if (STEP[step]?.go) G.hold = 0; tone([659, 880], .05); showGuide(); }
+}
+function showGuide() { const s = STEP[step], e = $('guide'); e.hidden = !s; if (!s) return; e.innerHTML = `<div></div>${G.hold ? '<button id="skip">Lewati panduan</button>' : ''}`; e.firstChild.textContent = s.t; if ($('skip')) $('skip').onclick = () => { step = -1; G.hold = 0; e.hidden = true; hud(true); }; hud(true); }
+let tipEnd = 0; function tip(k, t) { if (tips.has(k) || step >= 0 || G.t < tipEnd) return; tips.add(k); tipEnd = G.t + 9; const e = $('guide'); e.hidden = false; e.innerHTML = '<div></div>'; e.firstChild.textContent = t; tone([659], .05); }
+function tipsRun() {
+  if (step >= 0) return; if (tipEnd && G.t > tipEnd && !$('guide').hidden) $('guide').hidden = true;
+  const a = mine(), foe = G.units.filter(u => u.s && u.vis);
+  if (a.some(u => u.sup >= C.prone && foe.some(e => e.k === 'mg'))) tip('mg', 'Regumu tiarap kena senapan mesin. Kirim regu lain memutar, di luar kipas merah.');
+  if (a.some(u => u.k !== 'tank' && u.hp < U[u.k].hp * .45 && u.st !== 'retreat')) tip('back', 'Regu hampir habis. Pilih, lalu tekan Mundur. Mereka pulih di markas.');
+  if (foe.some(u => u.k === 'tank')) tip('tank', 'Tank musuh! Dekati dengan infanteri dari belakang. Mereka melempar granat antitank.');
+  if (foe.some(u => u.cov >= 0 && a.some(m => m.k === 'inf' && Sim.D(m, u) < 20))) tip('gren', 'Musuh berlindung. Pilih infanteri, tekan Granat, lalu ketuk musuh.');
+  if (G.sd[0].sup >= U.tank.cost && !mine('tank').length) tip('buyt', 'Pasokanmu cukup untuk Tank.');
+}
+
+// --- HUD ---
+let hk = ''; const ic = k => `<svg class="i" aria-hidden="true"><use href="#${k}"/></svg>`;
+function hud(force) {
+  if (!G || mode === 'menu') return; const sd = G.sd[0], a = mine(), s = a.filter(u => sel.has(u.id)), inf = s.filter(u => u.k === 'inf'), gr = inf.filter(u => u.gcd <= 0), q = sd.q[0];
+  [0, 1].forEach(i => { $('tk' + i).textContent = Math.ceil(G.tick[i]); $('tb' + i).style.width = G.tick[i] / C.tickets * 100 + '%'; });
+  const pk = G.pt.map(p => p.own).join(); if ($('pts').dataset.k !== pk) { $('pts').dataset.k = pk; $('pts').innerHTML = C.points.map((p, i) => `<i style="background:${G.pt[i].own < 0 ? '#6d7560' : SC[G.pt[i].own]}">${p.n}</i>`).join(''); }
+  $('res').innerHTML = `<span>Pasokan <b>${Math.floor(sd.sup)}</b></span><span style="color:var(--mute)">+${(C.income + G.pt.filter(p => !p.own).length * C.perPoint).toFixed(1)} per detik</span>`;
+  const key = a.map(u => u.id + (sel.has(u.id) ? 's' : '') + (u.st === 'retreat' ? 'r' : '')).join() + aim + gr.length + inf.length + KS.map(k => Sim.can(G, 0, k)).join() + (q ? q.k : '') + sd.q.length + step;
+  if (force || key !== hk) { hk = key;
+    $('cards').innerHTML = a.slice(0, 6).map(u => `<button data-u="${u.id}" aria-pressed="${sel.has(u.id)}" aria-label="${U[u.k].n}">${ic(u.k)}<span class="tb"><i></i></span></button>`).join('') + '<div class="none"></div>'.repeat(Math.max(0, C.popMax - a.length));
+    $('buy').innerHTML = KS.map(k => { const why = Sim.can(G, 0, k), n = sd.q.filter(z => z.k === k).length; return `<button data-k="${k}" class="${STEP[step]?.el === k && !why ? 'pulse' : ''}" ${why ? 'disabled' : ''}>${ic(k)}<span>${U[k].n}</span><small>${n ? 'Datang' + (n > 1 ? ' ×' + n : '…') : why === 'Pasukan penuh' ? 'Penuh' : 'Harga ' + U[k].cost}</small>${q && q.k === k ? '<i></i>' : ''}</button>`; }).join('');
+    $('acts').innerHTML = s.length ? (inf.length ? `<button id="gr" class="${aim ? 'on' : ''}" ${gr.length ? '' : 'disabled'}>Granat</button>` : '') + '<button id="re">Mundur</button>' + (a.length > s.length ? '<button id="al">Pilih semua</button>' : '<button id="no">Batal pilih</button>') : a.length ? '<button id="al">Pilih semua</button>' : '';
+  }
+  a.slice(0, 6).forEach((u, i) => { const b = $('cards').children[i].querySelector('.tb i'), h = u.hp / U[u.k].hp; if (b) { b.style.width = h * 100 + '%'; b.style.background = h > .6 ? '#8fe05a' : h > .35 ? '#ffcf3a' : '#ff5b3a'; } });
+  if (q) { const b = $('buy').querySelector('i'); if (b) b.style.width = 100 * (1 - q.t / U[q.k].build) + '%'; } if (inf.length && !gr.length && $('gr')) $('gr').textContent = 'Granat ' + Math.ceil(Math.min(...inf.map(u => u.gcd)));
+  const m = $('mini').getContext('2d'), X = x => (x + 30) * 2, Z = z => (z + 44) * 2; m.fillStyle = '#566a35'; m.fillRect(0, 0, 120, 176); m.fillStyle = '#d2ba80'; m.fillRect(0, 158, 120, 18); m.fillStyle = '#3c4629'; C.obst.forEach(o => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4)); C.points.forEach((p, i) => { m.fillStyle = G.pt[i].own < 0 ? '#e8e5d6' : SC[G.pt[i].own]; m.globalAlpha = .45; m.beginPath(); m.arc(X(p.x), Z(p.z), 12, 0, TAU); m.fill(); m.globalAlpha = 1; }); for (const u of G.units) if (vis(u)) { m.fillStyle = '#141a0e'; m.beginPath(); m.arc(X(u.x), Z(u.z), u.k === 'tank' ? 7 : 5.5, 0, TAU); m.fill(); m.fillStyle = sel.has(u.id) ? '#ffcf3a' : u.s ? '#ff7a5c' : '#8fcaff'; m.beginPath(); m.arc(X(u.x), Z(u.z), u.k === 'tank' ? 5.5 : 4, 0, TAU); m.fill(); }
+  const c = [[0, 0], [vw, 0], [vw, vh], [0, vh]].map(p => ground(...p)); if (c.every(Boolean)) { m.strokeStyle = '#fff'; m.lineWidth = 2; m.beginPath(); c.forEach(p => m.lineTo(X(p.x), Z(p.z))); m.closePath(); m.stroke(); }
+}
+$('cards').onclick = e => { const b = e.target.closest('[data-u]'); if (!b) return; const id = +b.dataset.u, u = Sim.get(G, id); if (!u) return; if (sel.size === 1 && sel.has(id)) { cam.x = u.x; cam.z = u.z; } sel = new Set([id]); aim = false; tone([880], .03); hud(true); };
+$('buy').onclick = e => { const b = e.target.closest('[data-k]'); if (b && Sim.buy(G, 0, b.dataset.k)) { tone([440, 554], .05); hud(true); } };
+$('acts').onclick = e => { const k = e.target.id, a = mine().filter(u => sel.has(u.id)); if (k === 'gr') aim = !aim; if (k === 're') { a.forEach(u => Sim.retreat(G, u)); aim = false; tone([330, 262], .05); } if (k === 'al') sel = new Set(mine().map(u => u.id)); if (k === 'no') { sel.clear(); aim = false; } hud(true); };
+
+// --- perintah ---
+let lt = 0, lid = 0;
+function tap(x, y, right) {
+  if (mode !== 'play') return; wake(); const p = ground(x, y); let hit = null, m = 32; for (const u of G.units) { if (!vis(u)) continue; const v = view.get(u.id); if (!v) continue; const [bx, by] = scr(v.x, .8, v.z), d = Math.min(v.sx === undefined ? 99 : hyp(v.sx - x, v.sy - y), hyp(bx - x, by - y)) + (u.s ? 0 : sel.has(u.id) ? 6 : 0); if (d < m) { m = d; hit = u; } }
+  const a = mine().filter(u => sel.has(u.id) && u.st !== 'retreat');
+  if (aim) { const q = hit?.s ? hit : p, u = a.filter(u => u.k === 'inf' && u.gcd <= 0).sort((i, j) => Sim.D(i, q) - Sim.D(j, q))[0]; if (u && q) { Sim.grenade(G, u, q.x, q.z); tone([700], .04); } aim = false; return hud(true); }
+  if (hit && !hit.s && !right) { const now = performance.now(); if (now - lt < 380 && lid === hit.id) sel = new Set(mine(hit.k).map(u => u.id)); else sel = new Set([hit.id]); lt = now; lid = hit.id; tone([880], .03); return hud(true); }
+  if (!a.length || !p) return; if (hit?.s) { a.forEach(u => Sim.attack(G, u, hit.id)); float('Serang', hit.x, hit.z); tone([600, 600], .04); return; }
+  a.sort((i, j) => i.x - j.x).forEach((u, i) => { const o = (i - (a.length - 1) / 2) * 4.5; Sim.move(G, u, clamp(p.x + o, -27, 27), clamp(p.z, -41, 41)); }); tone([520], .03);
+}
+{ const Q = new Map(); let mv = 0, d0 = 0, g0 = null;
+  ov.addEventListener('pointerdown', e => { try { ov.setPointerCapture(e.pointerId); } catch {} Q.set(e.pointerId, [e.offsetX, e.offsetY]); if (Q.size === 1) { mv = 0; g0 = ground(e.offsetX, e.offsetY); } d0 = 0; });
+  ov.addEventListener('pointermove', e => { const p = Q.get(e.pointerId); if (!p) return; mv += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]); Q.set(e.pointerId, [e.offsetX, e.offsetY]); if (mode !== 'play') return; if (Q.size === 1) { if (mv > 10 && g0) { shake = 0; look(); const q = ground(e.offsetX, e.offsetY); if (q) { cam.x += g0.x - q.x; cam.z += g0.z - q.z; look(); } } } else { const [a, b] = [...Q.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if (d0) cam.h *= d0 / d; d0 = d; mv = 99; g0 = null; } });
+  const up = e => { if (Q.delete(e.pointerId) && !Q.size && mv <= 10 && e.type === 'pointerup') tap(e.offsetX, e.offsetY, e.button === 2); d0 = 0; }; ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up); ov.addEventListener('contextmenu', e => e.preventDefault());
+  ov.addEventListener('wheel', e => { e.preventDefault(); cam.h *= e.deltaY > 0 ? 1.1 : .91; }, { passive: false }); const mm = e => { if (e.buttons || e.type === 'pointerdown') { cam.x = e.offsetX / $('mini').clientWidth * 60 - 30; cam.z = e.offsetY / $('mini').clientHeight * 88 - 44; } }; $('mini').addEventListener('pointerdown', mm); $('mini').addEventListener('pointermove', mm); }
+const keys = new Set(); addEventListener('keydown', e => { if (mode !== 'play' || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); keys.add(k); if (k >= '1' && k <= '6') { const u = mine()[k - 1]; if (u) { sel = new Set([u.id]); hud(true); } } if (k === 'g') $('gr')?.click(); if (k === 'r') $('re')?.click(); if (k === 'q') $('al')?.click(); if (k === 'escape') { sel.clear(); aim = false; hud(true); } }); addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
+
+// --- menu ---
+const difs = () => { $('dif').innerHTML = Object.entries(C.diff).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === diff}">${d.n}</button>`).join(''); }; $('dif').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { diff = b.dataset.d; store.set('diff', diff); difs(); } };
+let gset = store.get('gfx') || 'auto'; 
+const gbt = () => { $('gb').innerHTML = [['auto', 'Otomatis'], ...Object.entries(QS).map(([k, v]) => [k, v.n])].map(([k, n]) => `<button data-g="${k}" aria-pressed="${k === gset}">${n}</button>`).join(''); $('gl0').textContent = 'Grafis' + (gset === 'auto' ? ': ' + QS[qn].n : '') + (fps ? ', ' + fps + ' fps' : ''); };
+const gfx = k => { gset = k; store.set('gfx', k); qual = 1; slow = 1 / 50; warm = 0; setQ(k === 'auto' ? store.get('auto') || AUTO : k); size(); gbt(); }; $('gb').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; if (b.dataset.g === 'auto') store.set('auto', null); gfx(b.dataset.g); }; let warm = 0;
+ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); store.set('gfx', 'low'); cancelAnimationFrame(raf); $('hud').hidden = true; $('menu').hidden = false; $('mt').textContent = 'Grafis berhenti'; $('ms').textContent = 'Grafis diturunkan ke Ringan'; $('b1').textContent = 'Muat ulang'; $('b1').onclick = () => location.reload(); $('b2').hidden = true; });
+function clearView() { for (const v of view.values()) if (v.g) scene.remove(v.g); view.clear(); wrecks.forEach(w => scene.remove(w.g)); for (const a of [wrecks, parts, debris, tracers, corpses, floats, stampQ]) a.length = 0; stampClear = true; }
+function begin(g) { wake(); clearView(); G = Sim.newGame(Math.random() * 1e9 | 0, diff, g); sel.clear(); aim = false; tips.clear(); tipEnd = 0; step = g ? 0 : -1; stepT = 0; play(); cam.x = 0; cam.z = 24; cam.h = 42; $('msg').innerHTML = ''; $('guide').hidden = true; if (g) showGuide(); }
+function play() { mode = 'play'; $('menu').hidden = true; $('hud').hidden = false; hud(true); fogPaint(); }
+function demo() { clearView(); mode = 'menu'; G = Sim.newGame(Math.random() * 1e9 | 0, 'normal', 0); cam.h = 34; fogPaint(); }
+const mmss = t => (t / 60 | 0) + ':' + String(t % 60 | 0).padStart(2, '0');
+function menu(kind) {
+  $('menu').hidden = false; $('b2').hidden = false; $('dif').hidden = false; difs(); gbt();
+  if (kind === 'pause') { mode = 'pause'; $('mt').textContent = 'Jeda'; $('ms').textContent = ''; $('dif').hidden = true; $('mb').innerHTML = '<p>Ketuk regu, lalu ketuk tujuan. Ketuk musuh untuk menyerang. Geser untuk menggerakkan kamera, cubit untuk zoom.</p>'; $('b1').textContent = 'Lanjut'; $('b1').onclick = () => play(); $('b2').textContent = 'Keluar dari match'; $('b2').onclick = () => { $('hud').hidden = true; demo(); menu('main'); }; }
+  else if (kind === 'over') { hud(true); mode = 'over'; const w = G.over.win === 0, s = G.sd[0]; $('mt').textContent = w ? 'Menang' : 'Kalah'; $('ms').textContent = `${C.diff[G.diff].n}, ${mmss(G.over.t)} menit`; $('mb').innerHTML = `<div class="fig"><div><b>${s.kill}</b>musuh dikalahkan</div><div><b>${s.lost}</b>regu hilang</div><div><b>${s.cap}</b>titik direbut</div></div>`; $('b1').textContent = 'Main lagi'; $('b1').onclick = () => begin(0); $('b2').textContent = 'Ulangi dengan panduan'; $('b2').onclick = () => begin(1); tone(w ? [392, 523, 659, 784] : [392, 330, 262]); }
+  else { $('mt').textContent = 'World of War'; $('ms').textContent = 'Pantai Tarakan, 1945'; $('mb').innerHTML = TRI; $('b1').textContent = 'Mulai dengan panduan'; $('b1').onclick = () => begin(1); $('b2').textContent = 'Langsung main tanpa panduan'; $('b2').onclick = () => begin(0); }
+  $('b1').disabled = false;
+}
+const TRI = $('mb').innerHTML; $('pause').onclick = () => menu('pause'); const sndT = () => { $('snd').style.opacity = muted ? .5 : 1; $('snd').setAttribute('aria-pressed', !muted); }; $('snd').onclick = () => { muted = !muted; store.set('mute', muted); wake(); sndT(); }; sndT();
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') menu('pause'); });
+
+// --- putaran utama ---
+let ht = 0, ft = 0;
+function frame(dt, now) {
+  if (mode === 'play' || mode === 'menu') { acc += dt; let n = 0; while (acc >= C.dt && n++ < 5) { if (mode === 'menu') Sim.ai(G, 0, C.diff.normal); Sim.step(G); acc -= C.dt; events(); } if (n > 5) acc = 0; if (mode === 'menu') { cam.x = Math.sin(now / 9000) * 11; cam.z = 4 + Math.cos(now / 13000) * 7; if (G.over) demo(); } else { guide(); tipsRun(); for (const id of sel) if (!Sim.get(G, id)) sel.delete(id); if (G.over) menu('over'); } }
+  if (mode === 'play') { const s = cam.h * dt * .9, on = (...k) => k.some(q => keys.has(q)); if (on('a', 'arrowleft')) cam.x -= s; if (on('d', 'arrowright')) cam.x += s; if (on('w', 'arrowup')) cam.z -= s; if (on('s', 'arrowdown')) cam.z += s; }
+  shake = Math.max(0, shake - dt * 2.5); look(); world(mode === 'pause' ? 0 : dt, Math.min(1, acc / C.dt), now); if ((ft -= dt) < 0) { ft = .2; fogPaint(); } draw(now); overlay(now, dt); if ((ht -= dt) < 0) { ht = .15; if (mode === 'play') hud(); }
+}
+// Otomatis: turunkan tingkat kalau patah-patah. Dihitung dalam detik, jadi HP yang berat cepat turun
+function loop(now) { const raw = (now - last) / 1000, dt = Math.min(.1, raw || 0); last = now; frame(dt, now); raf = requestAnimationFrame(loop); if (!(raw > 0 && raw < 1.5)) return; if ((warm += raw) < .8) return; slow += (raw - slow) * Math.min(.5, raw * 1.6); if ((ft2 -= raw) < 0) { ft2 = .7; fps = Math.round(1 / slow); if (!$('menu').hidden) gbt(); }
+  if (gset === 'auto' && warm > 3 && slow > .036) { if (qn !== 'low') { const k = qn === 'high' && slow < .07 ? 'mid' : 'low'; store.set('auto', k); setQ(k); size(); warm = 0; slow = 1 / 50; } else if (qual > .65) { qual -= .17; size(); warm = 0; slow = 1 / 50; } } }
+let ft2 = 0;
+let raf = 0; const roV = new ResizeObserver(size); roV.observe(ov); const roD = new ResizeObserver(() => document.body.style.setProperty('--dk', $('dock').offsetHeight + 'px')); roD.observe($('dock')); setQ(gset === 'auto' ? store.get('auto') || AUTO : gset); size();
+const hot = window.claude?.hot; hot?.snapshot?.(() => mode === 'menu' ? {} : { G, step, tips: [...tips], cam, diff });
+function start(d) { if (d?.G?.v === 1 && !d.G.over) { G = d.G; step = d.step ?? -1; tips = new Set(d.tips); Object.assign(cam, d.cam); diff = d.diff || diff; play(); if (step >= 0) showGuide(); menu('pause'); } else { demo(); menu('main'); } raf = requestAnimationFrame(loop); }
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body></html>

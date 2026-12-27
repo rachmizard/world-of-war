@@ -1,0 +1,12 @@
+{
+  "name": "world-of-war",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Game strategi real-time 3D Perang Dunia II di browser",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "duel": "node tests/duel.js",
+    "balance": "node tests/balance.js 24"
+  },
+  "engines": { "node": ">=18" }
+}
