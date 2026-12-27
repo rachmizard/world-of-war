@@ -55,6 +55,14 @@ test('window resize', async ({ page }) => {
     await page.keyboard.press('Escape'); await page.click('#cards [data-u]'); await page.mouse.click(width / 2, h / 2); const d = await snap(page), u = d.G.units.find(u => !u.s)!; expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
   }
 });
+test('zoom', async ({ page }) => {
+  await start(page); const { width, height } = await page.locator('#ov').evaluate((e: HTMLCanvasElement) => ({ width: e.clientWidth, height: e.clientHeight }));
+  for (const [dy, h] of [[-100, 16], [100, 78]]) {
+    await page.mouse.move(200, 120); for (let i = 0; i < 20; i++) await page.mouse.wheel(0, dy); await run(page, 1); expect((await snap(page)).cam.h).toBe(h);
+    // At both ends of the zoom, a click in the middle still lands on the camera centre
+    await page.keyboard.press('Escape'); await page.click('#cards [data-u]'); await page.mouse.click(width / 2, height / 2); const d = await snap(page), u = mine(d)[0]; expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
+  }
+});
 test('lost graphics', async ({ page }) => {
   await start(page); await page.evaluate(() => (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.locator('#mt')).toHaveText('Grafis berhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
