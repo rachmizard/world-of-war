@@ -36,9 +36,9 @@ test('menu, guide and settings', async ({ page }) => {
   await page.click('#snd'); await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('mute')).toBe('false');
   // Tapping a card that is already selected moves the camera to its squad
   await page.click('#cards [data-u]'); await page.click('#cards [data-u]'); const d = await snap(page), u = mine(d)[0]; expect(d.cam.x).toBeCloseTo(u.x, 0); expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
-  await page.click('#pause'); await expect(page.locator('#dif')).toBeHidden(); await btn('Keluar dari match').click(); await btn('Batal').click(); await expect(page.locator('#mt')).toHaveText('Jeda'); await btn('Keluar dari match').click(); await btn('Ya, keluar').click(); await expect(page.locator('#mt')).toHaveText('World of War'); await expect(page.locator('#dock')).toBeHidden(); await run(page, 2);
+  await page.click('#pause'); await expect(page.locator('#dif')).toBeHidden(); await btn('Keluar ke menu').click(); await btn('Batal').click(); await expect(page.locator('#mt')).toHaveText('Jeda'); await btn('Keluar ke menu').click(); await btn('Ya, keluar').click(); await expect(page.locator('#mt')).toHaveText('World of War'); await expect(page.locator('#dock')).toBeHidden(); await run(page, 2);
   await expect.poll(() => page.locator('#ov').evaluate(e => e.clientHeight)).toBe(600);
-  await btn('Langsung main tanpa panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toBeHidden(); await expect(page.locator('#dock')).toBeVisible(); expect(err).toEqual([]);
+  await btn('Main tanpa panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toBeHidden(); await expect(page.locator('#dock')).toBeVisible(); expect(err).toEqual([]);
 });
 test('answers to orders', async ({ page }) => {
   // Words over the battlefield are drawn on the canvas, so collect them there
@@ -58,10 +58,10 @@ test('result ignores early taps', async ({ page }) => {
 });
 test('messages and queue', async ({ page }) => {
   const G = structuredClone(G0); Object.assign(G.sd[0], { sup: 400, q: [] }); G.pt[0] = { own: -1, by: 0, p: .999 }; G.units.filter(u => !u.s).forEach(u => Object.assign(u, { x: -18, z: 2, px: -18, pz: 2, path: [], st: 'idle' }));
-  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#msg')).toContainText('Titik A milikmu');
-  await page.click('#buy [data-k=mg]'); await expect(page.locator('#buy [data-k=mg]')).toContainText('Datang…'); const fast = (n: number) => page.evaluate(n => window.rig.run(n, 100), n); await fast(20);
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#msg')).toContainText('Kamu merebut titik A');
+  await page.click('#buy [data-k=mg]'); await expect(page.locator('#buy [data-k=mg]')).toContainText('Dikirim…'); const fast = (n: number) => page.evaluate(n => window.rig.run(n, 100), n); await fast(20);
   expect(parseFloat(await page.locator('#buy [data-k=mg] i').evaluate((e: HTMLElement) => e.style.width))).toBeGreaterThan(20);
-  await fast(17); await expect(page.locator('#msg')).not.toContainText('Titik A milikmu');
+  await fast(17); await expect(page.locator('#msg')).not.toContainText('Kamu merebut titik A');
 });
 test('window resize', async ({ page }) => {
   await start(page); const box = (id: string) => page.locator(id).evaluate((e: HTMLCanvasElement) => [e.clientWidth, e.clientHeight, e.width / e.clientWidth]);
@@ -86,7 +86,7 @@ test('paused HUD', async ({ page }) => {
 });
 test('lost graphics', async ({ page }) => {
   await start(page); await page.evaluate(() => (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
-  await expect(page.locator('#mt')).toHaveText('Grafis berhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
+  await expect(page.locator('#mt')).toHaveText('Grafis terhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
 });
 
 test.describe('phone held sideways', () => {

@@ -1,6 +1,6 @@
 # World of War
 
-Game strategi real-time 3D di browser. Kamera miring dari atas, makin rendah saat didekatkan. Latarnya Pantai Tarakan 1945, dengan mekanik yang terinspirasi Company of Heroes. Status: prototipe.
+Game strategi real-time 3D di browser, berlatar Pantai Tarakan, 1945. Kamu memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik dari pasukan AI. Kameranya miring dari atas dan makin rendah saat didekatkan. Mekaniknya terinspirasi Company of Heroes. Game ini masih prototipe.
 
 ## Main
 
@@ -24,11 +24,11 @@ Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
 ## Mekanik
 
-- **Cover:** regu di balik dinding menerima 40% damage dari arah depan.
-- **Tiarap:** senapan mesin membuat infanteri tiarap, lalu tertahan.
-- **Serangan samping:** infanteri memberi 2,2 kali damage ke senapan mesin dari luar kipas tembaknya.
-- **Tank:** lapis baja paling lemah di belakang.
-- **Mundur:** regu pulih di markas.
+- **Berlindung:** regu di balik dinding atau karung pasir hanya menerima 40% kerusakan dari arah depan.
+- **Tiarap:** infanteri yang terus ditembaki senapan mesin akan tiarap, lalu tertahan.
+- **Serangan samping:** tembakan infanteri ke senapan mesin 2,2 kali lebih kuat dari luar kipas tembaknya.
+- **Tank:** pelat belakangnya paling tipis. Tank tidak bisa merebut titik.
+- **Mundur:** regu lari ke markas dan pulih di sana.
 
 ## Kembangkan
 
