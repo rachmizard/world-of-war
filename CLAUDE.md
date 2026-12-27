@@ -21,6 +21,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - **Styling** is Tailwind classes in the JSX and in `src/index.html`. `src/ui/style.css` holds only the theme (`@theme`: colours, fonts, the `lap:` breakpoint at 760px) and the base look of `button`. Add a colour there when it has a meaning; use `[...]` values for one-offs. Write class names whole, never built from pieces, or Tailwind does not find them. Element ids stay: tests and canvas code use them.
 - **Scene** (`src/scene/Scene.tsx`) is React Three Fiber on the `#gl` canvas. It mounts the objects and groups that `world.ts` and `materials.ts` build, and its `Loop` calls `tick()` (`loop.ts`) once per frame: input, sim steps, effects, then `draw()`. R3F does not render by itself, because `draw()` runs all passes.
 - Add a static object to a group in `world.ts` or mount it in `Scene.tsx`. Things that change every frame (soldiers, tracers, tanks) are updated in `fx.ts`, not through React state.
+- `look()` in `camera.ts` places the camera. The tilt comes from the zoom (`tilt()`: 40° when close, 55° when far), and the shadow area is fitted to the ground in view. `cam` is the point looked at (`x`, `z`) and the height (`h`).
 - `size()` in `camera.ts` sets the canvas size through R3F (`stageState`). Never call `ren.setSize` directly.
 - `#gl`, `#ov` and the SVG icons stay in `src/index.html`.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.

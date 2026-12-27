@@ -1,6 +1,6 @@
 # World of War
 
-Game strategi real-time 3D di browser. Kamera dari atas, latar Pantai Tarakan 1945, dan mekanik yang terinspirasi Company of Heroes. Status: prototipe.
+Game strategi real-time 3D di browser. Kamera miring dari atas, makin rendah saat didekatkan. Latarnya Pantai Tarakan 1945, dengan mekanik yang terinspirasi Company of Heroes. Status: prototipe.
 
 ## Main
 
