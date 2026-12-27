@@ -8,7 +8,7 @@ Game strategi real-time 3D di browser. Kamera dari atas, latar Pantai Tarakan 19
 2. Pilih tingkat kesulitan.
 3. Tekan **Mulai dengan panduan**.
 
-Internet diperlukan untuk memuat Three.js dan font.
+Internet hanya dipakai untuk memuat font.
 
 | Kontrol | HP | Laptop |
 |---|---|---|
@@ -32,30 +32,32 @@ Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
 ## Kembangkan
 
-Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Tidak ada dependensi yang perlu dipasang, kecuali untuk uji visual.
+Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 
-1. Ubah berkas di `src/`. Jangan ubah `index.html` di folder utama, karena berkas itu hasil build.
-2. Jalankan `bun run build`.
-3. Muat ulang `index.html` di browser.
+1. Jalankan `bun run dev`, lalu buka alamat yang tampil.
+2. Ubah berkas di `src/`. Jangan ubah `index.html` di folder utama, karena berkas itu hasil build.
+3. Jalankan `bun run check` untuk memeriksa tipe, lalu `bun run build`.
 
 | Berkas | Isi |
 |---|---|
 | `src/index.html` | Markup dan CSS untuk menu dan HUD |
-| `src/sim.js` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
-| `src/game/01-setup.js` | Renderer, kamera, matahari |
-| `src/game/02-gfx.js` | Tekstur prosedural, material, air, partikel, pasca-render |
-| `src/game/03-world.js` | Medan, bangunan, tanaman, tentara, tank |
-| `src/game/04-audio.js` | Suara (sintesis WebAudio) |
-| `src/game/05-fx.js` | Ledakan, asap, dan gerak tiap tentara |
-| `src/game/06-camera.js` | Kamera dan bayangan |
-| `src/game/07-overlay.js` | Ikon regu, HP, dan penanda di atas 3D |
-| `src/game/08-tutorial.js` | Panduan dan tip |
-| `src/game/09-hud.js` | Kartu regu, pembelian, peta kecil |
-| `src/game/10-input.js` | Sentuh, mouse, keyboard |
-| `src/game/11-menu.js` | Menu, jeda, hasil match, pengaturan grafis |
-| `src/game/12-main.js` | Putaran utama |
+| `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
+| `src/game/core.ts` | State bersama (`app`), renderer, kamera, matahari |
+| `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |
+| `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank |
+| `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
+| `src/game/audio.ts` | Suara (sintesis WebAudio) |
+| `src/game/fx.ts` | Ledakan, asap, dan gerak tiap tentara |
+| `src/game/camera.ts` | Kamera dan bayangan |
+| `src/game/steps.ts` | Isi panduan dan tip |
+| `src/game/overlay.ts` | Ikon regu, HP, dan penanda di atas 3D |
+| `src/game/hud.ts` | Kartu regu, pembelian, peta kecil |
+| `src/game/tutorial.ts` | Tampilan panduan dan tip |
+| `src/game/input.ts` | Sentuh, mouse, keyboard |
+| `src/game/menu.ts` | Menu, jeda, hasil match, pengaturan grafis |
+| `src/game/main.ts` | Titik masuk dan putaran utama |
 
-Berkas di `src/game/` digabung menurut nomor dan berbagi satu scope.
+Vite menggabungkan semuanya, termasuk Three.js, menjadi satu `index.html`.
 
 ## Uji keseimbangan
 

@@ -1,9 +1,8 @@
-const {CFG:C,Sim}=require('../src/sim.js');
-function duel(name,setup,N=40){let w=0,t=0,h=0;for(let s=1;s<=N;s++){const G=Sim.newGame(s*31,'normal',1);G.units=[];setup(G);G.sd.forEach(d=>d.sup=0);while(G.t<90&&G.units.some(u=>u.s===0)&&G.units.some(u=>u.s===1))Sim.step(G);const a=G.units.filter(u=>u.s===0),b=G.units.filter(u=>u.s===1);if(a.length&&!b.length)w++;t+=G.t;h+=a.reduce((p,u)=>p+u.hp,0)}console.log(name.padEnd(44),'biru menang',(100*w/N).toFixed(0)+'%','waktu',(t/N).toFixed(0)+'s','sisa hp',(h/N).toFixed(0))}
-const put=(G,s,k,x,z,f)=>{Sim.spawn(G,s,k);const u=G.units.at(-1);Object.assign(u,{x,z,px:x,pz:z,...f});return u};
-const slot=(x,z)=>Sim.SLOT.reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)?b:a);
-const X=0;
-const cov=(G,s,k,x,z,f)=>{const q=slot(x,z);return put(G,s,k,q.x,q.z,{cov:q.id,a:Math.atan2(-q.nx,-q.nz),...f})};
+import { Sim, type Kind, type Match, type Side, type Unit } from '../src/sim.ts';
+function duel(name:string,setup:(G:Match)=>void,N=40){let w=0,t=0,h=0;for(let s=1;s<=N;s++){const G=Sim.newGame(s*31,'normal',1);G.units=[];setup(G);G.sd.forEach(d=>d.sup=0);while(G.t<90&&G.units.some(u=>u.s===0)&&G.units.some(u=>u.s===1))Sim.step(G);const a=G.units.filter(u=>u.s===0),b=G.units.filter(u=>u.s===1);if(a.length&&!b.length)w++;t+=G.t;h+=a.reduce((p,u)=>p+u.hp,0)}console.log(name.padEnd(44),'biru menang',(100*w/N).toFixed(0)+'%','waktu',(t/N).toFixed(0)+'s','sisa hp',(h/N).toFixed(0))}
+const put=(G:Match,s:Side,k:Kind,x:number,z:number,f?:Partial<Unit>)=>{Sim.spawn(G,s,k);const u=G.units.at(-1)!;Object.assign(u,{x,z,px:x,pz:z,...f});return u};
+const slot=(x:number,z:number)=>Sim.SLOT.reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)?b:a);
+const cov=(G:Match,s:Side,k:Kind,x:number,z:number,f?:Partial<Unit>)=>{const q=slot(x,z);return put(G,s,k,q.x,q.z,{cov:q.id,a:Math.atan2(-q.nx,-q.nz),...f})};
 duel('infanteri cover vs infanteri terbuka',G=>{cov(G,0,'inf',0,5);put(G,1,'inf',0,-9)});
 duel('1 infanteri maju lurus ke MG',G=>{const m=cov(G,1,'mg',0,-5,{set:1});const u=put(G,0,'inf',0,22);Sim.attack(G,u,m.id)});
 duel('2 infanteri maju lurus ke MG',G=>{const m=cov(G,1,'mg',0,-5,{set:1});for(const x of[-3,3])Sim.attack(G,put(G,0,'inf',x,22),m.id)});
