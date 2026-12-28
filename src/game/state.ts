@@ -16,6 +16,7 @@ const store = {
   },
 };
 type Mode = 'menu' | 'play' | 'pause' | 'over';
+type Screen = 'title' | 'root' | 'setup' | 'settings' | 'manual' | 'credits' | 'leave';
 type Tier = 'low' | 'mid' | 'high';
 type Team = 'america' | 'germany'; // the army the player fights as: looks only, never rules
 type Aim = '' | 'gren' | 'go'; // the next click throws a grenade, or gives an attack-move
@@ -75,14 +76,21 @@ interface End {
   kill: number;
   lost: number;
   cap: number;
+  ahead: number;
+  behind: number;
 }
 interface Ui {
   mode: Mode;
+  screen: Screen;
+  team: Team;
+  guided: boolean;
+  edgeScroll: boolean;
+  cameraSpeed: number;
   diff: Diff;
   muted: boolean;
-  sfx: boolean;
-  amb: boolean;
-  mus: boolean;
+  sfx: number;
+  amb: number;
+  mus: number;
   gset: Tier | 'auto';
   tier: Tier;
   fps: number;
@@ -99,13 +107,19 @@ const startDiff = (): Diff => {
   if (savedDiff === 'sulit') return 'hard';
   return savedDiff || 'easy';
 };
+const savedLevel = (k: string) => Number(store.get<number | boolean>(k) ?? 1);
 const ui = createStore<Ui>(() => ({
   mode: 'menu',
+  screen: 'title',
+  team: store.get('team') === 'germany' ? 'germany' : 'america',
+  guided: store.get('guided') ?? true,
+  edgeScroll: store.get('edgeScroll') ?? true,
+  cameraSpeed: store.get('cameraSpeed') ?? 1,
   diff: startDiff(),
   muted: !!store.get('mute'),
-  sfx: store.get('sfx') ?? true,
-  amb: store.get('amb') ?? true,
-  mus: store.get('mus') ?? true,
+  sfx: savedLevel('sfx'),
+  amb: savedLevel('amb'),
+  mus: savedLevel('mus'),
   gset: store.get('gfx') || 'auto',
   tier: 'mid',
   fps: 0,
@@ -122,6 +136,9 @@ const ui = createStore<Ui>(() => ({
 // The LIVE fields live in the `ui` store: assigning app.mode updates React right away
 const LIVE = [
   'mode',
+  'team',
+  'edgeScroll',
+  'cameraSpeed',
   'diff',
   'muted',
   'sfx',
@@ -135,7 +152,6 @@ const LIVE = [
 interface App extends Pick<Ui, (typeof LIVE)[number]> {
   // slots: squad id per card, 0 when free. groups: squad ids per number key. box: the selection box being drawn. alert: place of the last message. ptr: the mouse over the battlefield
   // team: change it with setTeam() in world.ts, which also dresses both sides and turns the scenery
-  team: Team;
   G: Match;
   sel: Set<number>;
   aim: Aim;
@@ -144,6 +160,8 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   box: [number, number, number, number] | null;
   alert: Pos | null;
   ptr: [number, number] | null;
+  ahead: number;
+  behind: number;
   step: number;
   stepT: number;
   tips: Set<string>;
@@ -156,7 +174,6 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   warm: number;
 }
 const app = {
-  team: store.get('team') === 'germany' ? 'germany' : 'america',
   G: null!,
   sel: new Set(),
   aim: '',
@@ -165,6 +182,8 @@ const app = {
   box: null,
   alert: null,
   ptr: null,
+  ahead: 0,
+  behind: 0,
   step: -1,
   stepT: 0,
   tips: new Set(),
@@ -183,4 +202,4 @@ for (const k of LIVE)
   });
 
 export { app, store, ui };
-export type { Card, Danger, End, HudView, Mode, Msg, Queued, Stat, Team, Tier, Txt };
+export type { Card, Danger, End, HudView, Mode, Msg, Queued, Screen, Stat, Team, Tier, Txt };

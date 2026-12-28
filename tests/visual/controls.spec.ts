@@ -147,7 +147,10 @@ test('keyboard orders', async ({ page }) => {
   expect(await picked()).toEqual([]);
   await key('Escape');
   await expect(page.locator('#mt')).toHaveText('Jeda');
+  await page.getByRole('button', { name: 'Cara main', exact: true }).click();
   await expect(page.locator('#keys')).toContainText('Klik kanan');
+  await key('Escape');
+  await expect(page.locator('#mt')).toHaveText('Jeda');
   await page.click('#b2');
   await expect(page.locator('#mt')).toHaveText('Keluar?');
   await key('Escape');
@@ -363,15 +366,19 @@ test('menu, guide and settings', async ({ page }) => {
   const err = await open(page, 'low');
   const btn = (name: string) => page.getByRole('button', { name, exact: true });
   const saved = (k: string) => page.evaluate((key) => localStorage.getItem(`wow.${key}`), k);
-  await btn('Sulit').click();
-  await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true');
-  expect(await saved('diff')).toBe('"hard"');
+  await btn('Tekan untuk mulai').click();
+  await btn('Pengaturan').click();
   await btn('Sedang').click();
   await run(page, 1);
   await expect(btn('Sedang')).toHaveAttribute('aria-pressed', 'true');
   expect(await saved('gfx')).toBe('"mid"');
   await btn('Ringan').click();
-  await btn('Mulai dengan panduan').click();
+  await btn('Kembali').click();
+  await btn('Lawan komputer').click();
+  await btn('Sulit').click();
+  await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true');
+  expect(await saved('diff')).toBe('"hard"');
+  await btn('Mulai bertempur').click();
   await run(page, 2);
   await expect(page.locator('#guide')).toContainText('Klik regu infanterimu.');
   expect((await snap(page)).G.diff).toBe('hard');
@@ -399,22 +406,27 @@ test('menu, guide and settings', async ({ page }) => {
   expect(d.cam.x).toBeCloseTo(u.x, 0);
   expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
   await page.click('#pause');
-  await expect(page.locator('#dif')).toBeHidden();
-  await expect(btn('Musik')).toHaveAttribute('aria-pressed', 'true');
-  await btn('Musik').click();
-  await expect(btn('Musik')).toHaveAttribute('aria-pressed', 'false');
-  expect(await saved('mus')).toBe('false');
-  await expect(btn('Efek')).toHaveAttribute('aria-pressed', 'true');
+  await btn('Pengaturan').click();
+  const music = page.getByRole('slider', { name: 'Musik' });
+  await expect(music).toHaveValue('1');
+  await music.fill('0.4');
+  expect(await saved('mus')).toBe('0.4');
+  await page.getByRole('switch', { name: 'Bisukan semua' }).click();
+  expect(await saved('mute')).toBe('true');
+  await btn('Kembali').click();
   await btn('Keluar ke menu').click();
   await btn('Batal').click();
   await expect(page.locator('#mt')).toHaveText('Jeda');
   await btn('Keluar ke menu').click();
   await btn('Ya, keluar').click();
-  await expect(page.locator('#mt')).toHaveText('World of War');
+  await expect(page.getByRole('heading', { name: 'World of War' })).toBeVisible();
   await expect(page.locator('#dock')).toBeHidden();
   await run(page, 2);
   await expect.poll(() => page.locator('#ov').evaluate((e) => e.clientHeight)).toBe(600);
-  await btn('Main tanpa panduan').click();
+  await btn('Lawan komputer').click();
+  await page.getByRole('switch', { name: /panduan/ }).click();
+  expect(await saved('guided')).toBe('false');
+  await btn('Mulai bertempur').click();
   await run(page, 2);
   await expect(page.locator('#guide')).toBeHidden();
   await expect(page.locator('#dock')).toBeVisible();
@@ -734,13 +746,42 @@ const sand = (page: Page) =>
           .data.filter((v, i) => i % 4 === 0 && v === 0xd2).length > 1000,
     ),
   );
-test('dev switch picks the team', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"'));
+test('setup picks the team and remembers it', async ({ page }) => {
   const err = await open(page, 'low');
-  await page.getByRole('button', { name: 'Main tanpa panduan', exact: true }).click();
+  const card = (name: RegExp) => page.locator('#menu').getByRole('button', { name });
+  await page.click('#b1');
+  await page.click('#b1');
+  await expect(card(/^Amerika/)).toHaveAttribute('aria-pressed', 'true');
+  await card(/^Jerman/).click();
+  await expect(card(/^Jerman/)).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('wow.team'))).toBe('"germany"');
+  await run(page, 2);
+  await page.click('#b1');
   await run(page, 2);
   expect((await snap(page)).team).toBe('germany');
   expect(await sand(page)).toEqual([true, false]);
+  expect(err).toEqual([]);
+});
+test('keyboard alone reaches a match', async ({ page }) => {
+  const err = await open(page, 'low');
+  const key = (k: string) => page.keyboard.press(k);
+  const focused = page.locator(':focus');
+  await key('Enter');
+  await expect(focused).toHaveText('Lawan komputer');
+  await key('ArrowDown');
+  await expect(focused).toHaveText('Cara main');
+  await key('Enter');
+  await expect(page.locator('#mt')).toHaveText('Cara main');
+  await key('Escape');
+  await key('ArrowUp');
+  await expect(focused).toHaveText('Kredit');
+  await key('ArrowDown');
+  await key('Enter');
+  await expect(page.locator('#mt')).toHaveText('Persiapan');
+  await expect(focused).toHaveText('Mulai bertempur');
+  await key('Enter');
+  await run(page, 2);
+  await expect(page.locator('#dock')).toBeVisible();
   expect(err).toEqual([]);
 });
 test('a restored match keeps its team', async ({ page }) => {
@@ -762,6 +803,9 @@ test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('reach', async ({ page }) => {
     await open(page, 'low');
+    await page.tap('#b1');
+    for (const id of ['#b1', '#b4']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    await page.tap('#b1');
     for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
     await page.tap('#b1');
     await run(page, 2);
@@ -854,6 +898,8 @@ test.describe('phone', () => {
   test('menu scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 420 });
     await open(page, 'low');
+    await page.tap('#b1');
+    await page.tap('#b1');
     const cdp = await page.context().newCDPSession(page);
     const top = () => page.locator('#menu').evaluate((e) => e.scrollTop);
     expect(await top()).toBe(0);

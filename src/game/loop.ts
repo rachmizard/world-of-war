@@ -10,28 +10,31 @@ import { overlay } from './overlay.ts';
 import { hud } from './hud.ts';
 import { guide, tipsRun } from './tutorial.ts';
 import { edge, keys } from './input.ts';
-import { demo, finish } from './menu.ts';
+import { direct } from './film.ts';
+import { finish } from './menu.ts';
 
 // --- main loop ---
 let ht = 0;
 let ft = 0;
 let ft2 = 0;
+const heldBy = (side: number) => app.G.pt.filter((point) => point.own === side).length;
+function countLead(dt: number) {
+  const lead = heldBy(0) - heldBy(1);
+  if (lead > 0) app.ahead += dt;
+  if (lead < 0) app.behind += dt;
+}
 function frame(dt: number, now: number) {
   if (app.mode === 'play' || app.mode === 'menu') {
     app.acc += dt;
     let n = 0;
     while (app.acc >= C.dt && n++ < 5) {
-      if (app.mode === 'menu') Sim.ai(app.G, 0, C.diff.normal);
       Sim.step(app.G);
       app.acc -= C.dt;
       events();
     }
     if (n > 5) app.acc = 0;
-    if (app.mode === 'menu') {
-      cam.x = Math.sin(now / 9000) * 11;
-      cam.z = 4 + Math.cos(now / 13000) * 7;
-      if (app.G.over) demo();
-    } else {
+    if (app.mode === 'play') {
+      countLead(dt);
       guide();
       tipsRun();
       for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id);
@@ -39,12 +42,13 @@ function frame(dt: number, now: number) {
     }
   }
   if (app.mode === 'play') {
-    const s = cam.h * dt * 0.9;
+    const s = cam.h * dt * 0.9 * app.cameraSpeed;
     const on = (k: string, w: string) => +(keys.has(`arrow${k}`) || keys.has(w));
     cam.x += s * clamp(on('right', 'd') - on('left', 'a') + edge.x, -1, 1);
     cam.z += s * clamp(on('down', 's') - on('up', 'w') + edge.z, -1, 1);
   }
   app.shake = calm.matches ? 0 : Math.max(0, app.shake - dt * 2.5);
+  if (app.mode === 'menu') direct(dt, now);
   look();
   world(app.mode === 'pause' ? 0 : dt, Math.min(1, app.acc / C.dt), now);
   ft -= dt;

@@ -40,7 +40,52 @@ const FAR = 64; // FAR: metres past the centre that still get shadows
 const tilt = (h: number) => lerp(LOW, HIGH, (h - HMIN) / (HMAX - HMIN)) * RAD;
 const SX = new T.Vector3(SUN.z, 0, -SUN.x).normalize();
 const SY = new T.Vector3().crossVectors(SUN, SX).normalize();
+interface Shot {
+  eye: T.Vector3Tuple;
+  target: T.Vector3Tuple;
+  fov: number;
+  shift: [number, number];
+  reach: number;
+}
+const film: { shot: Shot | null } = { shot: null };
+function aimSun(x: number, z: number, extent: number) {
+  const shadowCamera = sun.shadow.camera;
+  if (shadowCamera.right !== extent) {
+    shadowCamera.left = -extent;
+    shadowCamera.bottom = -extent;
+    shadowCamera.right = extent;
+    shadowCamera.top = extent;
+    shadowCamera.updateProjectionMatrix();
+    sun.shadow.radius = 1 / (2 * extent);
+    sun.shadow.normalBias = 0.03 + extent * 0.0006;
+  }
+  const texel = (2 * extent) / q.sh;
+  const snap = (v: number) => Math.round(v / texel) * texel;
+  V.set(x, 0, z);
+  const u = snap(V.dot(SX));
+  const w = snap(V.dot(SY));
+  V.set(0, 0, 0).addScaledVector(SX, u).addScaledVector(SY, w);
+  V.addScaledVector(SUN, -V.y / SUN.y);
+  sun.target.position.copy(V);
+  sun.position.copy(V).addScaledVector(SUN, 90);
+  sun.target.updateMatrixWorld();
+  sun.updateMatrixWorld();
+}
+function lookThrough({ eye, target, fov, shift, reach }: Shot) {
+  cam3.position.set(...eye);
+  Object.assign(cam3.userData, { tx: target[0], ty: target[1], tz: target[2] });
+  cam3.fov = fov;
+  cam3.setViewOffset(vw, vh, shift[0] * vw, shift[1] * vh, vw, vh);
+  cam3.lookAt(...target);
+  cam3.updateMatrixWorld();
+  cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert();
+  aimSun(target[0], target[2], reach);
+}
 function look() {
+  if (film.shot) {
+    lookThrough(film.shot);
+    return;
+  }
   cam.h = clamp(cam.h, HMIN, HMAX);
   cam.x = clamp(cam.x, -26, 26);
   cam.z = clamp(cam.z, -38, 38);
@@ -51,6 +96,7 @@ function look() {
   const p = tilt(h);
   const back = h / Math.tan(p);
   cam3.position.set(cam.x + a * j, h + b * j, cam.z + back);
+  cam3.userData.ty = 0;
   cam3.userData.tx = cam.x + a * j;
   cam3.userData.tz = cam.z;
   cam3.lookAt(cam.x + a * j, 0, cam.z);
@@ -110,4 +156,5 @@ const ground = (x: number, y: number) => {
   return RC.ray.intersectPlane(PL, V) ? { x: V.x, z: V.z } : null;
 };
 
-export { g2, scr, dpr, vw, vh, ground, ov, look, size };
+export { film, g2, scr, dpr, vw, vh, ground, ov, look, size };
+export type { Shot };

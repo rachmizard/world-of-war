@@ -1,0 +1,58 @@
+import { useStore } from 'zustand';
+import { demo, open, resume } from '../../game/menu.ts';
+import { ui } from '../../game/state.ts';
+import { MenuItem, MenuList } from './kit.tsx';
+
+const HEADING =
+  'font-stencil text-[clamp(60px,17vw,96px)]/[.95] [text-shadow:0_3px_18px_#000a] short:text-[52px]/[.95]';
+
+function Pause() {
+  const leaving = useStore(ui, (state) => state.screen === 'leave');
+  if (leaving) {
+    return (
+      <>
+        <h1 id="mt" className={HEADING}>
+          Keluar?
+        </h1>
+        <p className="mt-2 mb-6 text-lg short:mb-3">Pertempuran ini tidak disimpan.</p>
+        <MenuList key="leave" first="b2">
+          <MenuItem id="b1" go={() => demo()}>
+            Ya, keluar
+          </MenuItem>
+          <MenuItem id="b2" go={() => open('root')}>
+            Batal
+          </MenuItem>
+        </MenuList>
+      </>
+    );
+  }
+  return (
+    <>
+      <h1 id="mt" className={HEADING}>
+        Jeda
+      </h1>
+      <p
+        id="mb"
+        className="mt-2 mb-6 max-w-[340px] text-lg/[1.35] short:mb-2 short:max-w-none short:text-base"
+      >
+        Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
+      </p>
+      <MenuList key="pause" first="b1">
+        <MenuItem id="b1" go={resume}>
+          Lanjut
+        </MenuItem>
+        <MenuItem id="b3" go={() => open('manual')}>
+          Cara main
+        </MenuItem>
+        <MenuItem id="b4" go={() => open('settings')}>
+          Pengaturan
+        </MenuItem>
+        <MenuItem id="b2" go={() => open('leave')}>
+          Keluar ke menu
+        </MenuItem>
+      </MenuList>
+    </>
+  );
+}
+
+export { HEADING, Pause };

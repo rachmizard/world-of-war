@@ -12,7 +12,8 @@ type Glyph =
   | 'i-plus'
   | 'i-pause'
   | 'i-snd'
-  | 'i-mute';
+  | 'i-mute'
+  | 'i-check';
 function Icon({ k, className = 'size-[26px]' }: { k: Kind | Glyph; className?: string }) {
   return (
     <svg className={`flex-none fill-current ${className}`} aria-hidden="true">
