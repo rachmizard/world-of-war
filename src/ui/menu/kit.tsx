@@ -4,7 +4,7 @@ import { nudge } from '../../game/menu.ts';
 import { Icon } from '../Icon.tsx';
 
 const YELLOW =
-  'min-h-12 rounded-[3px] border-0 bg-go px-5 font-stencil text-[21px]/none font-normal text-go-ink shadow-[0_6px_16px_#0006,inset_0_-3px_0_#b98a00] transition-[filter,translate] duration-150 hover:brightness-108 active:translate-y-px short:min-h-11';
+  'min-h-12 rounded-[3px] border-0 bg-go px-3 font-stencil text-[clamp(18px,5.4vw,21px)]/none font-normal text-go-ink shadow-[0_6px_16px_#0006,inset_0_-3px_0_#b98a00] transition-[filter,translate] duration-150 hover:brightness-108 active:translate-y-px short:min-h-11';
 const STEEL =
   'min-h-12 rounded-[3px] border-edge bg-metal px-5 text-ink transition-[filter,translate] duration-150 hover:brightness-120 active:translate-y-px short:min-h-11';
 const ON_PAPER =
@@ -86,7 +86,7 @@ function Plate({ title, children }: { title: string; children: ReactNode }) {
     >
       <h1
         id="mt"
-        className="mb-4 font-stencil text-[34px]/none full:text-[40px]/none short:mb-2 short:text-[26px]/none"
+        className="mb-3 font-stencil text-[34px]/none full:text-[40px]/none short:mb-2 short:text-[26px]/none"
       >
         {title}
       </h1>
@@ -169,7 +169,7 @@ function Slider({ id, label, value, min = 0, max = 1, step = 0.05, change }: Sli
   return (
     <label
       htmlFor={id}
-      className="grid min-h-11 grid-cols-[84px_1fr_48px] items-center gap-3 short:min-h-9"
+      className="grid min-h-11 grid-cols-[84px_1fr_48px] items-center gap-3 pointer-fine:min-h-9 short:min-h-9"
     >
       {label}
       <input

@@ -18,7 +18,7 @@ const KEYS = [
   ['F', 'Berhenti'],
   ['G, lalu klik', 'Granat'],
   ['R', 'Mundur'],
-  ['Z X C', 'Kirim ke titik A B C'],
+  ['Z X C', 'Ke titik A B C'],
   ['Q', 'Pilih semua'],
   ['1–6', 'Regu atau grup'],
   ['Shift+1–6', 'Simpan grup'],

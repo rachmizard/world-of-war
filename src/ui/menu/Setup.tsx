@@ -77,7 +77,7 @@ function Setup() {
         </div>
         <Switch
           id="guided"
-          label="Pakai panduan langkah demi langkah"
+          label="Pakai panduan"
           on={guided}
           flip={() => setGuided(!guided)}
           paper

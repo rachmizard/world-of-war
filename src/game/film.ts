@@ -56,7 +56,7 @@ const STATION_OF: Record<Screen, StationName> = {
 };
 
 const FLIGHT_SECONDS = 1.9;
-const LIFT_PER_METRE = 0.16;
+const LIFT_PER_METRE = 0.08;
 const SHADOW_REACH = 36;
 const NARROWEST_VIEW = Math.tan((38 / 2) * (Math.PI / 180));
 const WIDEST_FOV = 74;
@@ -117,6 +117,11 @@ const between = (a: Shot['eye'], b: Shot['eye'], t: number): Shot['eye'] => [
   lerp(a[1], b[1], t),
   lerp(a[2], b[2], t),
 ];
+function bearing({ eye, target }: Station) {
+  const x = eye[0] - target[0];
+  const z = eye[2] - target[2];
+  return { angle: Math.atan2(x, z), radius: Math.hypot(x, z) };
+}
 function fly(station: Station, dt: number): Station {
   if (!heading) heading = { station, from: station, progress: 1 };
   if (heading.station !== station) {
@@ -125,14 +130,27 @@ function fly(station: Station, dt: number): Station {
   heading.progress = Math.min(1, heading.progress + dt / FLIGHT_SECONDS);
   return glide(heading);
 }
+function orbit(from: Station, to: Station, centre: Shot['target'], t: number): Shot['eye'] {
+  const start = bearing(from);
+  const end = bearing(to);
+  const turn = Math.atan2(Math.sin(end.angle - start.angle), Math.cos(end.angle - start.angle));
+  const angle = start.angle + turn * t;
+  const radius = lerp(start.radius, end.radius, t);
+  return [
+    centre[0] + Math.sin(angle) * radius,
+    lerp(from.eye[1], to.eye[1], t),
+    centre[2] + Math.cos(angle) * radius,
+  ];
+}
 function glide({ station, from, progress }: NonNullable<typeof heading>): Station {
   const t = ease(progress);
-  const eye = between(from.eye, station.eye, t);
+  const target = between(from.target, station.target, t);
+  const eye = orbit(from, station, target, t);
   const distance = Math.hypot(station.eye[0] - from.eye[0], station.eye[2] - from.eye[2]);
   eye[1] += Math.sin(t * Math.PI) * distance * LIFT_PER_METRE;
   return {
     eye,
-    target: between(from.target, station.target, t),
+    target,
     fov: lerp(from.fov, station.fov, t),
   };
 }

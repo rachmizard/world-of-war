@@ -19,7 +19,7 @@ const CHANNELS: [Channel, string][] = [
 
 function Group({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
   return (
-    <div className="border-t border-line pt-3 pb-3 first-of-type:border-t-0 first-of-type:pt-0 short:pt-1.5 short:pb-1.5">
+    <div className="border-t border-line pt-2 pb-2 first-of-type:border-t-0 first-of-type:pt-0 short:pt-1.5 short:pb-1.5">
       <h2 className="mb-1.5 flex items-baseline justify-between gap-3 text-lg/tight font-bold short:text-base/tight">
         {title}
         {aside && <span className="text-[15px] font-medium text-mute">{aside}</span>}
