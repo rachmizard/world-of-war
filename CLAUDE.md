@@ -5,7 +5,7 @@ Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Tai
 ## Build
 
 - Use Bun for packages and scripts (`bun install`, `bun add`, `bun run`, `bunx`). The `baseline:*` scripts call `node` on purpose: Bun's float rounding differs from Chrome's, so exact sim comparison fails under it.
-- Edit `src/`, then run `bun run build`. Vite bundles everything, Three.js included, into one root `index.html` that opens from `file://`. It is generated and committed: include the rebuilt file with every `src/` change.
+- Edit `src/`, then run `bun run build`. Vite bundles everything except sound, Three.js included, into one root `index.html` that opens from `file://`. It is generated and committed: include the rebuilt file with every `src/` change.
 - Vite does not check types. Run `bun run check` (`tsc`, strict) as well.
 - Node runs `src/sim.ts` and the tests directly by stripping types: use erasable syntax only (no `enum`), and write the `.ts` extension in imports.
 
@@ -24,6 +24,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - Motion is code, not clips. `soldier.ts` poses every man from targets for feet and hands (two-bone IK) into one `InstancedMesh` per body part; blend weights such as `rn` (running) and `pr` (prone) live on `Soldier`. The step phase advances by distance, so feet do not slide. `tank.ts` puts the hull on springs and draws tracks and wheels as instances. `world()` in `fx.ts` tells both what each squad is doing. Sim knows nothing about any of it.
 - `look()` in `camera.ts` places the camera. The tilt comes from the zoom (`tilt()`: 40° when close, 55° when far), and the shadow area is fitted to the ground in view. `cam` is the point looked at (`x`, `z`) and the height (`h`).
 - `size()` in `camera.ts` sets the canvas size through R3F (`stageState`). Never call `ren.setSize` directly.
+- Sound: `src/audio/*.mp3` are CC0 recordings. The build puts them next to `index.html` in `dist/` (`docs/adr/0001-audio-in-separate-files.md`), and they load after the first tap. Without them, as on `file://`, `noise()` synthesizes the main sounds: keep that path working. `audio.ts` picks takes by file name (`rifle0-1`), and `mix()` runs the loops and levels. It has its own `Rn`, because the visual tests seed `Math.random`. Add only CC0 files and list each one in `src/audio/README.md`.
 - `#gl`, `#ov` and the SVG icons stay in `src/index.html`.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.
 - Sim is deterministic: use `rnd(G)` for randomness and `G.t` for time. `Math.random` and `performance.now` belong to the view.

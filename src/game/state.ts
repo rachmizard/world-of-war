@@ -15,19 +15,19 @@ interface HudView {
 }
 interface End { win: boolean; diff: Diff; t: number; kill: number; lost: number; cap: number }
 interface Ui {
-  mode: Mode; diff: Diff; muted: boolean; gset: Tier | 'auto'; tier: Tier; fps: number; touch: boolean;
+  mode: Mode; diff: Diff; muted: boolean; sfx: boolean; amb: boolean; mus: boolean; gset: Tier | 'auto'; tier: Tier; fps: number; touch: boolean;
   lost: boolean; hud: HudView | null; msgs: { id: number; t: string }[]; guide: { t: Txt; skip: boolean } | null; end: End | null;
 }
 const savedDiff = store.get<Diff | 'mudah' | 'sulit'>('diff'); // older versions stored Indonesian keys
 const ui = createStore<Ui>(() => ({
-  mode: 'menu', diff: savedDiff === 'mudah' ? 'easy' : savedDiff === 'sulit' ? 'hard' : savedDiff || 'easy', muted: !!store.get('mute'), gset: store.get('gfx') || 'auto', tier: 'mid', fps: 0, touch: matchMedia('(pointer:coarse)').matches,
+  mode: 'menu', diff: savedDiff === 'mudah' ? 'easy' : savedDiff === 'sulit' ? 'hard' : savedDiff || 'easy', muted: !!store.get('mute'), sfx: store.get('sfx') ?? true, amb: store.get('amb') ?? true, mus: store.get('mus') ?? true, gset: store.get('gfx') || 'auto', tier: 'mid', fps: 0, touch: matchMedia('(pointer:coarse)').matches,
   lost: false, hud: null, msgs: [], guide: null, end: null,
 }));
 
 // --- state shared between modules ---
 // ES modules cannot reassign an imported variable, so everything goes through this object.
-// The first seven fields live in the `ui` store: assigning app.mode updates React right away
-const LIVE = ['mode', 'diff', 'muted', 'gset', 'tier', 'fps', 'touch'] as const;
+// The LIVE fields live in the `ui` store: assigning app.mode updates React right away
+const LIVE = ['mode', 'diff', 'muted', 'sfx', 'amb', 'mus', 'gset', 'tier', 'fps', 'touch'] as const;
 interface App extends Pick<Ui, typeof LIVE[number]> {
   // slots: squad id per card, 0 when free. groups: squad ids per number key. box: the selection box being drawn. alert: place of the last message
   G: Match; sel: Set<number>; aim: Aim; slots: number[]; groups: number[][]; box: [number, number, number, number] | null; alert: Pos | null; step: number; stepT: number; tips: Set<string>; tipEnd: number;
