@@ -8,52 +8,368 @@ import { dpr, g2, ov, scr, vh, vw } from './camera.ts';
 import { STEP } from './steps.ts';
 
 // --- helpers drawn over the 3D view ---
-const IC = { inf: new Path2D('M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'), mg: new Path2D('M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z'), tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'), sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z') };
-const MK = MARK.map(d => new Path2D(d)), FOE = new Path2D('M-24 0L-15 -11H15L24 0L15 11H-15z'), OWN = new Path2D('M-20 -11H20V11H-20z');
+const IC = {
+  inf: new Path2D('M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'),
+  mg: new Path2D('M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z'),
+  tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
+  sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'),
+};
+const MK = MARK.map((d) => new Path2D(d)),
+  FOE = new Path2D('M-24 0L-15 -11H15L24 0L15 11H-15z'),
+  OWN = new Path2D('M-20 -11H20V11H-20z');
 // What a squad is doing, for its plate and its card
 const busy = (u: Unit) => app.G.t - (u.fire ?? -9) < 3.5 || app.G.t - u.hit < 2;
-const status = (u: Unit): Stat => u.st === 'retreat' ? 'back' : u.sup >= C.pin ? 'pin' : u.sup >= C.prone ? 'prone' : u.k === 'mg' && u.st === 'idle' && u.set < 1 ? 'setup' : busy(u) ? 'fight' : u.st === 'move' ? 'move' : 'ready';
-const STAT: Record<Stat, string> = { back: 'Mundur', pin: 'Tertahan', prone: 'Tiarap', setup: 'Bersiap', fight: 'Tempur', move: 'Jalan', ready: 'Siap' };
-const ring = (x: number, z: number, r: number, a0 = 0, a1 = TAU, pie?: boolean) => { g2.beginPath(); if (pie) g2.lineTo(...scr(x, 0, z)); const n = 28; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; g2.lineTo(...scr(x + Math.sin(a) * r, 0, z + Math.cos(a) * r)); } if (pie) g2.closePath(); };
-const txt = (t: string, x: number, y: number, c: string, s = 14) => { g2.font = `600 ${s}px "Saira Semi Condensed",Arial,sans-serif`; g2.textAlign = 'center'; g2.lineWidth = 3.5; g2.strokeStyle = '#141a0ed0'; g2.strokeText(t, x, y); g2.fillStyle = c; g2.fillText(t, x, y); };
-const icon = (k: keyof typeof IC, x: number, y: number, s: number, c: string) => { g2.save(); g2.translate(x - s / 2, y - s / 2); g2.scale(s / 24, s / 24); g2.fillStyle = c; g2.fill(IC[k]); g2.restore(); };
+const status = (u: Unit): Stat =>
+  u.st === 'retreat'
+    ? 'back'
+    : u.sup >= C.pin
+      ? 'pin'
+      : u.sup >= C.prone
+        ? 'prone'
+        : u.k === 'mg' && u.st === 'idle' && u.set < 1
+          ? 'setup'
+          : busy(u)
+            ? 'fight'
+            : u.st === 'move'
+              ? 'move'
+              : 'ready';
+const STAT: Record<Stat, string> = {
+  back: 'Mundur',
+  pin: 'Tertahan',
+  prone: 'Tiarap',
+  setup: 'Bersiap',
+  fight: 'Tempur',
+  move: 'Jalan',
+  ready: 'Siap',
+};
+const ring = (x: number, z: number, r: number, a0 = 0, a1 = TAU, pie?: boolean) => {
+  g2.beginPath();
+  if (pie) g2.lineTo(...scr(x, 0, z));
+  const n = 28;
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    g2.lineTo(...scr(x + Math.sin(a) * r, 0, z + Math.cos(a) * r));
+  }
+  if (pie) g2.closePath();
+};
+const txt = (t: string, x: number, y: number, c: string, s = 14) => {
+  g2.font = `600 ${s}px "Saira Semi Condensed",Arial,sans-serif`;
+  g2.textAlign = 'center';
+  g2.lineWidth = 3.5;
+  g2.strokeStyle = '#141a0ed0';
+  g2.strokeText(t, x, y);
+  g2.fillStyle = c;
+  g2.fillText(t, x, y);
+};
+const icon = (k: keyof typeof IC, x: number, y: number, s: number, c: string) => {
+  g2.save();
+  g2.translate(x - s / 2, y - s / 2);
+  g2.scale(s / 24, s / 24);
+  g2.fillStyle = c;
+  g2.fill(IC[k]);
+  g2.restore();
+};
 // Text at x, moved so it is not cut off at the side of the screen. half: half its width
-const keep = (x: number, half: number) => clamp(x, Math.min(x + half, half), Math.max(x - half, vw - half));
+const keep = (x: number, half: number) =>
+  clamp(x, Math.min(x + half, half), Math.max(x - half, vw - half));
 // Where the letters A, B and C are on screen, for drawing and for a tap on one. null: out of view
-const letters: ([number, number] | null)[] = [], moved: ([number, number] | null)[] = [], SPOTS: [number, number][] = [[0, -34], [0, -56], [-46, 0], [46, 0], [-46, -20], [46, -20]];
+const letters: ([number, number] | null)[] = [],
+  moved: ([number, number] | null)[] = [],
+  SPOTS: [number, number][] = [
+    [0, -34],
+    [0, -56],
+    [-46, 0],
+    [46, 0],
+    [-46, -20],
+    [46, -20],
+  ];
 // A letter behind the guide or the alert goes above it, one behind the points or the minimap below them.
 // One that would cover a plate moves up or aside, and stays there until its own place is clearly free
 function place() {
-  const [gb, sb, pb, ab] = ['guide', 'side', 'score', 'alert'].map(id => document.getElementById(id)?.getBoundingClientRect()), under = (b: DOMRect | undefined, x: number, y: number): b is DOMRect => !!b && x > b.left - 16 && x < b.right + 16 && y > b.top - 18 && y < b.bottom + 18;
-  const plates = app.G.units.flatMap(u => { const v = view.get(u.id); return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : []; }), hides = (x: number, y: number, m = 0) => plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
-  C.points.forEach((p, i) => { const [x0, y0] = scr(p.x, 8.4, p.z); if (y0 < -40 || x0 < -40 || x0 > vw + 40) { letters[i] = moved[i] = null; return; } let x = keep(x0, 19), y = Math.max(y0 - 30, Math.min(66, y0));
-    if (under(gb, x, y)) y = gb.top - 20; else if (under(pb, x, y)) y = pb.bottom + 22; if (under(sb, x, y)) y = sb.bottom + 20; if (under(ab, x, y)) y = ab.top - 20;
-    const fits = ([dx, dy]: [number, number]) => !hides(x + dx, y + dy) && ![gb, sb, pb, ab].some(b => under(b, x + dx, y + dy)), was = moved[i];
-    moved[i] = hides(x, y, was ? 8 : 0) ? was && fits(was) ? was : SPOTS.find(fits) ?? null : null; const at = moved[i]; if (at) { x += at[0]; y += at[1]; } letters[i] = [x, y];
-    g2.lineWidth = 5; g2.strokeStyle = '#141a0e'; g2.beginPath(); g2.moveTo(x, y); g2.lineTo(x0, Math.max(y, y0 + 8)); g2.stroke(); g2.lineWidth = 2; g2.strokeStyle = '#fff'; g2.stroke(); });
+  const [gb, sb, pb, ab] = ['guide', 'side', 'score', 'alert'].map((id) =>
+      document.getElementById(id)?.getBoundingClientRect(),
+    ),
+    under = (b: DOMRect | undefined, x: number, y: number): b is DOMRect =>
+      !!b && x > b.left - 16 && x < b.right + 16 && y > b.top - 18 && y < b.bottom + 18;
+  const plates = app.G.units.flatMap((u) => {
+      const v = view.get(u.id);
+      return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
+    }),
+    hides = (x: number, y: number, m = 0) =>
+      plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
+  C.points.forEach((p, i) => {
+    const [x0, y0] = scr(p.x, 8.4, p.z);
+    if (y0 < -40 || x0 < -40 || x0 > vw + 40) {
+      letters[i] = moved[i] = null;
+      return;
+    }
+    let x = keep(x0, 19),
+      y = Math.max(y0 - 30, Math.min(66, y0));
+    if (under(gb, x, y)) y = gb.top - 20;
+    else if (under(pb, x, y)) y = pb.bottom + 22;
+    if (under(sb, x, y)) y = sb.bottom + 20;
+    if (under(ab, x, y)) y = ab.top - 20;
+    const fits = ([dx, dy]: [number, number]) =>
+        !hides(x + dx, y + dy) && ![gb, sb, pb, ab].some((b) => under(b, x + dx, y + dy)),
+      was = moved[i];
+    moved[i] = hides(x, y, was ? 8 : 0)
+      ? was && fits(was)
+        ? was
+        : (SPOTS.find(fits) ?? null)
+      : null;
+    const at = moved[i];
+    if (at) {
+      x += at[0];
+      y += at[1];
+    }
+    letters[i] = [x, y];
+    g2.lineWidth = 5;
+    g2.strokeStyle = '#141a0e';
+    g2.beginPath();
+    g2.moveTo(x, y);
+    g2.lineTo(x0, Math.max(y, y0 + 8));
+    g2.stroke();
+    g2.lineWidth = 2;
+    g2.strokeStyle = '#fff';
+    g2.stroke();
+  });
 }
 function overlay(now: number, dt: number) {
-  g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, vw, vh); ov.style.cursor = app.aim ? 'crosshair' : ''; if (app.mode === 'menu') return; g2.lineJoin = 'round'; const my = app.G.units.filter(u => app.sel.has(u.id)), foot = my.some(u => u.k !== 'tank');
-  C.points.forEach((p, i) => { const q = app.G.pt[i], c = q.own < 0 ? '#ffffff' : SC[q.own]; ring(p.x, p.z, C.capR); g2.strokeStyle = c; g2.globalAlpha = .75; g2.lineWidth = 2.5; g2.stroke(); g2.globalAlpha = .1; g2.fillStyle = c; g2.fill(); g2.globalAlpha = 1; if (q.by >= 0 && q.p > 0) { ring(p.x, p.z, C.capR, Math.PI, Math.PI - TAU * q.p); g2.strokeStyle = SC[q.by]; g2.lineWidth = 6; g2.stroke(); }
-    if (q.con) { const [a, b] = scr(p.x, 0, p.z + C.capR); txt('Diperebutkan', keep(a, 44), b + 14, '#fff'); } });
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g2.clearRect(0, 0, vw, vh);
+  ov.style.cursor = app.aim ? 'crosshair' : '';
+  if (app.mode === 'menu') return;
+  g2.lineJoin = 'round';
+  const my = app.G.units.filter((u) => app.sel.has(u.id)),
+    foot = my.some((u) => u.k !== 'tank');
+  C.points.forEach((p, i) => {
+    const q = app.G.pt[i],
+      c = q.own < 0 ? '#ffffff' : SC[q.own];
+    ring(p.x, p.z, C.capR);
+    g2.strokeStyle = c;
+    g2.globalAlpha = 0.75;
+    g2.lineWidth = 2.5;
+    g2.stroke();
+    g2.globalAlpha = 0.1;
+    g2.fillStyle = c;
+    g2.fill();
+    g2.globalAlpha = 1;
+    if (q.by >= 0 && q.p > 0) {
+      ring(p.x, p.z, C.capR, Math.PI, Math.PI - TAU * q.p);
+      g2.strokeStyle = SC[q.by];
+      g2.lineWidth = 6;
+      g2.stroke();
+    }
+    if (q.con) {
+      const [a, b] = scr(p.x, 0, p.z + C.capR);
+      txt('Diperebutkan', keep(a, 44), b + 14, '#fff');
+    }
+  });
   // Shields mark cover only where they help: around a selected squad, where it is going, and near the mouse
-  if (foot) for (const s of Sim.SLOT) { if (s.nz < -.2) continue; const [x, y] = scr(s.x, 0, s.z); if (x < 0 || y < 0 || x > vw || y > vh) continue; if (!(app.ptr && hyp(app.ptr[0] - x, app.ptr[1] - y) < 90) && !my.some(u => { const e = u.path.at(-1); return u.k !== 'tank' && (hyp(u.x - s.x, u.z - s.z) < 9 || e && hyp(e[0] - s.x, e[1] - s.z) < 6); })) continue; g2.globalAlpha = .85; icon('sh', x, y, 14, '#e9ecd8'); g2.globalAlpha = 1; }
-  for (const u of app.G.units) if (u.k === 'mg' && u.st !== 'move' && u.st !== 'retreat' && (u.s ? u.vis : app.sel.has(u.id))) { ring(u.x, u.z, U.mg.rng * (u.s ? .75 : 1), u.a - U.mg.arc!, u.a + U.mg.arc!, true); g2.fillStyle = SC[u.s]; g2.globalAlpha = u.set < 1 ? .07 : .15; g2.fill(); g2.globalAlpha = .6; g2.strokeStyle = SC[u.s]; g2.lineWidth = 1.5; g2.stroke(); g2.globalAlpha = 1; }
-  for (const p of app.G.proj) if (p.k === 'gren') { ring(p.x, p.z, C.gren.r); g2.fillStyle = p.s ? '#ff3b1f' : '#f6f3e4'; g2.globalAlpha = .3; g2.fill(); g2.globalAlpha = 1; if (p.s) txt('Granat!', ...scr(p.x, 0, p.z), '#ffb4a3', 16); }
-  for (const u of my) { const v = view.get(u.id); if (!v) continue; const foe = view.get(u.focus), fu = Sim.get(app.G, u.focus);
-    if (foe && fu && vis(fu)) { ring(foe.x, foe.z, U[fu.k].r + 1.4); g2.strokeStyle = '#ff8a70'; g2.lineWidth = 3; g2.stroke(); } if (u.want) { ring(...u.want, C.gren.r); g2.setLineDash([5, 5]); g2.strokeStyle = '#f6f3e4'; g2.lineWidth = 2; g2.stroke(); g2.setLineDash([]); }
-    ring(v.x, v.z, U[u.k].r + 1); g2.strokeStyle = '#ffcf3a'; g2.lineWidth = 3; g2.stroke(); if (u.path.length) { if (u.am) g2.strokeStyle = '#ff8a70'; const e = u.path[u.path.length - 1]; g2.setLineDash([6, 6]); g2.lineWidth = 2; g2.beginPath(); g2.moveTo(...scr(v.x, 0, v.z)); for (const q of u.path) g2.lineTo(...scr(q[0], 0, q[1])); g2.stroke(); g2.setLineDash([]); ring(e[0], e[1], 1); g2.stroke(); g2.strokeStyle = '#ffcf3a'; } if (app.aim === 'gren' && u.k === 'inf') { ring(v.x, v.z, C.gren.rng); g2.setLineDash([4, 5]); g2.lineWidth = 2; g2.stroke(); g2.setLineDash([]); } }
+  if (foot)
+    for (const s of Sim.SLOT) {
+      if (s.nz < -0.2) continue;
+      const [x, y] = scr(s.x, 0, s.z);
+      if (x < 0 || y < 0 || x > vw || y > vh) continue;
+      if (
+        !(app.ptr && hyp(app.ptr[0] - x, app.ptr[1] - y) < 90) &&
+        !my.some((u) => {
+          const e = u.path.at(-1);
+          return (
+            u.k !== 'tank' &&
+            (hyp(u.x - s.x, u.z - s.z) < 9 || (e && hyp(e[0] - s.x, e[1] - s.z) < 6))
+          );
+        })
+      )
+        continue;
+      g2.globalAlpha = 0.85;
+      icon('sh', x, y, 14, '#e9ecd8');
+      g2.globalAlpha = 1;
+    }
+  for (const u of app.G.units)
+    if (
+      u.k === 'mg' &&
+      u.st !== 'move' &&
+      u.st !== 'retreat' &&
+      (u.s ? u.vis : app.sel.has(u.id))
+    ) {
+      ring(u.x, u.z, U.mg.rng * (u.s ? 0.75 : 1), u.a - U.mg.arc!, u.a + U.mg.arc!, true);
+      g2.fillStyle = SC[u.s];
+      g2.globalAlpha = u.set < 1 ? 0.07 : 0.15;
+      g2.fill();
+      g2.globalAlpha = 0.6;
+      g2.strokeStyle = SC[u.s];
+      g2.lineWidth = 1.5;
+      g2.stroke();
+      g2.globalAlpha = 1;
+    }
+  for (const p of app.G.proj)
+    if (p.k === 'gren') {
+      ring(p.x, p.z, C.gren.r);
+      g2.fillStyle = p.s ? '#ff3b1f' : '#f6f3e4';
+      g2.globalAlpha = 0.3;
+      g2.fill();
+      g2.globalAlpha = 1;
+      if (p.s) txt('Granat!', ...scr(p.x, 0, p.z), '#ffb4a3', 16);
+    }
+  for (const u of my) {
+    const v = view.get(u.id);
+    if (!v) continue;
+    const foe = view.get(u.focus),
+      fu = Sim.get(app.G, u.focus);
+    if (foe && fu && vis(fu)) {
+      ring(foe.x, foe.z, U[fu.k].r + 1.4);
+      g2.strokeStyle = '#ff8a70';
+      g2.lineWidth = 3;
+      g2.stroke();
+    }
+    if (u.want) {
+      ring(...u.want, C.gren.r);
+      g2.setLineDash([5, 5]);
+      g2.strokeStyle = '#f6f3e4';
+      g2.lineWidth = 2;
+      g2.stroke();
+      g2.setLineDash([]);
+    }
+    ring(v.x, v.z, U[u.k].r + 1);
+    g2.strokeStyle = '#ffcf3a';
+    g2.lineWidth = 3;
+    g2.stroke();
+    if (u.path.length) {
+      if (u.am) g2.strokeStyle = '#ff8a70';
+      const e = u.path[u.path.length - 1];
+      g2.setLineDash([6, 6]);
+      g2.lineWidth = 2;
+      g2.beginPath();
+      g2.moveTo(...scr(v.x, 0, v.z));
+      for (const q of u.path) g2.lineTo(...scr(q[0], 0, q[1]));
+      g2.stroke();
+      g2.setLineDash([]);
+      ring(e[0], e[1], 1);
+      g2.stroke();
+      g2.strokeStyle = '#ffcf3a';
+    }
+    if (app.aim === 'gren' && u.k === 'inf') {
+      ring(v.x, v.z, C.gren.rng);
+      g2.setLineDash([4, 5]);
+      g2.lineWidth = 2;
+      g2.stroke();
+      g2.setLineDash([]);
+    }
+  }
   place(); // the stems, under the plates
-  for (const u of app.G.units) { if (!vis(u)) continue; const v = view.get(u.id); if (!v) continue; const [x, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z), y = y0 - 8; v.sx = v.sy = undefined; if (x < -30 || x > vw + 30 || y < -30 || y > vh + 30) continue; v.sx = x; v.sy = y; const h = u.hp / U[u.k].hp;
-    const on = app.sel.has(u.id), P = u.s ? FOE : OWN, w = 38 * h; g2.save(); g2.translate(x, y); g2.lineWidth = on ? 6 : 4; g2.strokeStyle = on ? '#ffcf3a' : '#141a0e'; g2.stroke(P); if (on) { g2.lineWidth = 2; g2.strokeStyle = '#141a0e'; g2.stroke(P); } g2.fillStyle = SD[u.s]; g2.fill(P); g2.restore(); const n = u.s ? 0 : app.slots.indexOf(u.id) + 1; icon(u.k, n ? x + 7 : x, y, 18, '#fff'); if (n) { g2.font = '700 14px "Saira Semi Condensed",Arial'; g2.textAlign = 'center'; g2.fillStyle = '#fff'; g2.fillText(`${n}`, x - 11, y + 5); }
-    g2.fillStyle = '#141a0e'; g2.fillRect(x - 20, y + 12, 40, 6); g2.fillStyle = h > .35 ? '#e9ecd8' : '#ff6b4a'; g2.fillRect(x - 19, y + 13, w, 4);
-    if (u.cov >= 0) icon('sh', x + 31, y + 2, 15, '#e9ecd8'); const st = status(u); if (st === 'back' || st === 'pin' || st === 'prone' || st === 'setup' && !u.s) txt(STAT[st], keep(x, 32), y - 17, st === 'pin' ? '#ffc2b3' : '#fff'); }
+  for (const u of app.G.units) {
+    if (!vis(u)) continue;
+    const v = view.get(u.id);
+    if (!v) continue;
+    const [x, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z),
+      y = y0 - 8;
+    v.sx = v.sy = undefined;
+    if (x < -30 || x > vw + 30 || y < -30 || y > vh + 30) continue;
+    v.sx = x;
+    v.sy = y;
+    const h = u.hp / U[u.k].hp;
+    const on = app.sel.has(u.id),
+      P = u.s ? FOE : OWN,
+      w = 38 * h;
+    g2.save();
+    g2.translate(x, y);
+    g2.lineWidth = on ? 6 : 4;
+    g2.strokeStyle = on ? '#ffcf3a' : '#141a0e';
+    g2.stroke(P);
+    if (on) {
+      g2.lineWidth = 2;
+      g2.strokeStyle = '#141a0e';
+      g2.stroke(P);
+    }
+    g2.fillStyle = SD[u.s];
+    g2.fill(P);
+    g2.restore();
+    const n = u.s ? 0 : app.slots.indexOf(u.id) + 1;
+    icon(u.k, n ? x + 7 : x, y, 18, '#fff');
+    if (n) {
+      g2.font = '700 14px "Saira Semi Condensed",Arial';
+      g2.textAlign = 'center';
+      g2.fillStyle = '#fff';
+      g2.fillText(`${n}`, x - 11, y + 5);
+    }
+    g2.fillStyle = '#141a0e';
+    g2.fillRect(x - 20, y + 12, 40, 6);
+    g2.fillStyle = h > 0.35 ? '#e9ecd8' : '#ff6b4a';
+    g2.fillRect(x - 19, y + 13, w, 4);
+    if (u.cov >= 0) icon('sh', x + 31, y + 2, 15, '#e9ecd8');
+    const st = status(u);
+    if (st === 'back' || st === 'pin' || st === 'prone' || (st === 'setup' && !u.s))
+      txt(STAT[st], keep(x, 32), y - 17, st === 'pin' ? '#ffc2b3' : '#fff');
+  }
   // The letters come last, above the plates
-  letters.forEach((l, i) => { if (!l) return; const own = app.G.pt[i].own, [x, y] = l; g2.lineWidth = 2; g2.strokeStyle = '#fff';
-    g2.save(); g2.translate(x - 17, y - 17); g2.scale(34 / 32, 34 / 32); g2.fillStyle = own < 0 ? FREE : SD[own]; g2.fill(MK[mark(own)]); g2.stroke(MK[mark(own)]); g2.restore(); g2.font = '700 17px "Saira Semi Condensed",Arial'; g2.textAlign = 'center'; g2.fillStyle = '#fff'; g2.fillText(C.points[i].n, x, y + 6); });
-  for (let i = floats.length; i--;) { const f = floats[i]; f.a += dt; if (f.a > 1.3) { floats.splice(i, 1); continue; } const [x, y] = scr(f.x, 4, f.z); txt(f.t, keep(x, f.t.length * 3.8), y - (calm.matches ? 0 : f.a * 26), '#fff', 16); }
-  if (app.box && app.mode === 'play') { const [a, b, c, d] = app.box; g2.fillStyle = '#ffcf3a22'; g2.fillRect(a, b, c - a, d - b); g2.strokeStyle = '#ffcf3a'; g2.lineWidth = 1.5; g2.strokeRect(a, b, c - a, d - b); }
-  const gp = STEP[app.step]?.at?.(); if (gp) { const k = calm.matches ? .5 : .5 + .5 * Math.sin(now / 220); ring(gp.x, gp.z, 2.4 + k * 1.3); g2.strokeStyle = '#ffcf3a'; g2.lineWidth = 5; g2.stroke(); const [x, y] = scr(gp.x, 0, gp.z), ex = clamp(x, 34, vw - 34), ey = clamp(y, Math.min(190, vh * .3), vh - 90), off = hyp(ex - x, ey - y) > 4, a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2; g2.save(); g2.translate(ex, off ? ey : ey - 52 - k * 10); g2.rotate(a); g2.fillStyle = '#ffcf3a'; g2.strokeStyle = '#241d00'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(20, 0); g2.lineTo(0, -15); g2.lineTo(0, -6); g2.lineTo(-17, -6); g2.lineTo(-17, 6); g2.lineTo(0, 6); g2.lineTo(0, 15); g2.closePath(); g2.fill(); g2.stroke(); g2.restore(); }
+  letters.forEach((l, i) => {
+    if (!l) return;
+    const own = app.G.pt[i].own,
+      [x, y] = l;
+    g2.lineWidth = 2;
+    g2.strokeStyle = '#fff';
+    g2.save();
+    g2.translate(x - 17, y - 17);
+    g2.scale(34 / 32, 34 / 32);
+    g2.fillStyle = own < 0 ? FREE : SD[own];
+    g2.fill(MK[mark(own)]);
+    g2.stroke(MK[mark(own)]);
+    g2.restore();
+    g2.font = '700 17px "Saira Semi Condensed",Arial';
+    g2.textAlign = 'center';
+    g2.fillStyle = '#fff';
+    g2.fillText(C.points[i].n, x, y + 6);
+  });
+  for (let i = floats.length; i--;) {
+    const f = floats[i];
+    f.a += dt;
+    if (f.a > 1.3) {
+      floats.splice(i, 1);
+      continue;
+    }
+    const [x, y] = scr(f.x, 4, f.z);
+    txt(f.t, keep(x, f.t.length * 3.8), y - (calm.matches ? 0 : f.a * 26), '#fff', 16);
+  }
+  if (app.box && app.mode === 'play') {
+    const [a, b, c, d] = app.box;
+    g2.fillStyle = '#ffcf3a22';
+    g2.fillRect(a, b, c - a, d - b);
+    g2.strokeStyle = '#ffcf3a';
+    g2.lineWidth = 1.5;
+    g2.strokeRect(a, b, c - a, d - b);
+  }
+  const gp = STEP[app.step]?.at?.();
+  if (gp) {
+    const k = calm.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 220);
+    ring(gp.x, gp.z, 2.4 + k * 1.3);
+    g2.strokeStyle = '#ffcf3a';
+    g2.lineWidth = 5;
+    g2.stroke();
+    const [x, y] = scr(gp.x, 0, gp.z),
+      ex = clamp(x, 34, vw - 34),
+      ey = clamp(y, Math.min(190, vh * 0.3), vh - 90),
+      off = hyp(ex - x, ey - y) > 4,
+      a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2;
+    g2.save();
+    g2.translate(ex, off ? ey : ey - 52 - k * 10);
+    g2.rotate(a);
+    g2.fillStyle = '#ffcf3a';
+    g2.strokeStyle = '#241d00';
+    g2.lineWidth = 2;
+    g2.beginPath();
+    g2.moveTo(20, 0);
+    g2.lineTo(0, -15);
+    g2.lineTo(0, -6);
+    g2.lineTo(-17, -6);
+    g2.lineTo(-17, 6);
+    g2.lineTo(0, 6);
+    g2.lineTo(0, 15);
+    g2.closePath();
+    g2.fill();
+    g2.stroke();
+    g2.restore();
+  }
 }
 
 export { STAT, letters, overlay, status };

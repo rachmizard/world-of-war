@@ -4,54 +4,127 @@ import type { Match } from '../../src/sim.ts';
 import { advance, open, run, snap, state, type Scene, type Tier } from './harness.ts';
 
 // Three grenades explode in the first frames: fire, smoke, debris, flash and scorch marks
-const boom = (G: Match) => { for (const [x, z] of [[-6, 6], [3, 9], [9, 3]]) G.proj.push({ k: 'gren', s: 0, t: .06, T: 1.3, x, z, fx: 0, fz: 20 }); return G; };
-const SCENE = {
-  firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },   // machine gun, cover, grenades
-  tank: { G: state(424242, 345), cam: { x: 0, z: 5, h: 34 } },      // two tanks, smoke, wreck
-  explosion: { G: boom(state(424242, 345)), cam: { x: 1, z: 7, h: 26 } },
-  beach: { G: state(424242, 345), cam: { x: 4, z: 38, h: 24 } },   // water, reflection, base
+const boom = (G: Match) => {
+  for (const [x, z] of [
+    [-6, 6],
+    [3, 9],
+    [9, 3],
+  ])
+    G.proj.push({ k: 'gren', s: 0, t: 0.06, T: 1.3, x, z, fx: 0, fz: 20 });
+  return G;
 };
-const shot = async (page: Page, name: string) => expect(await page.screenshot()).toMatchSnapshot(name + '.png');
+const SCENE = {
+  firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } }, // machine gun, cover, grenades
+  tank: { G: state(424242, 345), cam: { x: 0, z: 5, h: 34 } }, // two tanks, smoke, wreck
+  explosion: { G: boom(state(424242, 345)), cam: { x: 1, z: 7, h: 26 } },
+  beach: { G: state(424242, 345), cam: { x: 4, z: 38, h: 24 } }, // water, reflection, base
+};
+const shot = async (page: Page, name: string) =>
+  expect(await page.screenshot()).toMatchSnapshot(name + '.png');
 // No HUD or icons, so the 3D scene fills the image
-const ONLY3D = '#hud>*{display:none!important}#ov{visibility:hidden}', ONLYUI = '#gl,#ov{visibility:hidden}';
+const ONLY3D = '#hud>*{display:none!important}#ov{visibility:hidden}',
+  ONLYUI = '#gl,#ov{visibility:hidden}';
 async function play(page: Page, gfx: Tier, s: Scene, n = 6, css = '') {
-  const err = await open(page, gfx, s); if (css) await page.addStyleTag({ content: css }); await ((await page.evaluate(() => matchMedia('(pointer:coarse)').matches)) ? page.tap('#b1') : page.click('#b1')); await run(page, n);
-  const d = await snap(page); expect(d.G.t).toBeGreaterThan(s.G.t); expect(d.G, 'browser sim = Node sim').toEqual(JSON.parse(JSON.stringify(advance(s.G, d.G.t)))); expect(err).toEqual([]);
+  const err = await open(page, gfx, s);
+  if (css) await page.addStyleTag({ content: css });
+  await ((await page.evaluate(() => matchMedia('(pointer:coarse)').matches))
+    ? page.tap('#b1')
+    : page.click('#b1'));
+  await run(page, n);
+  const d = await snap(page);
+  expect(d.G.t).toBeGreaterThan(s.G.t);
+  expect(d.G, 'browser sim = Node sim').toEqual(JSON.parse(JSON.stringify(advance(s.G, d.G.t))));
+  expect(err).toEqual([]);
 }
 
-for (const gfx of ['low', 'mid', 'high'] as const) for (const k of Object.keys(SCENE) as (keyof typeof SCENE)[]) test(`${gfx} ${k}`, async ({ page }) => { await play(page, gfx, SCENE[k], 6, ONLY3D); await shot(page, `${k}-${gfx}`); });
+for (const gfx of ['low', 'mid', 'high'] as const)
+  for (const k of Object.keys(SCENE) as (keyof typeof SCENE)[])
+    test(`${gfx} ${k}`, async ({ page }) => {
+      await play(page, gfx, SCENE[k], 6, ONLY3D);
+      await shot(page, `${k}-${gfx}`);
+    });
 // Germany: field grey and Panzer IV for the player, and the scenery turned around, so its beach camera sits in the north
 const GERMANY = {
   tank: { ...SCENE.tank, team: 'germany' },
   beach: { ...SCENE.beach, cam: { x: -4, z: -38, h: 30 }, team: 'germany' },
 } satisfies Record<string, Scene>;
-for (const [gfx, k] of [['mid', 'tank'], ['mid', 'beach'], ['high', 'beach']] as const) test(`${gfx} germany ${k}`, async ({ page }) => { await play(page, gfx, GERMANY[k], 6, ONLY3D); await shot(page, `${k}-germany-${gfx}`); });
+for (const [gfx, k] of [
+  ['mid', 'tank'],
+  ['mid', 'beach'],
+  ['high', 'beach'],
+] as const)
+  test(`${gfx} germany ${k}`, async ({ page }) => {
+    await play(page, gfx, GERMANY[k], 6, ONLY3D);
+    await shot(page, `${k}-germany-${gfx}`);
+  });
 
 test.describe('UI', () => {
-test.use({ viewport: { width: 640, height: 600 } });
-test('main menu', async ({ page }) => {
-  // The 3D view behind the menu runs a random match, so only the UI is compared
-  expect(await open(page, 'low')).toEqual([]); await page.addStyleTag({ content: ONLYUI }); await shot(page, 'ui-menu');
-});
-test('pause', async ({ page }) => { await open(page, 'low', SCENE.firefight); await shot(page, 'ui-pause'); });
-test('guide', async ({ page }) => { await open(page, 'low'); await page.evaluate(() => window.rig.seed(77)); await page.click('#b1'); await run(page, 4); await shot(page, 'ui-guide'); });
-test('grenade aim', async ({ page }) => {
-  const G = structuredClone(SCENE.firefight.G); G.units.forEach(u => u.gcd = 0);
-  await play(page, 'low', { ...SCENE.firefight, G }, 3); await page.click(`#cards [aria-label^="Infanteri"]`); await page.click('#gr'); await run(page, 3); await shot(page, 'ui-grenade');
-});
-test('win', async ({ page }) => {
-  const G = structuredClone(SCENE.firefight.G); G.tick = [120, .01]; G.pt.forEach(p => Object.assign(p, { own: 0, by: -1, p: 0 }));
-  await open(page, 'low', { ...SCENE.firefight, G }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#mt')).toHaveText('Menang'); await shot(page, 'ui-win');
-  await run(page, 24); await page.click('#b1'); await run(page, 2); const d = await snap(page); expect(d.G.over).toBeNull(); expect(d.G.t).toBeLessThan(1); await expect(page.locator('#mt')).toBeHidden();
-});
+  test.use({ viewport: { width: 640, height: 600 } });
+  test('main menu', async ({ page }) => {
+    // The 3D view behind the menu runs a random match, so only the UI is compared
+    expect(await open(page, 'low')).toEqual([]);
+    await page.addStyleTag({ content: ONLYUI });
+    await shot(page, 'ui-menu');
+  });
+  test('pause', async ({ page }) => {
+    await open(page, 'low', SCENE.firefight);
+    await shot(page, 'ui-pause');
+  });
+  test('guide', async ({ page }) => {
+    await open(page, 'low');
+    await page.evaluate(() => window.rig.seed(77));
+    await page.click('#b1');
+    await run(page, 4);
+    await shot(page, 'ui-guide');
+  });
+  test('grenade aim', async ({ page }) => {
+    const G = structuredClone(SCENE.firefight.G);
+    G.units.forEach((u) => (u.gcd = 0));
+    await play(page, 'low', { ...SCENE.firefight, G }, 3);
+    await page.click(`#cards [aria-label^="Infanteri"]`);
+    await page.click('#gr');
+    await run(page, 3);
+    await shot(page, 'ui-grenade');
+  });
+  test('win', async ({ page }) => {
+    const G = structuredClone(SCENE.firefight.G);
+    G.tick = [120, 0.01];
+    G.pt.forEach((p) => Object.assign(p, { own: 0, by: -1, p: 0 }));
+    await open(page, 'low', { ...SCENE.firefight, G });
+    await page.click('#b1');
+    await run(page, 4);
+    await expect(page.locator('#mt')).toHaveText('Menang');
+    await shot(page, 'ui-win');
+    await run(page, 24);
+    await page.click('#b1');
+    await run(page, 2);
+    const d = await snap(page);
+    expect(d.G.over).toBeNull();
+    expect(d.G.t).toBeLessThan(1);
+    await expect(page.locator('#mt')).toBeHidden();
+  });
 });
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
-  test('sideways match', async ({ page }) => { await play(page, 'low', SCENE.tank, 4); await shot(page, 'sideways-match'); });
-  test('sideways menu', async ({ page }) => { await open(page, 'low'); await page.addStyleTag({ content: ONLYUI }); await shot(page, 'sideways-menu'); });
+  test('sideways match', async ({ page }) => {
+    await play(page, 'low', SCENE.tank, 4);
+    await shot(page, 'sideways-match');
+  });
+  test('sideways menu', async ({ page }) => {
+    await open(page, 'low');
+    await page.addStyleTag({ content: ONLYUI });
+    await shot(page, 'sideways-menu');
+  });
 });
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
-  test('match', async ({ page }) => { await play(page, 'low', SCENE.tank, 4); await shot(page, 'phone-match'); });
-  test('menu', async ({ page }) => { await open(page, 'low'); await page.addStyleTag({ content: ONLYUI }); await shot(page, 'phone-menu'); });
+  test('match', async ({ page }) => {
+    await play(page, 'low', SCENE.tank, 4);
+    await shot(page, 'phone-match');
+  });
+  test('menu', async ({ page }) => {
+    await open(page, 'low');
+    await page.addStyleTag({ content: ONLYUI });
+    await shot(page, 'phone-menu');
+  });
 });

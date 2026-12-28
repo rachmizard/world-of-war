@@ -13,14 +13,80 @@ import { edge, keys } from './input.ts';
 import { demo, finish } from './menu.ts';
 
 // --- main loop ---
-let ht = 0, ft = 0, ft2 = 0;
+let ht = 0,
+  ft = 0,
+  ft2 = 0;
 function frame(dt: number, now: number) {
-  if (app.mode === 'play' || app.mode === 'menu') { app.acc += dt; let n = 0; while (app.acc >= C.dt && n++ < 5) { if (app.mode === 'menu') Sim.ai(app.G, 0, C.diff.normal); Sim.step(app.G); app.acc -= C.dt; events(); } if (n > 5) app.acc = 0; if (app.mode === 'menu') { cam.x = Math.sin(now / 9000) * 11; cam.z = 4 + Math.cos(now / 13000) * 7; if (app.G.over) demo(); } else { guide(); tipsRun(); for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id); if (app.G.over) finish(); } }
-  if (app.mode === 'play') { const s = cam.h * dt * .9, on = (k: string, w: string) => +(keys.has('arrow' + k) || keys.has(w)); cam.x += s * clamp(on('right', 'd') - on('left', 'a') + edge.x, -1, 1); cam.z += s * clamp(on('down', 's') - on('up', 'w') + edge.z, -1, 1); }
-  app.shake = calm.matches ? 0 : Math.max(0, app.shake - dt * 2.5); look(); world(app.mode === 'pause' ? 0 : dt, Math.min(1, app.acc / C.dt), now); if ((ft -= dt) < 0) { ft = .2; fogPaint(); } draw(now); overlay(now, dt); mix(dt); if ((ht -= dt) < 0) { ht = .15; if (app.mode === 'play') hud(); }
+  if (app.mode === 'play' || app.mode === 'menu') {
+    app.acc += dt;
+    let n = 0;
+    while (app.acc >= C.dt && n++ < 5) {
+      if (app.mode === 'menu') Sim.ai(app.G, 0, C.diff.normal);
+      Sim.step(app.G);
+      app.acc -= C.dt;
+      events();
+    }
+    if (n > 5) app.acc = 0;
+    if (app.mode === 'menu') {
+      cam.x = Math.sin(now / 9000) * 11;
+      cam.z = 4 + Math.cos(now / 13000) * 7;
+      if (app.G.over) demo();
+    } else {
+      guide();
+      tipsRun();
+      for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id);
+      if (app.G.over) finish();
+    }
+  }
+  if (app.mode === 'play') {
+    const s = cam.h * dt * 0.9,
+      on = (k: string, w: string) => +(keys.has('arrow' + k) || keys.has(w));
+    cam.x += s * clamp(on('right', 'd') - on('left', 'a') + edge.x, -1, 1);
+    cam.z += s * clamp(on('down', 's') - on('up', 'w') + edge.z, -1, 1);
+  }
+  app.shake = calm.matches ? 0 : Math.max(0, app.shake - dt * 2.5);
+  look();
+  world(app.mode === 'pause' ? 0 : dt, Math.min(1, app.acc / C.dt), now);
+  if ((ft -= dt) < 0) {
+    ft = 0.2;
+    fogPaint();
+  }
+  draw(now);
+  overlay(now, dt);
+  mix(dt);
+  if ((ht -= dt) < 0) {
+    ht = 0.15;
+    if (app.mode === 'play') hud();
+  }
 }
 // Auto: drop a tier when frames stutter. Counted in seconds, so a struggling phone drops quickly
-function tick(now: number) { const raw = (now - app.last) / 1000, dt = Math.min(.1, raw || 0); app.last = now; frame(dt, now); if (!(raw > 0 && raw < 1.5)) return; if ((app.warm += raw) < .8) return; app.slow += (raw - app.slow) * Math.min(.5, raw * 1.6); if ((ft2 -= raw) < 0) { ft2 = .7; app.fps = Math.round(1 / app.slow); }
-  if (app.gset === 'auto' && app.warm > 3 && app.slow > .036) { if (app.tier !== 'low') { const k = app.tier === 'high' && app.slow < .07 ? 'mid' : 'low'; store.set('auto', k); setQ(k); size(); app.warm = 0; app.slow = 1 / 50; } else if (app.qual > .65) { app.qual -= .17; size(); app.warm = 0; app.slow = 1 / 50; } } }
+function tick(now: number) {
+  const raw = (now - app.last) / 1000,
+    dt = Math.min(0.1, raw || 0);
+  app.last = now;
+  frame(dt, now);
+  if (!(raw > 0 && raw < 1.5)) return;
+  if ((app.warm += raw) < 0.8) return;
+  app.slow += (raw - app.slow) * Math.min(0.5, raw * 1.6);
+  if ((ft2 -= raw) < 0) {
+    ft2 = 0.7;
+    app.fps = Math.round(1 / app.slow);
+  }
+  if (app.gset === 'auto' && app.warm > 3 && app.slow > 0.036) {
+    if (app.tier !== 'low') {
+      const k = app.tier === 'high' && app.slow < 0.07 ? 'mid' : 'low';
+      store.set('auto', k);
+      setQ(k);
+      size();
+      app.warm = 0;
+      app.slow = 1 / 50;
+    } else if (app.qual > 0.65) {
+      app.qual -= 0.17;
+      size();
+      app.warm = 0;
+      app.slow = 1 / 50;
+    }
+  }
+}
 
 export { tick };

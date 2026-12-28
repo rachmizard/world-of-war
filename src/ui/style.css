@@ -1,43 +1,86 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --color-field: #2a3220;      /* menu box */
-  --color-panel: #323b27;      /* buttons */
-  --color-board: #1f2519;      /* match HUD: the strip at the bottom */
-  --color-metal: #343d29;      /* match HUD: things to press */
+  --color-field: #2a3220; /* menu box */
+  --color-panel: #323b27; /* buttons */
+  --color-board: #1f2519; /* match HUD: the strip at the bottom */
+  --color-metal: #343d29; /* match HUD: things to press */
   --color-edge: #667350;
-  --color-paper: #d6d0b6;      /* match HUD: things to read */
-  --color-print: #1e2216;      /* text on paper */
-  --color-pale: #4a4e3c;       /* quiet text on paper */
+  --color-paper: #d6d0b6; /* match HUD: things to read */
+  --color-print: #1e2216; /* text on paper */
+  --color-pale: #4a4e3c; /* quiet text on paper */
   --color-line: #56623f;
   --color-ink: #f6f3e4;
   --color-mute: #c3c9ae;
-  --color-go: #ffcf3a;         /* main action and selection */
+  --color-go: #ffcf3a; /* main action and selection */
   --color-go-ink: #241d00;
-  --color-blue: #4aa8ff;       /* player */
-  --color-mine: #1d5fa8;       /* player, behind white or on paper */
+  --color-blue: #4aa8ff; /* player */
+  --color-mine: #1d5fa8; /* player, behind white or on paper */
   --color-blue-pale: #a9d6ff;
-  --color-red: #ff5b3a;        /* enemy */
-  --color-bad: #b0301a;        /* enemy and losses, behind white or on paper */
-  --font-sans: "Saira Semi Condensed", "Arial Narrow", Arial, sans-serif;
-  --font-stencil: "Saira Stencil One", "Arial Narrow", sans-serif;
-  --breakpoint-row: 38.75rem;  /* 620px: the bottom strip fits on one row */
+  --color-red: #ff5b3a; /* enemy */
+  --color-bad: #b0301a; /* enemy and losses, behind white or on paper */
+  --font-sans: 'Saira Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --font-stencil: 'Saira Stencil One', 'Arial Narrow', sans-serif;
+  --breakpoint-row: 38.75rem; /* 620px: the bottom strip fits on one row */
   --breakpoint-full: 68.75rem; /* 1100px: squads, buying and orders fit side by side */
   --animate-beckon: beckon 1s infinite alternate;
-  @keyframes beckon { to { box-shadow: 0 0 0 4px var(--color-go); } }
+  @keyframes beckon {
+    to {
+      box-shadow: 0 0 0 4px var(--color-go);
+    }
+  }
 }
 
 /* A phone held sideways, or a very low window: the bottom panel gets lower */
 @custom-variant short (@media (height < 32.5rem) and (width >= 35rem));
 
 @layer base {
-  :root { color-scheme: dark; }
-  * { min-width: 0; }
+  :root {
+    color-scheme: dark;
+  }
+  * {
+    min-width: 0;
+  }
   /* No zoom or pull-to-refresh by touch. The menu may still scroll: touch-pan-y. No touch-action on buttons, because manipulation allows a pinch */
-  html, body { height: 100%; touch-action: none; overscroll-behavior: none; }
-  body { background: #8f9f86; color: var(--color-ink); font: 500 16px/1.35 var(--font-sans); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  button { font-weight: 600; color: var(--color-ink); background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 6px; min-height: 44px; padding: 4px 12px; cursor: pointer; }
-  button:disabled { opacity: .55; cursor: default; }
-  :focus-visible { outline: 3px solid var(--color-go); outline-offset: 1px; }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  html,
+  body {
+    height: 100%;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+  body {
+    background: #8f9f86;
+    color: var(--color-ink);
+    font: 500 16px/1.35 var(--font-sans);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  button {
+    font-weight: 600;
+    color: var(--color-ink);
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    min-height: 44px;
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-go);
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
 }
