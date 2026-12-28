@@ -6,7 +6,7 @@ import { C } from '../game/core.ts';
 import { ui } from '../game/state.ts';
 import type { End, Tier } from '../game/state.ts';
 import { QS } from '../game/materials.ts';
-import { begin, demo, play, setDiff, setGfx } from '../game/menu.ts';
+import { begin, demo, resume, setDiff, setGfx, setSnd } from '../game/menu.ts';
 import { Cap } from './Cap.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -23,6 +23,14 @@ function Graphics() {
     <div id="gb" className="grid grid-cols-4 gap-1.5">{(['auto', ...Object.keys(QS)] as ('auto' | Tier)[]).map(k => <button key={k} className={'px-0.5 text-[15px] ' + PICK} aria-pressed={k === gset} onClick={() => setGfx(k)}>{k === 'auto' ? 'Otomatis' : QS[k].n}</button>)}</div>
   </div>;
 }
+const SND = [['sfx', 'Efek'], ['amb', 'Suasana'], ['mus', 'Musik']] as const;
+function Sound() {
+  const s = useStore(ui);
+  // The label shares the row with the buttons: the menu must fit a phone held sideways
+  return <div id="sq" role="group" aria-labelledby="sl0" className="grid grid-cols-4 items-center gap-1.5 text-[15px]/[1.2] text-mute"><span id="sl0">{'Suara' + (s.muted ? ': mati' : '')}</span>
+    {SND.map(([k, n]) => <button key={k} className={'px-0.5 text-[15px] ' + PICK} aria-pressed={!s.muted && s[k]} onClick={() => setSnd(k)}>{n}</button>)}
+  </div>;
+}
 const Goal = () => <p>Kuasai lebih banyak titik daripada musuh sampai poin merah habis.</p>;
 const Hint = ({ k, t }: { k: Kind; t: string }) => <p className="grid grid-cols-[30px_1fr] items-center gap-2.5"><Icon k={k} className="text-blue-pale" /><span>{t}</span></p>;
 const Fig = ({ n, t }: { n: number; t: string }) => <div className="rounded-lg bg-panel px-2.5 py-2 text-[14px]/[1.2]"><b className="block text-[26px] font-bold">{n}</b>{t}</div>;
@@ -35,7 +43,7 @@ const MAIN: Page = {
 const KEYS = [['Klik, tarik', 'Pilih regu'], ['Klik kanan', 'Bergerak, serang'], ['A, lalu klik', 'Serbu'], ['S', 'Berhenti'], ['G, lalu klik', 'Granat'], ['R', 'Mundur'], ['Z X C', 'Kirim ke titik A B C'], ['Q', 'Pilih semua'], ['1–6', 'Regu atau grup'], ['Shift+1–6', 'Simpan grup'], ['Spasi', 'Ke kabar terakhir'], ['Panah, tepi layar', 'Gerakkan kamera']];
 const Keys = () => <dl id="keys" className="grid grid-cols-[auto_1fr] gap-x-3 text-[15px]/[1.35] sm:grid-cols-[auto_1fr_auto_1fr]">{KEYS.map(([k, t]) => <Fragment key={k}><dt className="font-bold">{k}</dt><dd className="text-mute">{t}</dd></Fragment>)}</dl>;
 const PAUSE = (leave: () => void, touch: boolean): Page => ({
-  title: 'Jeda', go: [<>Lanjut<Cap k="Esc" /></>, play], alt: ['Keluar ke menu', leave],
+  title: 'Jeda', go: [<>Lanjut<Cap k="Esc" /></>, resume], alt: ['Keluar ke menu', leave],
   body: <div className="grid gap-2"><Goal />{touch ? <p>Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu supaya regumu melawan musuh yang ditemui di jalan. Geser layar untuk memindahkan kamera. Cubit untuk zoom.</p> : <Keys />}</div>,
 });
 // Cancel sits where the exit button was, so a double tap does not leave
@@ -55,10 +63,10 @@ function Menu() {
   const [leave, setLeave] = useState(false), mode = useStore(ui, s => s.mode), end = useStore(ui, s => s.end), lost = useStore(ui, s => s.lost), touch = useStore(ui, s => s.touch);
   useEffect(() => setLeave(false), [mode]);
   // Esc goes one step back: from the question to the pause screen, from there to the match
-  useEffect(() => { if (mode !== 'pause' || lost) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.repeat) return; if (leave) setLeave(false); else play(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [mode, lost, leave]);
+  useEffect(() => { if (mode !== 'pause' || lost) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.repeat) return; if (leave) setLeave(false); else resume(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [mode, lost, leave]);
   if (lost) return <Shell over title="Grafis terhenti" sub="Muat ulang untuk main lagi dengan grafis Ringan"><button className={GO} id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
   const p = mode === 'over' && end ? over(end) : mode === 'pause' ? leave ? LEAVE(() => setLeave(false)) : PAUSE(() => setLeave(true), touch) : MAIN;
-  return <Shell key={mode} over={mode !== 'menu'} hold={p.hold} title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}{!p.ask && <Graphics />}<div className="grid gap-3 short:grid-cols-2 short:gap-2"><button className={p.ask ? 'border-red bg-red text-go-ink' : GO} id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></div></Shell>;
+  return <Shell key={mode} over={mode !== 'menu'} hold={p.hold} title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}{!p.ask && <><Sound /><Graphics /></>}<div className="grid gap-3 short:grid-cols-2 short:gap-2"><button className={p.ask ? 'border-red bg-red text-go-ink' : GO} id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></div></Shell>;
 }
 
 export { Menu };

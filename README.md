@@ -65,7 +65,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |
 | `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank |
 | `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
-| `src/game/audio.ts` | Suara (sintesis WebAudio) |
+| `src/game/audio.ts` | Suara: efek, suasana, dan musik |
+| `src/audio/` | Rekaman suara CC0. Daftar sumbernya di [README](src/audio/README.md) |
 | `src/game/soldier.ts` | Pose tiap tentara: langkah, bidik, tiarap, lempar granat, jatuh |
 | `src/game/tank.ts` | Gerak tank: suspensi, track, roda, hentakan meriam, bangkai |
 | `src/game/fx.ts` | Ledakan, asap, dan formasi regu |
@@ -79,7 +80,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/loop.ts` | Putaran utama, tingkat grafis otomatis |
 | `src/game/main.ts` | Titik masuk |
 
-Vite menggabungkan semuanya, termasuk React, React Three Fiber, dan Three.js, menjadi satu `index.html`.
+Vite menggabungkan semuanya, termasuk React, React Three Fiber, dan Three.js, menjadi satu `index.html`. Rekaman suara tetap berkas terpisah di `dist/`.
 
 ## Terbitkan
 
@@ -105,9 +106,17 @@ Normal map, roughness map, noise prosedural, ambient occlusion, bayangan lembut 
 
 Ada tiga tingkat: Ringan, Sedang, dan Tinggi. Mode Otomatis menurunkan tingkat kalau frame rate rendah. Mode Ringan mematikan pantulan planar, kabut volumetrik, dan ambient occlusion layar.
 
+## Suara
+
+Tembakan, ledakan, mesin tank, dan suara tentara gugur memakai rekaman asli. Volumenya mengikuti jarak dari kamera. Musik mengecil saat tembak-menembak ramai.
+
+Rekaman hanya terdengar kalau game dibuka lewat server, misalnya `bun run dev` atau situsnya. Kalau `index.html` dibuka langsung dari disk, browser melarang halaman membaca berkas lain, jadi game memakai suara sintetis tanpa musik.
+
+Menu utama dan menu jeda punya tiga tombol: **Efek**, **Suasana**, dan **Musik**. Tombol ♪ saat match mematikan semuanya.
+
 ## Rencana
 
 - [ ] Poles UI menu
-- [ ] Poles suara
+- [ ] Lengkapi suara: teriakan regu, musik menu, dan halaman kredit
 - [ ] Haluskan jarak kesulitan dari Mudah ke Normal
 - [ ] Ukur frame rate di HP asli
