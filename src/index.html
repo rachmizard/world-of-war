@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>World of War</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232b3322'/%3E%3Cpath fill='%23ffd23c' transform='translate(1.8 1.4) scale(.85)' d='M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'/%3E%3C/svg%3E">
 <meta name="claude:search" content="Prototipe wargame 3D real-time (RTS) di browser, berlatar Vierville-sur-Mer di Pantai Omaha, Normandia, pada 6 Juni 1944. Pimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik dari pasukan AI. Berlindung di balik karung pasir, tahan musuh dengan senapan mesin, lalu serang dari samping atau lempar granat. Ada panduan untuk yang baru pertama main. Terinspirasi Company of Heroes.">
@@ -25,6 +25,6 @@
 </defs></svg>
 <canvas id="gl" aria-hidden="true" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full"></canvas><canvas id="ov" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full touch-none" role="img" aria-label="Medan perang. Pilih regu, lalu tunjuk tempat yang dituju"></canvas>
 <!-- Shown while the game loads, then React replaces it (src/ui) -->
-<div id="ui"><div id="menu" class="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header class="text-center [text-shadow:0_2px_0_#0008]"><h1 class="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">World of War</h1><p>Vierville-sur-Mer, 6 Juni 1944</p></header><div id="box" class="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3"><button class="border-go bg-go text-go-ink" id="b1" disabled>Memuat medan perang…</button></div></div></div>
+<div id="ui"><div id="menu" class="absolute inset-0 grid touch-pan-y content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header class="text-center [text-shadow:0_2px_0_#0008]"><h1 class="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">World of War</h1><p>Vierville-sur-Mer, 6 Juni 1944</p></header><div id="box" class="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3"><button class="border-go bg-go text-go-ink" id="b1" disabled>Memuat medan perang…</button></div></div></div>
 <script type="module" src="./game/main.ts"></script>
 </body></html>

@@ -16,7 +16,7 @@ import { demo, finish } from './menu.ts';
 let ht = 0, ft = 0, ft2 = 0;
 function frame(dt: number, now: number) {
   if (app.mode === 'play' || app.mode === 'menu') { app.acc += dt; let n = 0; while (app.acc >= C.dt && n++ < 5) { if (app.mode === 'menu') Sim.ai(app.G, 0, C.diff.normal); Sim.step(app.G); app.acc -= C.dt; events(); } if (n > 5) app.acc = 0; if (app.mode === 'menu') { cam.x = Math.sin(now / 9000) * 11; cam.z = 4 + Math.cos(now / 13000) * 7; if (app.G.over) demo(); } else { guide(); tipsRun(); for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id); if (app.G.over) finish(); } }
-  if (app.mode === 'play') { const s = cam.h * dt * .9, on = (k: string) => +keys.has('arrow' + k); cam.x += s * clamp(on('right') - on('left') + edge.x, -1, 1); cam.z += s * clamp(on('down') - on('up') + edge.z, -1, 1); }
+  if (app.mode === 'play') { const s = cam.h * dt * .9, on = (k: string, w: string) => +(keys.has('arrow' + k) || keys.has(w)); cam.x += s * clamp(on('right', 'd') - on('left', 'a') + edge.x, -1, 1); cam.z += s * clamp(on('down', 's') - on('up', 'w') + edge.z, -1, 1); }
   app.shake = calm.matches ? 0 : Math.max(0, app.shake - dt * 2.5); look(); world(app.mode === 'pause' ? 0 : dt, Math.min(1, app.acc / C.dt), now); if ((ft -= dt) < 0) { ft = .2; fogPaint(); } draw(now); overlay(now, dt); mix(dt); if ((ht -= dt) < 0) { ht = .15; if (app.mode === 'play') hud(); }
 }
 // Auto: drop a tier when frames stutter. Counted in seconds, so a struggling phone drops quickly

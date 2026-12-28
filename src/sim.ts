@@ -37,7 +37,7 @@ interface Config {
 // ===== DATA: all balance numbers =====
 // Metres. x is left-right, z minus = north (red base), z plus = south (blue base).
 const CFG: Config = {
-  W: 60, H: 88, dt: .05, tickets: 300, bleed: .42, capTime: 7, capR: 6, popMax: 6, start: 150, income: 3.2, perPoint: .5,
+  W: 60, H: 88, dt: .05, tickets: 300, bleed: .3, capTime: 7, capR: 6, popMax: 6, start: 150, income: 3.2, perPoint: .5,
   base: [{ x: 0, z: 37 }, { x: 0, z: -37 }],
   points: [{ n: 'A', x: -18, z: 0 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 18, z: 0 }],
   U: {
@@ -59,9 +59,9 @@ const CFG: Config = {
     [4.5, 11.5, 0, 'wall'], [-3.5, 14, 0, 'wall'], [-18, 17, 0, 'wall'], [18, 14, 0, 'wall'], [11.8, 6.5, .6, 'wall'], [-3, 23, 0, 'sandbags'], [9, 26, 0, 'sandbags'],
   ],
   diff: {
-    easy:   { n: 'Mudah', inc: .68, think: 4, skill: .15 },
-    normal: { n: 'Normal', inc: .95, think: 2, skill: .6 },
-    hard:   { n: 'Sulit', inc: 1.2, think: 1.1, skill: 1 },
+    easy:   { n: 'Mudah', inc: .48, think: 5.2, skill: .1 },
+    normal: { n: 'Normal', inc: .62, think: 2.8, skill: .4 },
+    hard:   { n: 'Sulit', inc: .96, think: 1.35, skill: .8 },
   },
 };
 { const m = (a: number) => a === 0 ? 0 : a;
