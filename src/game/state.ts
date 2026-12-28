@@ -1,7 +1,20 @@
 import { createStore } from 'zustand/vanilla';
 import type { Diff, Kind, Match, Pos } from '../sim.ts';
 
-const store = { get<V>(k: string): V | null { try { return JSON.parse(localStorage.getItem('wow.' + k)!); } catch { return null; } }, set(k: string, v: unknown) { try { localStorage.setItem('wow.' + k, JSON.stringify(v)); } catch {} } };
+const store = {
+  get<V>(k: string): V | null {
+    try {
+      return JSON.parse(localStorage.getItem('wow.' + k)!);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: unknown) {
+    try {
+      localStorage.setItem('wow.' + k, JSON.stringify(v));
+    } catch {}
+  },
+};
 type Mode = 'menu' | 'play' | 'pause' | 'over';
 type Tier = 'low' | 'mid' | 'high';
 type Team = 'america' | 'germany'; // the army the player fights as: looks only, never rules
@@ -11,43 +24,158 @@ type Txt = string | [mouse: string, touch: string]; // instructions differ: a mo
 // --- what the React UI shows ---
 type Stat = 'back' | 'pin' | 'prone' | 'setup' | 'fight' | 'move' | 'ready';
 // A squad on the field, or one still being built: q is its place in the queue, left the seconds until it arrives
-interface Card { id: number; k: Kind; hp: number; on: boolean; keys: string; st: Stat }
-interface Queued { q: number; k: Kind; left: number; prog: number }
-interface Msg { id: number; t: string; bad: boolean; k?: Kind } // bad: a loss, shown larger and in red. k: the squad it is about
+interface Card {
+  id: number;
+  k: Kind;
+  hp: number;
+  on: boolean;
+  keys: string;
+  st: Stat;
+}
+interface Queued {
+  q: number;
+  k: Kind;
+  left: number;
+  prog: number;
+}
+interface Msg {
+  id: number;
+  t: string;
+  bad: boolean;
+  k?: Kind;
+} // bad: a loss, shown larger and in red. k: the squad it is about
 // A squad under fire out of view. The tag sits at that edge of the battlefield, `at` pixels along it
-interface Danger { k: Kind; n: number; edge: 'l' | 'r' | 't' | 'b'; at: number }
+interface Danger {
+  k: Kind;
+  n: number;
+  edge: 'l' | 'r' | 't' | 'b';
+  at: number;
+}
 // gren: null when no infantry is selected, 0 ready, otherwise seconds to wait. able: selected squads that take orders. keys: number keys that select this squad. prog: 0-1. loss: points each side loses per second
 interface HudView {
-  tick: number[]; loss: number[]; low: boolean; pt: { own: number; by: number; p: number }[]; sup: number; inc: number; cards: (Card | Queued | null)[];
-  buy: { k: Kind; why: string; pulse: boolean }[]; units: number; sel: number; able: number; aim: Aim; gren: number | null; danger: Danger | null;
+  tick: number[];
+  loss: number[];
+  low: boolean;
+  pt: { own: number; by: number; p: number }[];
+  sup: number;
+  inc: number;
+  cards: (Card | Queued | null)[];
+  buy: { k: Kind; why: string; pulse: boolean }[];
+  units: number;
+  sel: number;
+  able: number;
+  aim: Aim;
+  gren: number | null;
+  danger: Danger | null;
 }
-interface End { win: boolean; diff: Diff; t: number; kill: number; lost: number; cap: number }
+interface End {
+  win: boolean;
+  diff: Diff;
+  t: number;
+  kill: number;
+  lost: number;
+  cap: number;
+}
 interface Ui {
-  mode: Mode; diff: Diff; muted: boolean; sfx: boolean; amb: boolean; mus: boolean; gset: Tier | 'auto'; tier: Tier; fps: number; touch: boolean;
-  lost: boolean; hud: HudView | null; msgs: Msg[]; guide: { t: Txt; skip: boolean; tip?: boolean } | null; end: End | null;
+  mode: Mode;
+  diff: Diff;
+  muted: boolean;
+  sfx: boolean;
+  amb: boolean;
+  mus: boolean;
+  gset: Tier | 'auto';
+  tier: Tier;
+  fps: number;
+  touch: boolean;
+  lost: boolean;
+  hud: HudView | null;
+  msgs: Msg[];
+  guide: { t: Txt; skip: boolean; tip?: boolean } | null;
+  end: End | null;
 }
 const savedDiff = store.get<Diff | 'mudah' | 'sulit'>('diff'); // older versions stored Indonesian keys
 const ui = createStore<Ui>(() => ({
-  mode: 'menu', diff: savedDiff === 'mudah' ? 'easy' : savedDiff === 'sulit' ? 'hard' : savedDiff || 'easy', muted: !!store.get('mute'), sfx: store.get('sfx') ?? true, amb: store.get('amb') ?? true, mus: store.get('mus') ?? true, gset: store.get('gfx') || 'auto', tier: 'mid', fps: 0, touch: matchMedia('(pointer:coarse)').matches,
-  lost: false, hud: null, msgs: [], guide: null, end: null,
+  mode: 'menu',
+  diff: savedDiff === 'mudah' ? 'easy' : savedDiff === 'sulit' ? 'hard' : savedDiff || 'easy',
+  muted: !!store.get('mute'),
+  sfx: store.get('sfx') ?? true,
+  amb: store.get('amb') ?? true,
+  mus: store.get('mus') ?? true,
+  gset: store.get('gfx') || 'auto',
+  tier: 'mid',
+  fps: 0,
+  touch: matchMedia('(pointer:coarse)').matches,
+  lost: false,
+  hud: null,
+  msgs: [],
+  guide: null,
+  end: null,
 }));
 
 // --- state shared between modules ---
 // ES modules cannot reassign an imported variable, so everything goes through this object.
 // The LIVE fields live in the `ui` store: assigning app.mode updates React right away
-const LIVE = ['mode', 'diff', 'muted', 'sfx', 'amb', 'mus', 'gset', 'tier', 'fps', 'touch'] as const;
-interface App extends Pick<Ui, typeof LIVE[number]> {
+const LIVE = [
+  'mode',
+  'diff',
+  'muted',
+  'sfx',
+  'amb',
+  'mus',
+  'gset',
+  'tier',
+  'fps',
+  'touch',
+] as const;
+interface App extends Pick<Ui, (typeof LIVE)[number]> {
   // slots: squad id per card, 0 when free. groups: squad ids per number key. box: the selection box being drawn. alert: place of the last message. ptr: the mouse over the battlefield
   // team: change it with setTeam() in world.ts, which also dresses both sides and turns the scenery
-  team: Team; G: Match; sel: Set<number>; aim: Aim; slots: number[]; groups: number[][]; box: [number, number, number, number] | null; alert: Pos | null; ptr: [number, number] | null; step: number; stepT: number; tips: Set<string>; tipEnd: number;
-  acc: number; last: number; shake: number; qual: number; slow: number; warm: number;
+  team: Team;
+  G: Match;
+  sel: Set<number>;
+  aim: Aim;
+  slots: number[];
+  groups: number[][];
+  box: [number, number, number, number] | null;
+  alert: Pos | null;
+  ptr: [number, number] | null;
+  step: number;
+  stepT: number;
+  tips: Set<string>;
+  tipEnd: number;
+  acc: number;
+  last: number;
+  shake: number;
+  qual: number;
+  slow: number;
+  warm: number;
 }
 const app = {
-  team: store.get('team') === 'germany' ? 'germany' : 'america', G: null!, sel: new Set(), aim: '', slots: [], groups: [], box: null, alert: null, ptr: null,
-  step: -1, stepT: 0, tips: new Set(), tipEnd: 0, // guide
-  acc: 0, last: 0, shake: 0, qual: 1, slow: 1 / 50, warm: 0, // main loop
+  team: store.get('team') === 'germany' ? 'germany' : 'america',
+  G: null!,
+  sel: new Set(),
+  aim: '',
+  slots: [],
+  groups: [],
+  box: null,
+  alert: null,
+  ptr: null,
+  step: -1,
+  stepT: 0,
+  tips: new Set(),
+  tipEnd: 0, // guide
+  acc: 0,
+  last: 0,
+  shake: 0,
+  qual: 1,
+  slow: 1 / 50,
+  warm: 0, // main loop
 } as unknown as App;
-for (const k of LIVE) Object.defineProperty(app, k, { get: () => ui.getState()[k], set: v => ui.setState({ [k]: v }) });
+for (const k of LIVE)
+  Object.defineProperty(app, k, {
+    get: () => ui.getState()[k],
+    set: (v) => ui.setState({ [k]: v }),
+  });
 
 export { app, store, ui };
 export type { Card, Danger, End, HudView, Mode, Msg, Queued, Stat, Team, Tier, Txt };

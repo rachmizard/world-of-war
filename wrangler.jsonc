@@ -9,5 +9,5 @@
   // Produksi hanya di domain sendiri; workers.dev khusus URL pratinjau
   "workers_dev": false,
   "preview_urls": true,
-  "previews": {}
+  "previews": {},
 }

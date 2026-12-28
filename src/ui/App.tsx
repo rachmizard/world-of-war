@@ -6,9 +6,20 @@ import { Hud } from './Hud.tsx';
 import { Menu } from './Menu.tsx';
 
 function App() {
-  const mode = useStore(ui, s => s.mode), lost = useStore(ui, s => s.lost);
-  return <>{mode !== 'menu' && !lost && <Hud />}{(mode !== 'play' || lost) && <Menu />}</>;
+  const mode = useStore(ui, (s) => s.mode),
+    lost = useStore(ui, (s) => s.lost);
+  return (
+    <>
+      {mode !== 'menu' && !lost && <Hud />}
+      {(mode !== 'play' || lost) && <Menu />}
+    </>
+  );
 }
-const mountUi = () => createRoot(document.getElementById('ui')!).render(<StrictMode><App /></StrictMode>);
+const mountUi = () =>
+  createRoot(document.getElementById('ui')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
 
 export { mountUi };

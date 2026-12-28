@@ -6,67 +6,304 @@ import { float, view, vis } from './fx.ts';
 import { ground, look, ov, scr, vh, vw } from './camera.ts';
 import { letters } from './overlay.ts';
 import { mine } from './steps.ts';
-import { aimGo, aimGren, back, hud, lastAlert, order, pickAll, recall, retreat, save, stop, toss } from './hud.ts';
+import {
+  aimGo,
+  aimGren,
+  back,
+  hud,
+  lastAlert,
+  order,
+  pickAll,
+  recall,
+  retreat,
+  save,
+  stop,
+  toss,
+} from './hud.ts';
 
 // --- battlefield: what is under the pointer ---
-let lt = 0, lid = 0;
-function under(x: number, y: number) { let hit: Unit | null = null, m = 32; for (const u of app.G.units) { if (!vis(u)) continue; const v = view.get(u.id); if (!v) continue; const [bx, by] = scr(v.x, .8, v.z), d = Math.min(v.sx === undefined ? 99 : hyp(v.sx - x, v.sy! - y), hyp(bx - x, by - y)) + (u.s ? 0 : app.sel.has(u.id) ? 6 : 0); if (d < m) { m = d; hit = u; } } return hit; }
+let lt = 0,
+  lid = 0;
+function under(x: number, y: number) {
+  let hit: Unit | null = null,
+    m = 32;
+  for (const u of app.G.units) {
+    if (!vis(u)) continue;
+    const v = view.get(u.id);
+    if (!v) continue;
+    const [bx, by] = scr(v.x, 0.8, v.z),
+      d =
+        Math.min(v.sx === undefined ? 99 : hyp(v.sx - x, v.sy! - y), hyp(bx - x, by - y)) +
+        (u.s ? 0 : app.sel.has(u.id) ? 6 : 0);
+    if (d < m) {
+      m = d;
+      hit = u;
+    }
+  }
+  return hit;
+}
 // What is meant at x, y: a point by its letter, else a squad and the ground
-function aimAt(x: number, y: number) { const i = letters.findIndex(l => l && hyp(l[0] - x, l[1] - y) < 22); return i < 0 ? { p: ground(x, y), hit: under(x, y) } : { p: C.points[i] as Pos, hit: null }; }
+function aimAt(x: number, y: number) {
+  const i = letters.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
+  return i < 0 ? { p: ground(x, y), hit: under(x, y) } : { p: C.points[i] as Pos, hit: null };
+}
 // A double click selects every squad of that kind
-function choose(u: Unit) { const now = performance.now(); app.sel = new Set(now - lt < 380 && lid === u.id ? mine(u.k).map(u => u.id) : [u.id]); lt = now; lid = u.id; tone([880], .03); hud(); }
+function choose(u: Unit) {
+  const now = performance.now();
+  app.sel = new Set(now - lt < 380 && lid === u.id ? mine(u.k).map((u) => u.id) : [u.id]);
+  lt = now;
+  lid = u.id;
+  tone([880], 0.03);
+  hud();
+}
 // The click after Granat or Serbu. True when it was used
-function aimed(p: Pos | null, hit: Unit | null) { if (!app.aim) return false; const foe = hit?.s ? hit : null, q = foe ?? p; if (q) { if (app.aim === 'gren') toss(q); else order(q, foe, true); } return true; }
+function aimed(p: Pos | null, hit: Unit | null) {
+  if (!app.aim) return false;
+  const foe = hit?.s ? hit : null,
+    q = foe ?? p;
+  if (q) {
+    if (app.aim === 'gren') toss(q);
+    else order(q, foe, true);
+  }
+  return true;
+}
 // Touch: one tap selects, moves or attacks, depending on what is under the finger
-function tap(x: number, y: number) { if (app.mode !== 'play') return; wake(); const { p, hit } = aimAt(x, y); if (aimed(p, hit)) return; if (hit && !hit.s) choose(hit); else if (hit ?? p) order((hit ?? p)!, hit); }
+function tap(x: number, y: number) {
+  if (app.mode !== 'play') return;
+  wake();
+  const { p, hit } = aimAt(x, y);
+  if (aimed(p, hit)) return;
+  if (hit && !hit.s) choose(hit);
+  else if (hit ?? p) order((hit ?? p)!, hit);
+}
 // Mouse: left selects, right gives orders
-function click(x: number, y: number) { const { p, hit } = aimAt(x, y); if (aimed(p, hit)) return; if (hit && !hit.s) choose(hit); else if (p && app.sel.size) float(hit ? 'Klik kanan untuk menyerang' : 'Klik kanan untuk bergerak', p.x, p.z); }
-function command(x: number, y: number) { if (app.aim) { app.aim = ''; return hud(); } const { p, hit } = aimAt(x, y), foe = hit?.s ? hit : null; if (foe ?? p) order((foe ?? p)!, foe); }
+function click(x: number, y: number) {
+  const { p, hit } = aimAt(x, y);
+  if (aimed(p, hit)) return;
+  if (hit && !hit.s) choose(hit);
+  else if (p && app.sel.size)
+    float(hit ? 'Klik kanan untuk menyerang' : 'Klik kanan untuk bergerak', p.x, p.z);
+}
+function command(x: number, y: number) {
+  if (app.aim) {
+    app.aim = '';
+    return hud();
+  }
+  const { p, hit } = aimAt(x, y),
+    foe = hit?.s ? hit : null;
+  if (foe ?? p) order((foe ?? p)!, foe);
+}
 // A squad reaches on screen from its icon down to its feet. An empty box keeps the selection
 function lasso([x0, y0, x1, y1]: number[]) {
-  const [l, r] = [Math.min(x0, x1), Math.max(x0, x1)], [t, b] = [Math.min(y0, y1), Math.max(y0, y1)], a = mine().filter(u => { const v = view.get(u.id); if (!v) return false; const [x, y] = scr(v.x, 0, v.z), top = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z)[1] - 8; return x >= l && x <= r && y >= t && top <= b; });
-  if (a.length) { app.sel = new Set(a.map(u => u.id)); tone([880], .03); hud(); }
+  const [l, r] = [Math.min(x0, x1), Math.max(x0, x1)],
+    [t, b] = [Math.min(y0, y1), Math.max(y0, y1)],
+    a = mine().filter((u) => {
+      const v = view.get(u.id);
+      if (!v) return false;
+      const [x, y] = scr(v.x, 0, v.z),
+        top = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z)[1] - 8;
+      return x >= l && x <= r && y >= t && top <= b;
+    });
+  if (a.length) {
+    app.sel = new Set(a.map((u) => u.id));
+    tone([880], 0.03);
+    hud();
+  }
 }
 
 // --- pointers ---
-const edge = { x: 0, z: 0 }, EDGE = 8; // edge: direction the mouse pushes the camera at the window edge. EDGE px, inside the margin of the HUD
-addEventListener('pointerdown', e => { const t = e.pointerType !== 'mouse'; if (t !== app.touch) app.touch = t; }, true);
-addEventListener('pointermove', e => { const on = e.pointerType === 'mouse' && !e.buttons, at = (v: number, max: number) => !on ? 0 : v < EDGE ? -1 : v >= max - EDGE ? 1 : 0; edge.x = at(e.clientX, innerWidth); edge.z = at(e.clientY, innerHeight); });
-const still = () => { edge.x = edge.z = 0; }; document.documentElement.addEventListener('pointerleave', still);
-{ const Q = new Map<number, [number, number]>(); let mv = 0, d0 = 0, g0: Pos | null = null, btn = -1, x0 = 0, y0 = 0; // btn: mouse button held down, pressed at x0, y0
-  const pan = (x: number, y: number) => { if (!g0) return; app.shake = 0; look(); const q = ground(x, y); if (q) { cam.x += g0.x - q.x; cam.z += g0.z - q.z; look(); } };
-  const mouse = (e: PointerEvent) => { const x = e.offsetX, y = e.offsetY; app.ptr = [x, y]; if (app.mode !== 'play') { btn = -1; app.box = null; return; }
-    if (e.type === 'pointerdown') { wake(); btn = e.button === 0 && e.ctrlKey ? 2 : e.button; x0 = x; y0 = y; g0 = ground(x, y); if (btn === 2) command(x, y); } // Ctrl+click is a right click on a Mac
-    else if (e.type === 'pointermove') { if (btn === 1) pan(x, y); if (btn === 0 && !app.aim && (app.box || hyp(x - x0, y - y0) > 6)) app.box = [x0, y0, clamp(x, 0, vw), clamp(y, 0, vh)]; }
-    else { const b = app.box, up = btn === 0 && e.type === 'pointerup'; btn = -1; app.box = null; if (up) { if (b) lasso(b); else click(x, y); } } };
-  ov.addEventListener('pointerdown', e => { try { ov.setPointerCapture(e.pointerId); } catch {} if (e.pointerType === 'mouse') return mouse(e); Q.set(e.pointerId, [e.offsetX, e.offsetY]); if (Q.size === 1) { mv = 0; g0 = ground(e.offsetX, e.offsetY); } d0 = 0; });
-  ov.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') return mouse(e); const p = Q.get(e.pointerId); if (!p) return; mv += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]); Q.set(e.pointerId, [e.offsetX, e.offsetY]); if (app.mode !== 'play') return; if (Q.size === 1) { if (mv > 10) pan(e.offsetX, e.offsetY); } else { const [a, b] = [...Q.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if (d0) cam.h *= d0 / d; d0 = d; mv = 99; g0 = null; } });
-  const up = (e: PointerEvent) => { if (e.pointerType === 'mouse') return mouse(e); if (Q.delete(e.pointerId) && !Q.size && mv <= 10 && e.type === 'pointerup') tap(e.offsetX, e.offsetY); d0 = 0; }; ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
-  ov.addEventListener('pointerleave', () => { app.ptr = null; });
-  ov.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); // no autoscroll
-  ov.addEventListener('wheel', e => { e.preventDefault(); cam.h *= e.deltaY > 0 ? 1.1 : .91; }, { passive: false }); }
+const edge = { x: 0, z: 0 },
+  EDGE = 8; // edge: direction the mouse pushes the camera at the window edge. EDGE px, inside the margin of the HUD
+addEventListener(
+  'pointerdown',
+  (e) => {
+    const t = e.pointerType !== 'mouse';
+    if (t !== app.touch) app.touch = t;
+  },
+  true,
+);
+addEventListener('pointermove', (e) => {
+  const on = e.pointerType === 'mouse' && !e.buttons,
+    at = (v: number, max: number) => (!on ? 0 : v < EDGE ? -1 : v >= max - EDGE ? 1 : 0);
+  edge.x = at(e.clientX, innerWidth);
+  edge.z = at(e.clientY, innerHeight);
+});
+const still = () => {
+  edge.x = edge.z = 0;
+};
+document.documentElement.addEventListener('pointerleave', still);
+{
+  const Q = new Map<number, [number, number]>();
+  let mv = 0,
+    d0 = 0,
+    g0: Pos | null = null,
+    btn = -1,
+    x0 = 0,
+    y0 = 0; // btn: mouse button held down, pressed at x0, y0
+  const pan = (x: number, y: number) => {
+    if (!g0) return;
+    app.shake = 0;
+    look();
+    const q = ground(x, y);
+    if (q) {
+      cam.x += g0.x - q.x;
+      cam.z += g0.z - q.z;
+      look();
+    }
+  };
+  const mouse = (e: PointerEvent) => {
+    const x = e.offsetX,
+      y = e.offsetY;
+    app.ptr = [x, y];
+    if (app.mode !== 'play') {
+      btn = -1;
+      app.box = null;
+      return;
+    }
+    if (e.type === 'pointerdown') {
+      wake();
+      btn = e.button === 0 && e.ctrlKey ? 2 : e.button;
+      x0 = x;
+      y0 = y;
+      g0 = ground(x, y);
+      if (btn === 2) command(x, y);
+    } // Ctrl+click is a right click on a Mac
+    else if (e.type === 'pointermove') {
+      if (btn === 1) pan(x, y);
+      if (btn === 0 && !app.aim && (app.box || hyp(x - x0, y - y0) > 6))
+        app.box = [x0, y0, clamp(x, 0, vw), clamp(y, 0, vh)];
+    } else {
+      const b = app.box,
+        up = btn === 0 && e.type === 'pointerup';
+      btn = -1;
+      app.box = null;
+      if (up) {
+        if (b) lasso(b);
+        else click(x, y);
+      }
+    }
+  };
+  ov.addEventListener('pointerdown', (e) => {
+    try {
+      ov.setPointerCapture(e.pointerId);
+    } catch {}
+    if (e.pointerType === 'mouse') return mouse(e);
+    Q.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (Q.size === 1) {
+      mv = 0;
+      g0 = ground(e.offsetX, e.offsetY);
+    }
+    d0 = 0;
+  });
+  ov.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') return mouse(e);
+    const p = Q.get(e.pointerId);
+    if (!p) return;
+    mv += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]);
+    Q.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (app.mode !== 'play') return;
+    if (Q.size === 1) {
+      if (mv > 10) pan(e.offsetX, e.offsetY);
+    } else {
+      const [a, b] = [...Q.values()],
+        d = hyp(a[0] - b[0], a[1] - b[1]);
+      if (d0) cam.h *= d0 / d;
+      d0 = d;
+      mv = 99;
+      g0 = null;
+    }
+  });
+  const up = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return mouse(e);
+    if (Q.delete(e.pointerId) && !Q.size && mv <= 10 && e.type === 'pointerup')
+      tap(e.offsetX, e.offsetY);
+    d0 = 0;
+  };
+  ov.addEventListener('pointerup', up);
+  ov.addEventListener('pointercancel', up);
+  ov.addEventListener('pointerleave', () => {
+    app.ptr = null;
+  });
+  ov.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault();
+  }); // no autoscroll
+  ov.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      cam.h *= e.deltaY > 0 ? 1.1 : 0.91;
+    },
+    { passive: false },
+  );
+}
 
 // --- keyboard ---
 // W, A, S, D and the arrows move the camera (loop.ts), so no order may use them. Z, X, C: points A, B, C
-const keys = new Set<string>(), POINT = 'zxc';
-const KEY: Record<string, () => void> = { e: aimGo, f: stop, g: aimGren, r: retreat, q: pickAll, ' ': lastAlert, escape() { if (app.aim || app.sel.size) back(); else app.mode = 'pause'; } }; // pause() lives in menu.ts, after this module
-addEventListener('keydown', e => {
-  if (app.mode !== 'play' || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0), i = POINT.indexOf(k); // e.code, because Shift+1 types "!"
-  if (n) { e.preventDefault(); if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n); return; }
-  if (e.ctrlKey) { if ('asdefg'.includes(k)) e.preventDefault(); return; } // no save, bookmark or find window over the match
-  keys.add(k); if (e.repeat) return;
-  if (k === ' ') { if ((e.target as Element).closest?.('button')) return; e.preventDefault(); } // Space presses a focused button
-  if (i >= 0) order(C.points[i], null, app.aim === 'go'); else if (Object.hasOwn(KEY, k)) KEY[k]();
+const keys = new Set<string>(),
+  POINT = 'zxc';
+const KEY: Record<string, () => void> = {
+  e: aimGo,
+  f: stop,
+  g: aimGren,
+  r: retreat,
+  q: pickAll,
+  ' ': lastAlert,
+  escape() {
+    if (app.aim || app.sel.size) back();
+    else app.mode = 'pause';
+  },
+}; // pause() lives in menu.ts, after this module
+addEventListener('keydown', (e) => {
+  if (app.mode !== 'play' || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(),
+    n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0),
+    i = POINT.indexOf(k); // e.code, because Shift+1 types "!"
+  if (n) {
+    e.preventDefault();
+    if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n);
+    return;
+  }
+  if (e.ctrlKey) {
+    if ('asdefg'.includes(k)) e.preventDefault();
+    return;
+  } // no save, bookmark or find window over the match
+  keys.add(k);
+  if (e.repeat) return;
+  if (k === ' ') {
+    if ((e.target as Element).closest?.('button')) return;
+    e.preventDefault();
+  } // Space presses a focused button
+  if (i >= 0) order(C.points[i], null, app.aim === 'go');
+  else if (Object.hasOwn(KEY, k)) KEY[k]();
 });
-addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); still(); });
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => {
+  keys.clear();
+  still();
+});
 
 // --- the browser stays out of the match ---
 // touch-action in style.css stops zooming by touch. Safari on iOS also needs these: a pinch has its own events, and a double tap opens the text loupe
-for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-document.addEventListener('touchstart', e => { if (e.cancelable && !(e.target as Element).closest('button, #menu')) e.preventDefault(); }, { passive: false }); // pointer events still arrive
-document.addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false }); // Ctrl+scroll, or a pinch on a trackpad
+for (const t of ['gesturestart', 'gesturechange'])
+  document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.cancelable && !(e.target as Element).closest('button, #menu')) e.preventDefault();
+  },
+  { passive: false },
+); // pointer events still arrive
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  },
+  { passive: false },
+); // Ctrl+scroll, or a pinch on a trackpad
 // Ctrl+W cannot be blocked and W moves the camera, so ask before a running match is lost
-addEventListener('beforeunload', e => { if (app.mode === 'play' && !ui.getState().lost) e.preventDefault(); });
+addEventListener('beforeunload', (e) => {
+  if (app.mode === 'play' && !ui.getState().lost) e.preventDefault();
+});
 
 export { edge, keys };

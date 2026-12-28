@@ -4,16 +4,63 @@ import { TAU, clamp, hyp, lerp, ren, scene } from './core.ts';
 // ===== GRAPHICS ENGINE =====
 // Graphics tiers. sq shadows, ao/fog sample counts, refl reflection scale, bloom level count
 const QS = {
-  low:  { n: 'Ringan', pr: 1,    sh: 1024, sq: 0, tri: 0, msaa: 0, ao: 0,  fog: 0,  refl: 0,   every: 1, bloom: 3, grass: 1500 },
-  mid:  { n: 'Sedang', pr: 1.5,  sh: 1536, sq: 1, tri: 0, msaa: 0, ao: 6,  fog: 7,  refl: .4,  every: 2, bloom: 4, grass: 5000 },
-  high: { n: 'Tinggi', pr: 2,    sh: 2048, sq: 2, tri: 1, msaa: 1, ao: 11, fog: 14, refl: .6,  every: 1, bloom: 5, grass: 15000 },
+  low: {
+    n: 'Ringan',
+    pr: 1,
+    sh: 1024,
+    sq: 0,
+    tri: 0,
+    msaa: 0,
+    ao: 0,
+    fog: 0,
+    refl: 0,
+    every: 1,
+    bloom: 3,
+    grass: 1500,
+  },
+  mid: {
+    n: 'Sedang',
+    pr: 1.5,
+    sh: 1536,
+    sq: 1,
+    tri: 0,
+    msaa: 0,
+    ao: 6,
+    fog: 7,
+    refl: 0.4,
+    every: 2,
+    bloom: 4,
+    grass: 5000,
+  },
+  high: {
+    n: 'Tinggi',
+    pr: 2,
+    sh: 2048,
+    sq: 2,
+    tri: 1,
+    msaa: 1,
+    ao: 11,
+    fog: 14,
+    refl: 0.6,
+    every: 1,
+    bloom: 5,
+    grass: 15000,
+  },
 };
-const WY = -.45, SUN = new T.Vector3(-.62, .6, -.4).normalize(), SUNC = new T.Color(1, .9, .77);
-const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const WY = -0.45,
+  SUN = new T.Vector3(-0.62, 0.6, -0.4).normalize(),
+  SUNC = new T.Color(1, 0.9, 0.77);
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 // --- procedural noise in GLSL ---
-const SST = 'float sst(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}\n';
-const NOISE = SST + `
+const SST =
+  'float sst(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}\n';
+const NOISE =
+  SST +
+  `
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s/.9375;}
@@ -25,8 +72,14 @@ float caus(vec2 p,float t){float c=0.;mat2 r=mat2(.8,.6,-.6,.8);vec2 q=p;for(int
 
 // --- soft sun shadows: blurrier farther from the object (PCSS) ---
 {
-  let s = T.ShaderChunk.shadowmap_pars_fragment; const a = s.indexOf('float getShadow('), b = s.indexOf('if ( frustumTest ) {', a), c = s.indexOf('return mix( 1.0, shadow, shadowIntensity );', b);
-  if (Math.min(a, b, c) < 0) throw new Error('Three.js changed its shadow shader'); s = s.slice(0, a) + `
+  let s = T.ShaderChunk.shadowmap_pars_fragment;
+  const a = s.indexOf('float getShadow('),
+    b = s.indexOf('if ( frustumTest ) {', a),
+    c = s.indexOf('return mix( 1.0, shadow, shadowIntensity );', b);
+  if (Math.min(a, b, c) < 0) throw new Error('Three.js changed its shadow shader');
+  s =
+    s.slice(0, a) +
+    `
 #ifndef SQ
 #define SQ 1
 #endif
@@ -39,41 +92,189 @@ float pcss(sampler2D m,vec3 c,float u){
   for(int i=0;i<PC;i++){float r=sqrt((float(i)+.5)/float(PC)),t=float(i)*2.39996+a+1.7;s+=step(c.z,unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*r*w)));}
   return s/float(PC);
 }
-` + s.slice(a, b) + 'if ( frustumTest ) { shadow = pcss( shadowMap, shadowCoord.xyz, shadowRadius );\n}\n' + s.slice(c);
+` +
+    s.slice(a, b) +
+    'if ( frustumTest ) { shadow = pcss( shadowMap, shadowCoord.xyz, shadowRadius );\n}\n' +
+    s.slice(c);
   T.ShaderChunk.shadowmap_pars_fragment = s;
 }
 
 // --- procedural detail textures: normal (RG), roughness (B), cavity (A) ---
 // layers: 0 grass, 1 soil, 2 sand, 3 stone, 4 metal, 5 cloth, 6 wood, 7 leaf, 8 water, 9 roof tile. LSC is the scale of each layer
-const LSC = [.42, .3, .22, .4, .55, 1.5, .7, 1.1, .12, .62];
+const LSC = [0.42, 0.3, 0.22, 0.4, 0.55, 1.5, 0.7, 1.1, 0.12, 0.62];
 const detail = (() => {
-  const N = 256, L = 10, out = new Uint8Array(N * N * 4 * L), H = new Float32Array(N * N), Q = new Float32Array(N * N);
-  const hs = (x: number, y: number, s: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
-  const tn = (u: number, v: number, px: number, py: number, s: number) => { const x = u * px, y = v * py, i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const a = i % px, b = (i + 1) % px, c = j % py, d = (j + 1) % py; return lerp(lerp(hs(a, c, s), hs(b, c, s), f), lerp(hs(a, d, s), hs(b, d, s), f), g); };
-  const fbm = (u: number, v: number, p: number, s: number, o = 4) => { let r = 0, a = .5, t = 0; for (let i = 0; i < o; i++) { r += a * tn(u, v, p, p, s + i); t += a; a *= .5; p *= 2; } return r / t; };
-  const worley = (u: number, v: number, p: number, s: number) => { const x = u * p, y = v * p, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9; for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const cx = i + dx, cy = j + dy, wx = (cx + p) % p, wy = (cy + p) % p, d = hyp(cx + hs(wx, wy, s) - x, cy + hs(wx, wy, s + 9) - y); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return [a, b]; };
+  const N = 256,
+    L = 10,
+    out = new Uint8Array(N * N * 4 * L),
+    H = new Float32Array(N * N),
+    Q = new Float32Array(N * N);
+  const hs = (x: number, y: number, s: number) => {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const tn = (u: number, v: number, px: number, py: number, s: number) => {
+    const x = u * px,
+      y = v * py,
+      i = Math.floor(x),
+      j = Math.floor(y);
+    let f = x - i,
+      g = y - j;
+    f = f * f * (3 - 2 * f);
+    g = g * g * (3 - 2 * g);
+    const a = i % px,
+      b = (i + 1) % px,
+      c = j % py,
+      d = (j + 1) % py;
+    return lerp(lerp(hs(a, c, s), hs(b, c, s), f), lerp(hs(a, d, s), hs(b, d, s), f), g);
+  };
+  const fbm = (u: number, v: number, p: number, s: number, o = 4) => {
+    let r = 0,
+      a = 0.5,
+      t = 0;
+    for (let i = 0; i < o; i++) {
+      r += a * tn(u, v, p, p, s + i);
+      t += a;
+      a *= 0.5;
+      p *= 2;
+    }
+    return r / t;
+  };
+  const worley = (u: number, v: number, p: number, s: number) => {
+    const x = u * p,
+      y = v * p,
+      i = Math.floor(x),
+      j = Math.floor(y);
+    let a = 9,
+      b = 9;
+    for (let dy = -1; dy < 2; dy++)
+      for (let dx = -1; dx < 2; dx++) {
+        const cx = i + dx,
+          cy = j + dy,
+          wx = (cx + p) % p,
+          wy = (cy + p) % p,
+          d = hyp(cx + hs(wx, wy, s) - x, cy + hs(wx, wy, s + 9) - y);
+        if (d < a) {
+          b = a;
+          a = d;
+        } else if (d < b) b = d;
+      }
+    return [a, b];
+  };
   // each layer: [height 0..1, roughness 0..1]
   const F: ((u: number, v: number) => [number, number])[] = [
-    (u, v) => { const h = fbm(u, v, 24, 1, 3) * .6 + tn(u, v, 90, 34, 5) * .4; return [h, .62 - h * .2]; },
-    (u, v) => { const w = worley(u, v, 26, 11), p = smooth(.34, .08, w[0]) * smooth(.45, .75, tn(u, v, 11, 11, 3)); const h = fbm(u, v, 7, 13, 6) * .94 + p * .06; return [h * .9 + tn(u, v, 120, 120, 17) * .1, .66 - p * .1]; },
-    (u, v) => { const k = fbm(u, v, 5, 21, 3), h = .5 + .5 * Math.sin((v * 13 + k * 2.2) * TAU); return [h * .26 + fbm(u, v, 6, 26, 3) * .45 + fbm(u, v, 64, 24, 2) * .3, .62]; },
-    (u, v) => { const w = worley(u, v, 6, 31), c = smooth(.0, .07, w[1] - w[0]), h = fbm(u, v, 8, 33, 5); return [h * .7 * (.55 + .45 * c) + .22 * c, .45 + h * .3]; },
-    (u, v) => { const d = fbm(u, v, 4, 41, 2), c = smooth(.60, .68, fbm(u, v, 14, 43, 4)), sc = smooth(.90, .97, tn(u, v, 7, 150, 47)) * smooth(.5, .7, tn(u, v, 9, 9, 48)); return [.62 + d * .22 - c * .28 - sc * .16 + tn(u, v, 128, 128, 49) * .035, .42 + c * .38 + d * .16 - sc * .25]; },
-    (u, v) => { const a = Math.sin(u * TAU * 42) * Math.sin(v * TAU * 42), f = fbm(u, v, 4, 51, 3); return [.45 + a * .16 + f * .55 - .2, .55 + a * .1]; },
-    (u, v) => { const f = tn(u + .04 * tn(u, v, 4, 4, 60), v, 46, 5, 61), g = tn(u, v, 100, 9, 62); return [f * .6 + g * .4, .4 + f * .4]; },
-    (u, v) => { const a = Math.abs((u * 4 % 1) - .5) * 2, b = Math.abs(((v * 14 + a * 2.2) % 1) - .5) * 2; return [.5 + smooth(.8, 1, a) * .4 + smooth(.72, 1, b) * .16 + fbm(u, v, 16, 71, 2) * .12, .36 + b * .16]; },
-    (u, v) => { const h = fbm(u, v, 5, 81, 4); return [1 - Math.abs(h * 2 - 1), .5]; },
-    (u, v) => { const r = v * 8, k = Math.floor(r), x = u * 6 + (k % 2) * .5, fx = x - Math.floor(x), fy = r - k, e = Math.min(smooth(0, .07, fx), smooth(1, .93, fx)) * smooth(0, .14, fy); return [e * (.55 + .3 * (1 - fy)) + fbm(u, v, 24, 91, 3) * .2, .5 + hs(Math.floor(x) % 6, k, 92) * .25]; },
-  ], ST = [2.6, 3.2, 1.5, 3.4, 2.2, 1.5, 2.6, 1.6, 2.6, 3.4];
+      (u, v) => {
+        const h = fbm(u, v, 24, 1, 3) * 0.6 + tn(u, v, 90, 34, 5) * 0.4;
+        return [h, 0.62 - h * 0.2];
+      },
+      (u, v) => {
+        const w = worley(u, v, 26, 11),
+          p = smooth(0.34, 0.08, w[0]) * smooth(0.45, 0.75, tn(u, v, 11, 11, 3));
+        const h = fbm(u, v, 7, 13, 6) * 0.94 + p * 0.06;
+        return [h * 0.9 + tn(u, v, 120, 120, 17) * 0.1, 0.66 - p * 0.1];
+      },
+      (u, v) => {
+        const k = fbm(u, v, 5, 21, 3),
+          h = 0.5 + 0.5 * Math.sin((v * 13 + k * 2.2) * TAU);
+        return [h * 0.26 + fbm(u, v, 6, 26, 3) * 0.45 + fbm(u, v, 64, 24, 2) * 0.3, 0.62];
+      },
+      (u, v) => {
+        const w = worley(u, v, 6, 31),
+          c = smooth(0.0, 0.07, w[1] - w[0]),
+          h = fbm(u, v, 8, 33, 5);
+        return [h * 0.7 * (0.55 + 0.45 * c) + 0.22 * c, 0.45 + h * 0.3];
+      },
+      (u, v) => {
+        const d = fbm(u, v, 4, 41, 2),
+          c = smooth(0.6, 0.68, fbm(u, v, 14, 43, 4)),
+          sc = smooth(0.9, 0.97, tn(u, v, 7, 150, 47)) * smooth(0.5, 0.7, tn(u, v, 9, 9, 48));
+        return [
+          0.62 + d * 0.22 - c * 0.28 - sc * 0.16 + tn(u, v, 128, 128, 49) * 0.035,
+          0.42 + c * 0.38 + d * 0.16 - sc * 0.25,
+        ];
+      },
+      (u, v) => {
+        const a = Math.sin(u * TAU * 42) * Math.sin(v * TAU * 42),
+          f = fbm(u, v, 4, 51, 3);
+        return [0.45 + a * 0.16 + f * 0.55 - 0.2, 0.55 + a * 0.1];
+      },
+      (u, v) => {
+        const f = tn(u + 0.04 * tn(u, v, 4, 4, 60), v, 46, 5, 61),
+          g = tn(u, v, 100, 9, 62);
+        return [f * 0.6 + g * 0.4, 0.4 + f * 0.4];
+      },
+      (u, v) => {
+        const a = Math.abs(((u * 4) % 1) - 0.5) * 2,
+          b = Math.abs(((v * 14 + a * 2.2) % 1) - 0.5) * 2;
+        return [
+          0.5 + smooth(0.8, 1, a) * 0.4 + smooth(0.72, 1, b) * 0.16 + fbm(u, v, 16, 71, 2) * 0.12,
+          0.36 + b * 0.16,
+        ];
+      },
+      (u, v) => {
+        const h = fbm(u, v, 5, 81, 4);
+        return [1 - Math.abs(h * 2 - 1), 0.5];
+      },
+      (u, v) => {
+        const r = v * 8,
+          k = Math.floor(r),
+          x = u * 6 + (k % 2) * 0.5,
+          fx = x - Math.floor(x),
+          fy = r - k,
+          e = Math.min(smooth(0, 0.07, fx), smooth(1, 0.93, fx)) * smooth(0, 0.14, fy);
+        return [
+          e * (0.55 + 0.3 * (1 - fy)) + fbm(u, v, 24, 91, 3) * 0.2,
+          0.5 + hs(Math.floor(x) % 6, k, 92) * 0.25,
+        ];
+      },
+    ],
+    ST = [2.6, 3.2, 1.5, 3.4, 2.2, 1.5, 2.6, 1.6, 2.6, 3.4];
   for (let l = 0; l < L; l++) {
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [h, r] = F[l](x / N, y / N); H[x + y * N] = h; Q[x + y * N] = r; }
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const g = (a: number, b: number) => H[((a + N) % N) + ((b + N) % N) * N], dx = (g(x - 1, y) - g(x + 1, y)) * ST[l] * 2, dy = (g(x, y - 1) - g(x, y + 1)) * ST[l] * 2, q = 1 / Math.sqrt(dx * dx + dy * dy + 1), o = (x + y * N + l * N * N) * 4; out[o] = (dx * q * .5 + .5) * 255; out[o + 1] = (dy * q * .5 + .5) * 255; out[o + 2] = clamp(Q[x + y * N], 0, 1) * 255; out[o + 3] = clamp(H[x + y * N], 0, 1) * 255; }
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const [h, r] = F[l](x / N, y / N);
+        H[x + y * N] = h;
+        Q[x + y * N] = r;
+      }
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const g = (a: number, b: number) => H[((a + N) % N) + ((b + N) % N) * N],
+          dx = (g(x - 1, y) - g(x + 1, y)) * ST[l] * 2,
+          dy = (g(x, y - 1) - g(x, y + 1)) * ST[l] * 2,
+          q = 1 / Math.sqrt(dx * dx + dy * dy + 1),
+          o = (x + y * N + l * N * N) * 4;
+        out[o] = (dx * q * 0.5 + 0.5) * 255;
+        out[o + 1] = (dy * q * 0.5 + 0.5) * 255;
+        out[o + 2] = clamp(Q[x + y * N], 0, 1) * 255;
+        out[o + 3] = clamp(H[x + y * N], 0, 1) * 255;
+      }
   }
-  const t = new T.DataArrayTexture(out, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new T.DataArrayTexture(out, N, N, L);
+  t.format = T.RGBAFormat;
+  t.type = T.UnsignedByteType;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.magFilter = T.LinearFilter;
+  t.minFilter = T.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
 })();
 
 // shared uniforms
-const UU: Record<string, T.IUniform> = { uT: { value: 0 }, uDet: { value: detail }, uSc: { value: LSC }, uFl: { value: [new T.Vector4(), new T.Vector4()] }, uSunC: { value: SUNC.clone().multiplyScalar(3.1) }, uMask: { value: null }, uStamp: { value: null }, uRefl: { value: null }, uRM: { value: new T.Matrix4() }, uRon: { value: 0 }, uTurn: { value: 1 } };
+const UU: Record<string, T.IUniform> = {
+  uT: { value: 0 },
+  uDet: { value: detail },
+  uSc: { value: LSC },
+  uFl: { value: [new T.Vector4(), new T.Vector4()] },
+  uSunC: { value: SUNC.clone().multiplyScalar(3.1) },
+  uMask: { value: null },
+  uStamp: { value: null },
+  uRefl: { value: null },
+  uRM: { value: new T.Matrix4() },
+  uRon: { value: 0 },
+  uTurn: { value: 1 },
+};
 type StdMat = T.MeshStandardMaterial & { defines: Record<string, unknown> }; // the typings leave out defines
 const mats: StdMat[] = []; // materials that change with the graphics tier
 const FRAG0 = `
@@ -93,13 +294,37 @@ const LIT = `
   for(int i=0;i<2;i++){vec3 d=uFl[i].xyz-vWP;float a=uFl[i].w/(1.+dot(d,d)*.22);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.52,.18)*a*(.25+.75*saturate(dot(nW,normalize(d))));}
 }`;
 // general material: texture layer, roughness, metalness and SSS come from each model vertex
-interface UberOpt { two?: number; env?: number; rim?: number; wind?: number; sss?: number; mud?: number; rust?: number }
+interface UberOpt {
+  two?: number;
+  env?: number;
+  rim?: number;
+  wind?: number;
+  sss?: number;
+  mud?: number;
+  rust?: number;
+}
 function uber(o: UberOpt = {}) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.two ? T.DoubleSide : T.FrontSide, envMap: scene.environment, envMapIntensity: o.env ?? .85 }) as StdMat; if (o.two) m.shadowSide = T.DoubleSide;
-  Object.assign(m.defines, { RIM: (o.rim ?? .1).toFixed(3) }); if (o.wind) m.defines.WIND = 1; if (o.sss !== 0) m.defines.SSS = 'vM.w'; if (o.mud) m.defines.MUD = 1; m.defines.RUST = (o.rust ?? .7).toFixed(2);
-  m.onBeforeCompile = s => {
+  const m = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    side: o.two ? T.DoubleSide : T.FrontSide,
+    envMap: scene.environment,
+    envMapIntensity: o.env ?? 0.85,
+  }) as StdMat;
+  if (o.two) m.shadowSide = T.DoubleSide;
+  Object.assign(m.defines, { RIM: (o.rim ?? 0.1).toFixed(3) });
+  if (o.wind) m.defines.WIND = 1;
+  if (o.sss !== 0) m.defines.SSS = 'vM.w';
+  if (o.mud) m.defines.MUD = 1;
+  m.defines.RUST = (o.rust ?? 0.7).toFixed(2);
+  m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, UU);
-    s.vertexShader = 'attribute vec4 aM;attribute vec2 aN;varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON,vWP;varying mat3 vNM;uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader =
+      'attribute vec4 aM;attribute vec2 aN;varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON,vWP;varying mat3 vNM;uniform float uT;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
       vM=aM;vE=aN;vON=objectNormal;mat3 iM=mat3(1.);vec3 ip=vec3(0.);float is=1.;
       #ifdef USE_INSTANCING
       iM=mat3(instanceMatrix);ip=instanceMatrix[3].xyz;is=length(iM[0]);
@@ -109,9 +334,18 @@ function uber(o: UberOpt = {}) {
       vec3 wp=iM*position+ip;float g=sin(uT*1.2+ip.x*.21+ip.z*.17)*.55+sin(uT*3.1+wp.x*.9+wp.z*.8)*.22+.3;
       transformed+=transpose(iM)*vec3(g,-abs(g)*.18,g*.4)*aN.y/(is*is);
       #endif
-      vNM=normalMatrix*iM/is;vWP=(modelMatrix*vec4(iM*transformed+ip,1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON;varying mat3 vNM;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      vNM=normalMatrix*iM/is;vWP=(modelMatrix*vec4(iM*transformed+ip,1.)).xyz;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\n' +
+          FRAG0 +
+          'varying vec4 vM;varying vec2 vE;varying vec3 vOP,vON;varying mat3 vNM;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
       vec4 dt;vec3 dn;float rgh,mtl=vM.z;{
         float L=floor(vM.x+.5);vec3 bw=pow(abs(normalize(vON)),vec3(5.));bw/=dot(bw,vec3(1.));vec3 q=vOP*uSc[int(L)];
         #ifdef TRI
@@ -126,25 +360,55 @@ function uber(o: UberOpt = {}) {
         #ifdef MUD
         float md=sst(1.05,.05,vOP.y+(g-.5)*1.1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.1,.055)*(.7+.6*g),md*.72);rgh=mix(rgh,.92,md*.7);mtl*=1.-md*.8;
         #endif
-      }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mtl;')
-      .replace('#include <normal_fragment_maps>', 'normal=normalize(vNM*(normalize(vON)+dn*.85))*faceDirection;')
-      .replace('#include <aomap_fragment>', LIT + `
+      }`,
+      )
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mtl;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        'normal=normalize(vNM*(normalize(vON)+dn*.85))*faceDirection;',
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        LIT +
+          `
       { float oc=vE.x*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc*oc; }
       #ifndef WIND
       totalEmissiveRadiance+=vColor*vE.y;
-      #endif`);
+      #endif`,
+      );
   };
-  m.customProgramCacheKey = () => 'uber' + JSON.stringify(o); mats.push(m); return m;
+  m.customProgramCacheKey = () => 'uber' + JSON.stringify(o);
+  mats.push(m);
+  return m;
 }
 // ground: grass, soil and sand mixed by noise, then wetness and caustics near water
 function groundMat() {
-  const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: scene.environment, envMapIntensity: .75 }) as StdMat; m.defines.RIM = '.02';
-  m.onBeforeCompile = s => {
+  const m = new T.MeshStandardMaterial({
+    roughness: 1,
+    metalness: 0,
+    envMap: scene.environment,
+    envMapIntensity: 0.75,
+  }) as StdMat;
+  m.defines.RIM = '.02';
+  m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, UU);
-    s.vertexShader = 'varying vec3 vWP;varying mat3 vNM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;')
-      .replace('#include <color_fragment>', `
+    s.vertexShader =
+      'varying vec3 vWP;varying mat3 vNM;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;',
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\n' +
+          FRAG0 +
+          'varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `
       // p is the place in the scenery, which is turned around for Germany. Stamps stay in the world
       vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+55.)/110.,(75.-p.y)/150.));vec4 st=vec4(0.);if(abs(sp.x)<30.&&abs(sp.y)<44.)st=texture2D(uStamp,vec2((sp.x+30.)/60.,(44.-sp.y)/88.));
       vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
@@ -159,14 +423,25 @@ function groundMat() {
       float tr=st.g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.032,.018),tr*.82);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.015,.012)*(.6+dd.a),clamp(st.r*(.55+.7*n2),0.,1.)*.92);
       float rgh=clamp(.86+(dt.b-.5)*.5,.3,1.),wet=sst(.34,.02,wd+(dt.a-.5)*.14);
-      diffuseColor.rgb*=mix(1.,.40,wet);rgh=mix(rgh,.16,wet*wet);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;')
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;dn*=uTurn;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}')
-      .replace('#include <aomap_fragment>', LIT + `
+      diffuseColor.rgb*=mix(1.,.40,wet);rgh=mix(rgh,.16,wet*wet);`,
+      )
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;')
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;dn*=uTurn;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}',
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        LIT +
+          `
       { float oc=(1.-mk.b)*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc;reflectedLight.directDiffuse*=mix(1.,oc,.35);
-        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`);
+        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`,
+      );
   };
-  m.customProgramCacheKey = () => 'ground'; mats.push(m); return m;
+  m.customProgramCacheKey = () => 'ground';
+  mats.push(m);
+  return m;
 }
 
 // --- sky: used for reflections and ambient light ---
@@ -174,12 +449,36 @@ const SKYF = `
 vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(.84,.87,.90),vec3(.34,.50,.73),pow(sst(0.,.75,h),.55));vec3 s=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float k=max(dot(d,s),0.);
   c+=vec3(1.,.84,.62)*(pow(k,6.)*.3+pow(k,60.)*1.1);vec2 q=d.xz/(h+.18)*1.4+t*.012;float n=sst(.46,.78,fb(q));c=mix(c,mix(vec3(.64,.68,.73),vec3(1.34,1.28,1.18),pow(k,2.)*.7+.3),n*.85*sst(.02,.2,h));return d.y<0.?mix(c,vec3(.14,.16,.11),sst(0.,-.15,d.y)):c;}
 `;
-const skyM = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uT: UU.uT }, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vD;uniform float uT;${NOISE}${SKYF}void main(){gl_FragColor=vec4(sky(normalize(vD),uT),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}` }));
-skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = new T.PMREMGenerator(ren); scene.environment = g.fromScene(e, 0, .1, 900).texture; g.dispose(); }
+const skyM = new T.Mesh(
+  new T.SphereGeometry(330, 24, 16),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: { uT: UU.uT },
+    vertexShader:
+      'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vD;uniform float uT;${NOISE}${SKYF}void main(){gl_FragColor=vec4(sky(normalize(vD),uT),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}`,
+  }),
+);
+skyM.frustumCulled = false;
+{
+  const e = new T.Scene();
+  e.add(skyM);
+  const g = new T.PMREMGenerator(ren);
+  scene.environment = g.fromScene(e, 0, 0.1, 900).texture;
+  g.dispose();
+}
 
 // --- water: Fresnel, planar reflection, depth absorption, foam ---
-const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
-  vertexShader: 'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+const waterMat = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.CustomBlending,
+  blendSrc: T.OneFactor,
+  blendDst: T.OneMinusSrcAlphaFactor,
+  uniforms: UU,
+  vertexShader:
+    'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
   fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon,uTurn;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
   void main(){ if(vD<=0.)discard;vec2 p=vWP.xz*uTurn;float sea=sst(36.,42.,p.y);
     vec2 a=texture(uDet,vec3(p*.10+vec2(uT*.018,-uT*.03),8.)).rg*2.-1.,b=texture(uDet,vec3(p*.27+vec2(-uT*.035,-uT*.022),8.)).rg*2.-1.,c=texture(uDet,vec3(p*.8+uT*.05,8.)).rg*2.-1.;
@@ -190,25 +489,130 @@ const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, bl
     float ab=1.-exp(-vD*mix(1.5,1.35,sea));vec3 body=mix(vec3(.050,.040,.022),mix(vec3(.055,.16,.165),vec3(.012,.062,.088),sst(.3,3.,vD)),sea);
     float wv=sin(p.y*1.15-uT*.9+fb(p*.16)*7.)*.5+.5,fn=fb(p*2.3+uT*.12),fo=sea*(sst(.20,.0,vD+(fn-.5)*.22-wv*.07)*sst(.34,.56,fn+wv*.2)*.9+sst(.95,1.,wv)*sst(1.5,.35,vD)*sst(.5,.66,fn)*.75);
     float al=clamp(ab+F,0.,1.);vec3 col=body*ab*(1.-F)*1.6+rf*F+uSunC*sp*.7;
-    fo=clamp(fo,0.,.92);col=mix(col,vec3(1.15,1.08,.98),fo);al=mix(al,1.,fo);float ed=sst(0.,.035,vD);gl_FragColor=vec4(col*ed,al*ed); }` });
+    fo=clamp(fo,0.,.92);col=mix(col,vec3(1.15,1.08,.98),fo);al=mix(al,1.,fo);float ed=sst(0.,.035,vD);gl_FragColor=vec4(col*ed,al*ed); }`,
+});
 
 // --- particles: smoke is lit, fire and flashes emit (HDR) ---
-const PN = 460, pGeo = new T.InstancedBufferGeometry(); pGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pGeo.setIndex([0, 1, 2, 0, 2, 3]);
-const pA = ['iP', 'iC', 'iR'].map(n => { const a = new T.InstancedBufferAttribute(new Float32Array(PN * 4), 4); a.setUsage(T.DynamicDrawUsage); pGeo.setAttribute(n, a); return a; });
-const partM = new T.Mesh(pGeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
-  vertexShader: 'attribute vec4 iP,iC,iR;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;void main(){vC=iC;vR=iR.xyz;float c=cos(iR.x),s=sin(iR.x);vQ=position.xy;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=mat2(c,s,-s,c)*position.xy*iP.w;vec3 l=(viewMatrix*vec4(' + SUN.toArray().map(v => v.toFixed(4)).join() + ',0.)).xyz;vL=vec3(mat2(c,-s,s,c)*l.xy,l.z);gl_Position=projectionMatrix*m;}',
-  fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform vec3 uSunC;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;
+const PN = 460,
+  pGeo = new T.InstancedBufferGeometry();
+pGeo.setAttribute(
+  'position',
+  new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+);
+pGeo.setIndex([0, 1, 2, 0, 2, 3]);
+const pA = ['iP', 'iC', 'iR'].map((n) => {
+  const a = new T.InstancedBufferAttribute(new Float32Array(PN * 4), 4);
+  a.setUsage(T.DynamicDrawUsage);
+  pGeo.setAttribute(n, a);
+  return a;
+});
+const partM = new T.Mesh(
+  pGeo,
+  new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    uniforms: UU,
+    vertexShader:
+      'attribute vec4 iP,iC,iR;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;void main(){vC=iC;vR=iR.xyz;float c=cos(iR.x),s=sin(iR.x);vQ=position.xy;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=mat2(c,s,-s,c)*position.xy*iP.w;vec3 l=(viewMatrix*vec4(' +
+      SUN.toArray()
+        .map((v) => v.toFixed(4))
+        .join() +
+      ',0.)).xyz;vL=vec3(mat2(c,-s,s,c)*l.xy,l.z);gl_Position=projectionMatrix*m;}',
+    fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform vec3 uSunC;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;
   ${SST}void main(){float r=length(vQ);if(r>1.)discard;float n=texture(uDet,vec3(vQ*.17+vR.zz*vec2(.37,.71),8.)).a;
     if(vR.y<.5){float a=clamp(sst(1.,.35,r+(n-.72)*.95)*vC.a*1.25,0.,1.);vec3 N=normalize(vec3(vQ+(n-.5)*.5,sqrt(max(1.-r*r,.02))));float l=max(dot(N,vL)*.65+.35,0.);gl_FragColor=vec4(vC.rgb*(vec3(.42,.46,.52)+uSunC*l*.62)*(.65+.5*n)*a,a);}
     else if(vR.y<1.5){float a=sst(.95,.1,r+n*.75-.3)*vC.a;vec3 c=mix(vC.rgb,vC.rgb*vec3(1.4,1.3,.9)+vec3(.45,.26,.05),sst(.6,.0,r));gl_FragColor=vec4(c*a*3.4,a*.35);}
-    else{float a=pow(1.-r,2.2)*vC.a;gl_FragColor=vec4(vC.rgb*a*6.,0.);} }` }));
-partM.frustumCulled = false; partM.renderOrder = 5;
+    else{float a=pow(1.-r,2.2)*vC.a;gl_FragColor=vec4(vC.rgb*a*6.,0.);} }`,
+  }),
+);
+partM.frustumCulled = false;
+partM.renderOrder = 5;
 
 // --- dynamic stamps on the ground: blast scorch (R) and tank tracks (G) ---
-const stampRT = new T.WebGLRenderTarget(720, 1056, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), stampS = new T.Scene(), stampC = new T.OrthographicCamera(-30, 30, 44, -44, -1, 1), stampQ: number[][] = []; UU.uStamp.value = stampRT.texture;
-const stampM = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.MaxEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: { k: { value: 0 }, s: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform float k,s;${NOISE}void main(){float a;if(k<.5){float r=length(v),t=atan(v.y,v.x);a=sst(1.,.42,r+(fb(vec2(cos(t),sin(t))*2.6+s+r)-.45)*.9);gl_FragColor=vec4(a,0.,0.,a);}else{a=sst(1.,.7,abs(v.x))*sst(1.,.6,abs(v.y))*(.62+.38*step(.5,fract(v.y*1.5+s)));gl_FragColor=vec4(0.,a,0.,a);}}` })); m.visible = false; m.frustumCulled = false; stampS.add(m); return m; });
-const stamp = (k: number, x: number, z: number, w: number, h: number, a = 0) => { if (stampQ.length < 200) stampQ.push([k, x, z, w, h, a]); };
-let stampClear = true; const clearStamps = () => { stampClear = true; };
-function stampRun() { if (stampClear) { ren.setRenderTarget(stampRT); ren.setClearColor(0, 0); ren.clear(); stampClear = false; } if (!stampQ.length) return; ren.autoClear = false; stampM.forEach(m => { const q = stampQ.shift(); m.visible = !!q; if (!q) return; m.position.set(q[1], -q[2], 0); m.scale.set(q[3], q[4], 1); m.rotation.z = q[5]; m.material.uniforms.k.value = q[0]; m.material.uniforms.s.value = q[0] ? 0 : q[1] * 3; }); ren.setRenderTarget(stampRT); ren.render(stampS, stampC); ren.autoClear = true; }
+const stampRT = new T.WebGLRenderTarget(720, 1056, {
+    depthBuffer: false,
+    minFilter: T.LinearFilter,
+    magFilter: T.LinearFilter,
+  }),
+  stampS = new T.Scene(),
+  stampC = new T.OrthographicCamera(-30, 30, 44, -44, -1, 1),
+  stampQ: number[][] = [];
+UU.uStamp.value = stampRT.texture;
+const stampM = Array.from({ length: 10 }, () => {
+  const m = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: T.CustomBlending,
+      blendEquation: T.MaxEquation,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      uniforms: { k: { value: 0 }, s: { value: 0 } },
+      vertexShader:
+        'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 v;uniform float k,s;${NOISE}void main(){float a;if(k<.5){float r=length(v),t=atan(v.y,v.x);a=sst(1.,.42,r+(fb(vec2(cos(t),sin(t))*2.6+s+r)-.45)*.9);gl_FragColor=vec4(a,0.,0.,a);}else{a=sst(1.,.7,abs(v.x))*sst(1.,.6,abs(v.y))*(.62+.38*step(.5,fract(v.y*1.5+s)));gl_FragColor=vec4(0.,a,0.,a);}}`,
+    }),
+  );
+  m.visible = false;
+  m.frustumCulled = false;
+  stampS.add(m);
+  return m;
+});
+const stamp = (k: number, x: number, z: number, w: number, h: number, a = 0) => {
+  if (stampQ.length < 200) stampQ.push([k, x, z, w, h, a]);
+};
+let stampClear = true;
+const clearStamps = () => {
+  stampClear = true;
+};
+function stampRun() {
+  if (stampClear) {
+    ren.setRenderTarget(stampRT);
+    ren.setClearColor(0, 0);
+    ren.clear();
+    stampClear = false;
+  }
+  if (!stampQ.length) return;
+  ren.autoClear = false;
+  stampM.forEach((m) => {
+    const q = stampQ.shift();
+    m.visible = !!q;
+    if (!q) return;
+    m.position.set(q[1], -q[2], 0);
+    m.scale.set(q[3], q[4], 1);
+    m.rotation.z = q[5];
+    m.material.uniforms.k.value = q[0];
+    m.material.uniforms.s.value = q[0] ? 0 : q[1] * 3;
+  });
+  ren.setRenderTarget(stampRT);
+  ren.render(stampS, stampC);
+  ren.autoClear = true;
+}
 
-export { smooth, WY, UU, groundMat, waterMat, uber, QS, NOISE, SST, mats, stampRun, skyM, partM, PN, stamp, pA, pGeo, SUN, stampQ, clearStamps };
+export {
+  smooth,
+  WY,
+  UU,
+  groundMat,
+  waterMat,
+  uber,
+  QS,
+  NOISE,
+  SST,
+  mats,
+  stampRun,
+  skyM,
+  partM,
+  PN,
+  stamp,
+  pA,
+  pGeo,
+  SUN,
+  stampQ,
+  clearStamps,
+};

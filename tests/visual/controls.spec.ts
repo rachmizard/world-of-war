@@ -3,245 +3,868 @@ import { expect, test, type Page } from '@playwright/test';
 import { CFG as C, Sim, type Match, type Unit } from '../../src/sim.ts';
 import { open, run, snap, state, type Snap } from './harness.ts';
 
-const G0 = state(7919, 4), mine = (d: Snap) => d.G.units.filter(u => !u.s), on = (page: Page) => page.locator('#cards [aria-pressed=true]').count();
-const start = async (page: Page) => { const G = structuredClone(G0); G.sd[0].sup = 400; await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 2); };
+const G0 = state(7919, 4),
+  mine = (d: Snap) => d.G.units.filter((u) => !u.s),
+  on = (page: Page) => page.locator('#cards [aria-pressed=true]').count();
+const start = async (page: Page) => {
+  const G = structuredClone(G0);
+  G.sd[0].sup = 400;
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 2);
+};
 
 test.use({ viewport: { width: 640, height: 600 } });
 // A quiet field: three blue squads in a row at z 20, one red squad far away at the top. The camera looks at the middle squad, so it is in the middle of the canvas
 const field = async (page: Page, foe = { x: 0, z: -34 }) => {
-  const G = Sim.newGame(5, 'easy', 1); G.units = []; for (const [k, x] of [['inf', -9], ['mg', 0], ['inf', 9]] as const) Sim.spawn(G, 0, k, x); Sim.spawn(G, 1, 'inf'); G.units.forEach(u => Object.assign(u, u.s ? { ...foe, px: foe.x, pz: foe.z } : { z: 20, pz: 20 }));
-  await open(page, 'low', { G, cam: { x: 0, z: 20, h: 40 } }); await page.click('#b1'); await run(page, 2);
-  const box = await page.locator('#ov').evaluate((e: HTMLCanvasElement) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 })), unit = async (id: number) => (await snap(page)).G.units.find(u => u.id === id)!;
-  return { ids: G.units.filter(u => !u.s).map(u => u.id), foe: G.units.find(u => u.s)!.id, mid: box, unit, end: async (id: number) => (await unit(id)).path.at(-1)!, picked: () => page.locator('#cards [aria-pressed=true]').evaluateAll(a => a.map(e => +(e as HTMLElement).dataset.u!)) };
+  const G = Sim.newGame(5, 'easy', 1);
+  G.units = [];
+  for (const [k, x] of [
+    ['inf', -9],
+    ['mg', 0],
+    ['inf', 9],
+  ] as const)
+    Sim.spawn(G, 0, k, x);
+  Sim.spawn(G, 1, 'inf');
+  G.units.forEach((u) =>
+    Object.assign(u, u.s ? { ...foe, px: foe.x, pz: foe.z } : { z: 20, pz: 20 }),
+  );
+  await open(page, 'low', { G, cam: { x: 0, z: 20, h: 40 } });
+  await page.click('#b1');
+  await run(page, 2);
+  const box = await page
+      .locator('#ov')
+      .evaluate((e: HTMLCanvasElement) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 })),
+    unit = async (id: number) => (await snap(page)).G.units.find((u) => u.id === id)!;
+  return {
+    ids: G.units.filter((u) => !u.s).map((u) => u.id),
+    foe: G.units.find((u) => u.s)!.id,
+    mid: box,
+    unit,
+    end: async (id: number) => (await unit(id)).path.at(-1)!,
+    picked: () =>
+      page
+        .locator('#cards [aria-pressed=true]')
+        .evaluateAll((a) => a.map((e) => +(e as HTMLElement).dataset.u!)),
+  };
 };
 test('mouse', async ({ page }) => {
   const { ids, foe, mid, unit, end, picked } = await field(page, { x: 0, z: 8 });
-  await page.mouse.click(mid.x, mid.y); expect(await picked()).toEqual([ids[1]]);
+  await page.mouse.click(mid.x, mid.y);
+  expect(await picked()).toEqual([ids[1]]);
   // Left click on the ground gives no order, right click does
-  await page.mouse.click(mid.x, mid.y + 90); expect((await unit(ids[1])).st).toBe('idle'); expect(await picked()).toEqual([ids[1]]);
-  await page.mouse.click(mid.x, mid.y + 90, { button: 'right' }); expect((await unit(ids[1])).st).toBe('move'); expect((await end(ids[1]))[1]).toBeGreaterThan(21);
+  await page.mouse.click(mid.x, mid.y + 90);
+  expect((await unit(ids[1])).st).toBe('idle');
+  expect(await picked()).toEqual([ids[1]]);
+  await page.mouse.click(mid.x, mid.y + 90, { button: 'right' });
+  expect((await unit(ids[1])).st).toBe('move');
+  expect((await end(ids[1]))[1]).toBeGreaterThan(21);
   // The box takes the squads inside it, and only those
-  const drag = async (x0: number, y0: number, x1: number, y1: number, button: 'left' | 'middle' = 'left') => { await page.mouse.move(x0, y0); await page.mouse.down({ button }); await page.mouse.move(x1, y1, { steps: 4 }); await page.mouse.up({ button }); };
-  await drag(40, 40, 600, mid.y * 2 - 20); expect(await picked()).toEqual(ids); await drag(20, 20, 40, 40); expect(await picked()).toEqual(ids);
-  await drag(mid.x + 40, mid.y + 60, 600, mid.y - 60); expect(await picked()).toEqual([ids[2]]);
+  const drag = async (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    button: 'left' | 'middle' = 'left',
+  ) => {
+    await page.mouse.move(x0, y0);
+    await page.mouse.down({ button });
+    await page.mouse.move(x1, y1, { steps: 4 });
+    await page.mouse.up({ button });
+  };
+  await drag(40, 40, 600, mid.y * 2 - 20);
+  expect(await picked()).toEqual(ids);
+  await drag(20, 20, 40, 40);
+  expect(await picked()).toEqual(ids);
+  await drag(mid.x + 40, mid.y + 60, 600, mid.y - 60);
+  expect(await picked()).toEqual([ids[2]]);
   // Middle drag moves the camera, and the selection stays
-  const c = (await snap(page)).cam; await drag(300, 150, 240, 150, 'middle'); expect((await snap(page)).cam.x).toBeGreaterThan(c.x); expect(await picked()).toEqual([ids[2]]);
+  const c = (await snap(page)).cam;
+  await drag(300, 150, 240, 150, 'middle');
+  expect((await snap(page)).cam.x).toBeGreaterThan(c.x);
+  expect(await picked()).toEqual([ids[2]]);
   // Right click on an enemy attacks it: move the camera until the enemy is in the middle
-  await page.click('#mini', { position: { x: 36, y: (8 + 44) / 88 * 100 } }); await run(page, 6); await page.mouse.click(mid.x, mid.y, { button: 'right' }); expect((await unit(ids[2])).focus).toBe(foe);
+  await page.click('#mini', { position: { x: 36, y: ((8 + 44) / 88) * 100 } });
+  await run(page, 6);
+  await page.mouse.click(mid.x, mid.y, { button: 'right' });
+  expect((await unit(ids[2])).focus).toBe(foe);
 });
 test('keyboard orders', async ({ page }) => {
-  const { ids, mid, unit, end, picked } = await field(page), key = (k: string) => page.keyboard.press(k), aim = (id: string) => page.locator(id).getAttribute('aria-pressed');
-  await key('q'); expect(await picked()).toEqual(ids); await expect(page.locator('#go kbd')).toHaveText('E');
-  await key('e'); expect(await aim('#go')).toBe('true'); await page.mouse.click(mid.x, mid.y - 60); expect(await aim('#go')).toBe('false'); for (const id of ids) expect((await unit(id)).am).toBeTruthy();
-  await key('f'); for (const id of ids) { const u = await unit(id); expect(u.am).toBeUndefined(); expect(u.path).toEqual([]); expect(u.st).toBe('idle'); }
+  const { ids, mid, unit, end, picked } = await field(page),
+    key = (k: string) => page.keyboard.press(k),
+    aim = (id: string) => page.locator(id).getAttribute('aria-pressed');
+  await key('q');
+  expect(await picked()).toEqual(ids);
+  await expect(page.locator('#go kbd')).toHaveText('E');
+  await key('e');
+  expect(await aim('#go')).toBe('true');
+  await page.mouse.click(mid.x, mid.y - 60);
+  expect(await aim('#go')).toBe('false');
+  for (const id of ids) expect((await unit(id)).am).toBeTruthy();
+  await key('f');
+  for (const id of ids) {
+    const u = await unit(id);
+    expect(u.am).toBeUndefined();
+    expect(u.path).toEqual([]);
+    expect(u.st).toBe('idle');
+  }
   // Z, X, C send the selection to A, B, C, also as an attack-move
-  await key('1'); for (const [k, x] of [['z', -18], ['x', 0], ['c', 18]] as const) { await key(k); const [ex, ez] = await end(ids[0]); expect(Math.hypot(ex - x, ez)).toBeLessThan(6); expect((await unit(ids[0])).am).toBeUndefined(); }
-  await key('e'); await key('x'); expect((await unit(ids[0])).am).toEqual([0, 0]);
-  await key('g'); expect(await aim('#gr')).toBe('true'); await page.mouse.click(mid.x, mid.y - 60); const u = await unit(ids[0]); expect(u.want).not.toBeNull(); expect(u.am).toBeUndefined();
+  await key('1');
+  for (const [k, x] of [
+    ['z', -18],
+    ['x', 0],
+    ['c', 18],
+  ] as const) {
+    await key(k);
+    const [ex, ez] = await end(ids[0]);
+    expect(Math.hypot(ex - x, ez)).toBeLessThan(6);
+    expect((await unit(ids[0])).am).toBeUndefined();
+  }
+  await key('e');
+  await key('x');
+  expect((await unit(ids[0])).am).toEqual([0, 0]);
+  await key('g');
+  expect(await aim('#gr')).toBe('true');
+  await page.mouse.click(mid.x, mid.y - 60);
+  const u = await unit(ids[0]);
+  expect(u.want).not.toBeNull();
+  expect(u.am).toBeUndefined();
   // Right click leaves the aim without an order
-  await key('3'); await key('e'); await page.mouse.click(mid.x, mid.y - 60, { button: 'right' }); expect(await aim('#go')).toBe('false'); expect((await unit(ids[2])).st).toBe('idle');
-  await key('r'); expect((await unit(ids[2])).st).toBe('retreat');
+  await key('3');
+  await key('e');
+  await page.mouse.click(mid.x, mid.y - 60, { button: 'right' });
+  expect(await aim('#go')).toBe('false');
+  expect((await unit(ids[2])).st).toBe('idle');
+  await key('r');
+  expect((await unit(ids[2])).st).toBe('retreat');
   // Esc: aim, selection, pause, and back to the match
-  await key('1'); await key('e'); await key('Escape'); expect(await aim('#go')).toBe('false'); expect(await picked()).toEqual([ids[0]]); await key('Escape'); expect(await picked()).toEqual([]);
-  await key('Escape'); await expect(page.locator('#mt')).toHaveText('Jeda'); await expect(page.locator('#keys')).toContainText('Klik kanan'); await page.click('#b2'); await expect(page.locator('#mt')).toHaveText('Keluar?'); await key('Escape'); await expect(page.locator('#mt')).toHaveText('Jeda'); await key('Escape'); await expect(page.locator('#mt')).toBeHidden();
-  await key('e'); await expect(page.locator('#msg')).toContainText('Pilih regu dulu');
+  await key('1');
+  await key('e');
+  await key('Escape');
+  expect(await aim('#go')).toBe('false');
+  expect(await picked()).toEqual([ids[0]]);
+  await key('Escape');
+  expect(await picked()).toEqual([]);
+  await key('Escape');
+  await expect(page.locator('#mt')).toHaveText('Jeda');
+  await expect(page.locator('#keys')).toContainText('Klik kanan');
+  await page.click('#b2');
+  await expect(page.locator('#mt')).toHaveText('Keluar?');
+  await key('Escape');
+  await expect(page.locator('#mt')).toHaveText('Jeda');
+  await key('Escape');
+  await expect(page.locator('#mt')).toBeHidden();
+  await key('e');
+  await expect(page.locator('#msg')).toContainText('Pilih regu dulu');
 });
 test('WASD gives no order, and browser shortcuts stay closed', async ({ page }) => {
-  const { ids, unit, picked } = await field(page); await page.keyboard.press('1'); await page.keyboard.press('z'); const { path } = await unit(ids[0]);
-  for (const k of 'wasd') await page.keyboard.press(k); expect((await unit(ids[0])).path).toEqual(path); expect(await picked()).toEqual([ids[0]]); await expect(page.locator('#go')).toHaveAttribute('aria-pressed', 'false');
-  const stopped = (type: string, init: object) => page.evaluate(([t, i]) => { const e = t === 'wheel' ? new WheelEvent(t, { ...i, bubbles: true, cancelable: true }) : new KeyboardEvent(t, { ...i, bubbles: true, cancelable: true }); document.getElementById('dock')!.dispatchEvent(e); return e.defaultPrevented; }, [type, init] as const);
-  for (const key of 'sdf') expect(await stopped('keydown', { key, ctrlKey: true })).toBe(true); expect(await stopped('wheel', { ctrlKey: true, deltaY: 100 })).toBe(true);
+  const { ids, unit, picked } = await field(page);
+  await page.keyboard.press('1');
+  await page.keyboard.press('z');
+  const { path } = await unit(ids[0]);
+  for (const k of 'wasd') await page.keyboard.press(k);
+  expect((await unit(ids[0])).path).toEqual(path);
+  expect(await picked()).toEqual([ids[0]]);
+  await expect(page.locator('#go')).toHaveAttribute('aria-pressed', 'false');
+  const stopped = (type: string, init: object) =>
+    page.evaluate(
+      ([t, i]) => {
+        const e =
+          t === 'wheel'
+            ? new WheelEvent(t, { ...i, bubbles: true, cancelable: true })
+            : new KeyboardEvent(t, { ...i, bubbles: true, cancelable: true });
+        document.getElementById('dock')!.dispatchEvent(e);
+        return e.defaultPrevented;
+      },
+      [type, init] as const,
+    );
+  for (const key of 'sdf') expect(await stopped('keydown', { key, ctrlKey: true })).toBe(true);
+  expect(await stopped('wheel', { ctrlKey: true, deltaY: 100 })).toBe(true);
 });
 test('groups and numbers', async ({ page }) => {
-  const { ids, picked } = await field(page), key = (k: string) => page.keyboard.press(k);
-  for (const [i, id] of ids.entries()) { await key(`${i + 1}`); expect(await picked()).toEqual([id]); }
-  await key('q'); await key('Shift+Digit4'); await key('1'); await key('Control+Digit5'); await key('4'); expect(await picked()).toEqual(ids); await key('5'); expect(await picked()).toEqual([ids[0]]);
+  const { ids, picked } = await field(page),
+    key = (k: string) => page.keyboard.press(k);
+  for (const [i, id] of ids.entries()) {
+    await key(`${i + 1}`);
+    expect(await picked()).toEqual([id]);
+  }
+  await key('q');
+  await key('Shift+Digit4');
+  await key('1');
+  await key('Control+Digit5');
+  await key('4');
+  expect(await picked()).toEqual(ids);
+  await key('5');
+  expect(await picked()).toEqual([ids[0]]);
   await expect(page.locator(`#cards [data-u="${ids[0]}"] kbd`)).toHaveText(['1', '4 5']);
   // A second press moves the camera there
-  await key('5'); expect((await snap(page)).cam.x).toBeCloseTo(-9, 0);
+  await key('5');
+  expect((await snap(page)).cam.x).toBeCloseTo(-9, 0);
 });
 test('a lost squad leaves its number free', async ({ page }) => {
-  const G = Sim.newGame(5, 'easy', 1); G.units = []; for (const x of [-9, 0, 9]) Sim.spawn(G, 0, 'inf', x); const [a, b, c] = G.units.map(u => u.id), mark = () => page.locator('#cards [aria-pressed=true]').getAttribute('data-u');
+  const G = Sim.newGame(5, 'easy', 1);
+  G.units = [];
+  for (const x of [-9, 0, 9]) Sim.spawn(G, 0, 'inf', x);
+  const [a, b, c] = G.units.map((u) => u.id),
+    mark = () => page.locator('#cards [aria-pressed=true]').getAttribute('data-u');
   // A red squad next to the second one, which has almost no health left
-  Sim.spawn(G, 1, 'inf'); Object.assign(G.units[1], { hp: .5, z: 0, pz: 0 }); Object.assign(G.units[3], { x: 0, px: 0, z: -6, pz: -6 }); await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 1);
-  await page.keyboard.press('2'); expect(await mark()).toBe(`${b}`); await page.evaluate(() => window.rig.run(15, 100)); await expect(page.locator(`#cards [data-u="${b}"]`)).toHaveCount(0);
-  await page.keyboard.press('3'); expect(await mark()).toBe(`${c}`); await page.keyboard.press('1'); expect(await mark()).toBe(`${a}`);
+  Sim.spawn(G, 1, 'inf');
+  Object.assign(G.units[1], { hp: 0.5, z: 0, pz: 0 });
+  Object.assign(G.units[3], { x: 0, px: 0, z: -6, pz: -6 });
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 1);
+  await page.keyboard.press('2');
+  expect(await mark()).toBe(`${b}`);
+  await page.evaluate(() => window.rig.run(15, 100));
+  await expect(page.locator(`#cards [data-u="${b}"]`)).toHaveCount(0);
+  await page.keyboard.press('3');
+  expect(await mark()).toBe(`${c}`);
+  await page.keyboard.press('1');
+  expect(await mark()).toBe(`${a}`);
   // Space goes to the last alert: the place where the squad was lost
-  await page.click('#mini', { position: { x: 58, y: 95 } }); await page.keyboard.press(' '); const { cam } = await snap(page); expect(Math.hypot(cam.x, cam.z)).toBeLessThan(3);
+  await page.click('#mini', { position: { x: 58, y: 95 } });
+  await page.keyboard.press(' ');
+  const { cam } = await snap(page);
+  expect(Math.hypot(cam.x, cam.z)).toBeLessThan(3);
 });
 test('camera', async ({ page }) => {
-  await field(page); const cam = async () => (await snap(page)).cam, c0 = await cam();
-  await page.mouse.move(200, 120); await page.mouse.wheel(0, 100); await expect.poll(async () => (await cam()).h).toBeGreaterThan(c0.h);
-  for (const [k, axis, way] of [['ArrowRight', 'x', 1], ['ArrowLeft', 'x', -1], ['ArrowUp', 'z', -1], ['ArrowDown', 'z', 1], ['d', 'x', 1], ['a', 'x', -1], ['w', 'z', -1], ['s', 'z', 1], ['W', 'z', -1]] as const) { const c = await cam(); await page.keyboard.down(k); await run(page, 2); await page.keyboard.up(k); expect(((await cam())[axis] - c[axis]) * way).toBeGreaterThan(0); }
-  for (const [x, y, axis, way] of [[2, 300, 'x', -1], [637, 300, 'x', 1], [320, 2, 'z', -1], [320, 597, 'z', 1]] as const) { const c = await cam(); await page.mouse.move(x, y); await run(page, 2); expect(((await cam())[axis] - c[axis]) * way).toBeGreaterThan(0); }
-  await page.mouse.move(320, 200); const c2 = await cam(); await run(page, 2); expect(await cam()).toEqual(c2);
-  await page.click('#mini', { position: { x: 10, y: 10 } }); expect((await cam()).z).toBeLessThan(-20);
+  await field(page);
+  const cam = async () => (await snap(page)).cam,
+    c0 = await cam();
+  await page.mouse.move(200, 120);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await cam()).h).toBeGreaterThan(c0.h);
+  for (const [k, axis, way] of [
+    ['ArrowRight', 'x', 1],
+    ['ArrowLeft', 'x', -1],
+    ['ArrowUp', 'z', -1],
+    ['ArrowDown', 'z', 1],
+    ['d', 'x', 1],
+    ['a', 'x', -1],
+    ['w', 'z', -1],
+    ['s', 'z', 1],
+    ['W', 'z', -1],
+  ] as const) {
+    const c = await cam();
+    await page.keyboard.down(k);
+    await run(page, 2);
+    await page.keyboard.up(k);
+    expect(((await cam())[axis] - c[axis]) * way).toBeGreaterThan(0);
+  }
+  for (const [x, y, axis, way] of [
+    [2, 300, 'x', -1],
+    [637, 300, 'x', 1],
+    [320, 2, 'z', -1],
+    [320, 597, 'z', 1],
+  ] as const) {
+    const c = await cam();
+    await page.mouse.move(x, y);
+    await run(page, 2);
+    expect(((await cam())[axis] - c[axis]) * way).toBeGreaterThan(0);
+  }
+  await page.mouse.move(320, 200);
+  const c2 = await cam();
+  await run(page, 2);
+  expect(await cam()).toEqual(c2);
+  await page.click('#mini', { position: { x: 10, y: 10 } });
+  expect((await cam()).z).toBeLessThan(-20);
 });
 test('buttons', async ({ page }) => {
-  await start(page); const s0 = (await snap(page)).G.sd[0]; await page.click('#buy [data-k=mg]'); const d = await snap(page); expect(d.G.sd[0].q.length).toBe(s0.q.length + 1); expect(d.G.sd[0].q.at(-1)!.k).toBe('mg'); expect(d.G.sd[0].sup).toBeCloseTo(s0.sup - 130);
-  await page.click('#pause'); await expect(page.locator('#mt')).toHaveText('Jeda'); const t = (await snap(page)).G.t; await run(page, 2); expect((await snap(page)).G.t).toBe(t);
-  await page.click('#b1'); await run(page, 2); expect((await snap(page)).G.t).toBeGreaterThan(t);
+  await start(page);
+  const s0 = (await snap(page)).G.sd[0];
+  await page.click('#buy [data-k=mg]');
+  const d = await snap(page);
+  expect(d.G.sd[0].q.length).toBe(s0.q.length + 1);
+  expect(d.G.sd[0].q.at(-1)!.k).toBe('mg');
+  expect(d.G.sd[0].sup).toBeCloseTo(s0.sup - 130);
+  await page.click('#pause');
+  await expect(page.locator('#mt')).toHaveText('Jeda');
+  const t = (await snap(page)).G.t;
+  await run(page, 2);
+  expect((await snap(page)).G.t).toBe(t);
+  await page.click('#b1');
+  await run(page, 2);
+  expect((await snap(page)).G.t).toBeGreaterThan(t);
 });
 // The rule itself, without a browser
 test('attack-move rules', () => {
-  const play = (k: 'inf' | 'mg' | 'tank', foe: 'inf' | 'tank' | null) => { const G = Sim.newGame(3, 'easy', 1); G.units = []; Sim.spawn(G, 0, k); const u = G.units[0]; Object.assign(u, { x: 16, z: 30 }); if (foe) { Sim.spawn(G, 1, foe); Object.assign(G.units[1], { x: 16, z: 2, hp: foe === 'tank' ? 420 : 30 }); } return { G, u, step: (s: number, until = () => false) => { for (let i = 0; i < s * 20 && !until(); i++) { Sim.step(G); G.ev.length = 0; } } }; };
-  { const { G, u, step } = play('inf', 'inf'); Sim.attackMove(G, u, 16, -10); step(20, () => u.st === 'idle'); expect(G.units.length).toBe(2); expect(u.z).toBeGreaterThan(2); expect(u.am).toEqual([16, -10]); step(60, () => !u.am); expect(G.units.length).toBe(1); expect(u.st).toBe('idle'); expect(Math.hypot(u.x - 16, u.z + 10)).toBeLessThan(6); }
-  { const { G, u, step } = play('mg', 'inf'); Sim.attackMove(G, u, 16, -10); step(20, () => u.st === 'idle'); const z = u.z; step(30, () => u.set >= 1); expect(u.z).toBeCloseTo(z, 1); step(60, () => !u.am); expect(G.units.length).toBe(1); }
+  const play = (k: 'inf' | 'mg' | 'tank', foe: 'inf' | 'tank' | null) => {
+    const G = Sim.newGame(3, 'easy', 1);
+    G.units = [];
+    Sim.spawn(G, 0, k);
+    const u = G.units[0];
+    Object.assign(u, { x: 16, z: 30 });
+    if (foe) {
+      Sim.spawn(G, 1, foe);
+      Object.assign(G.units[1], { x: 16, z: 2, hp: foe === 'tank' ? 420 : 30 });
+    }
+    return {
+      G,
+      u,
+      step: (s: number, until = () => false) => {
+        for (let i = 0; i < s * 20 && !until(); i++) {
+          Sim.step(G);
+          G.ev.length = 0;
+        }
+      },
+    };
+  };
+  {
+    const { G, u, step } = play('inf', 'inf');
+    Sim.attackMove(G, u, 16, -10);
+    step(20, () => u.st === 'idle');
+    expect(G.units.length).toBe(2);
+    expect(u.z).toBeGreaterThan(2);
+    expect(u.am).toEqual([16, -10]);
+    step(60, () => !u.am);
+    expect(G.units.length).toBe(1);
+    expect(u.st).toBe('idle');
+    expect(Math.hypot(u.x - 16, u.z + 10)).toBeLessThan(6);
+  }
+  {
+    const { G, u, step } = play('mg', 'inf');
+    Sim.attackMove(G, u, 16, -10);
+    step(20, () => u.st === 'idle');
+    const z = u.z;
+    step(30, () => u.set >= 1);
+    expect(u.z).toBeCloseTo(z, 1);
+    step(60, () => !u.am);
+    expect(G.units.length).toBe(1);
+  }
   // A machine gun cannot hurt a tank, so it does not stop for one
-  { const { G, u, step } = play('mg', 'tank'); Sim.attackMove(G, u, 16, 12); step(3); expect(G.units[1].vis).toBe(1); expect(u.st).toBe('move'); }
-  for (const cancel of [(G: Match, u: Unit) => Sim.move(G, u, 0, 30), (G: Match, u: Unit) => Sim.attack(G, u, 99), (G: Match, u: Unit) => Sim.grenade(G, u, 16, 20), (G: Match, u: Unit) => Sim.retreat(G, u), (_: Match, u: Unit) => Sim.stop(u)]) { const { G, u } = play('inf', null); Sim.attackMove(G, u, 16, -10); cancel(G, u); expect('am' in u).toBe(false); }
-  const { G, u } = play('inf', null); Sim.retreat(G, u); expect(Sim.stop(u)).toBe(false); expect(Sim.attackMove(G, u, 0, 0)).toBe(false); expect(u.st).toBe('retreat');
+  {
+    const { G, u, step } = play('mg', 'tank');
+    Sim.attackMove(G, u, 16, 12);
+    step(3);
+    expect(G.units[1].vis).toBe(1);
+    expect(u.st).toBe('move');
+  }
+  for (const cancel of [
+    (G: Match, u: Unit) => Sim.move(G, u, 0, 30),
+    (G: Match, u: Unit) => Sim.attack(G, u, 99),
+    (G: Match, u: Unit) => Sim.grenade(G, u, 16, 20),
+    (G: Match, u: Unit) => Sim.retreat(G, u),
+    (_: Match, u: Unit) => Sim.stop(u),
+  ]) {
+    const { G, u } = play('inf', null);
+    Sim.attackMove(G, u, 16, -10);
+    cancel(G, u);
+    expect('am' in u).toBe(false);
+  }
+  const { G, u } = play('inf', null);
+  Sim.retreat(G, u);
+  expect(Sim.stop(u)).toBe(false);
+  expect(Sim.attackMove(G, u, 0, 0)).toBe(false);
+  expect(u.st).toBe('retreat');
 });
 
 test('menu, guide and settings', async ({ page }) => {
-  const err = await open(page, 'low'), btn = (name: string) => page.getByRole('button', { name, exact: true }), saved = (k: string) => page.evaluate(k => localStorage.getItem('wow.' + k), k);
-  await btn('Sulit').click(); await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('diff')).toBe('"hard"');
-  await btn('Sedang').click(); await run(page, 1); await expect(btn('Sedang')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('gfx')).toBe('"mid"'); await btn('Ringan').click();
-  await btn('Mulai dengan panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toContainText('Klik regu infanterimu.'); expect((await snap(page)).G.diff).toBe('hard');
+  const err = await open(page, 'low'),
+    btn = (name: string) => page.getByRole('button', { name, exact: true }),
+    saved = (k: string) => page.evaluate((k) => localStorage.getItem('wow.' + k), k);
+  await btn('Sulit').click();
+  await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true');
+  expect(await saved('diff')).toBe('"hard"');
+  await btn('Sedang').click();
+  await run(page, 1);
+  await expect(btn('Sedang')).toHaveAttribute('aria-pressed', 'true');
+  expect(await saved('gfx')).toBe('"mid"');
+  await btn('Ringan').click();
+  await btn('Mulai dengan panduan').click();
+  await run(page, 2);
+  await expect(page.locator('#guide')).toContainText('Klik regu infanterimu.');
+  expect((await snap(page)).G.diff).toBe('hard');
   // Each guide step advances once its order is given
-  await page.click('#cards [data-u]'); await run(page, 2); await expect(page.locator('#guide')).toContainText('titik A');
-  await page.click('#skip'); await expect(page.locator('#guide')).toBeHidden(); expect((await snap(page)).G.hold).toBe(0);
-  await btn('Batal pilih').click(); await btn('Pilih semua').click(); expect(await on(page)).toBe(mine(await snap(page)).length); await btn('Batal pilih').click(); expect(await on(page)).toBe(0); await expect(page.locator('#re')).toHaveCount(0);
-  await page.click('#snd'); await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true'); expect(await saved('mute')).toBe('false');
+  await page.click('#cards [data-u]');
+  await run(page, 2);
+  await expect(page.locator('#guide')).toContainText('titik A');
+  await page.click('#skip');
+  await expect(page.locator('#guide')).toBeHidden();
+  expect((await snap(page)).G.hold).toBe(0);
+  await btn('Batal pilih').click();
+  await btn('Pilih semua').click();
+  expect(await on(page)).toBe(mine(await snap(page)).length);
+  await btn('Batal pilih').click();
+  expect(await on(page)).toBe(0);
+  await expect(page.locator('#re')).toHaveCount(0);
+  await page.click('#snd');
+  await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true');
+  expect(await saved('mute')).toBe('false');
   // Tapping a card that is already selected moves the camera to its squad
-  await page.click('#cards [data-u]'); await page.click('#cards [data-u]'); const d = await snap(page), u = mine(d)[0]; expect(d.cam.x).toBeCloseTo(u.x, 0); expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
-  await page.click('#pause'); await expect(page.locator('#dif')).toBeHidden(); await expect(btn('Musik')).toHaveAttribute('aria-pressed', 'true'); await btn('Musik').click(); await expect(btn('Musik')).toHaveAttribute('aria-pressed', 'false'); expect(await saved('mus')).toBe('false'); await expect(btn('Efek')).toHaveAttribute('aria-pressed', 'true'); await btn('Keluar ke menu').click(); await btn('Batal').click(); await expect(page.locator('#mt')).toHaveText('Jeda'); await btn('Keluar ke menu').click(); await btn('Ya, keluar').click(); await expect(page.locator('#mt')).toHaveText('World of War'); await expect(page.locator('#dock')).toBeHidden(); await run(page, 2);
-  await expect.poll(() => page.locator('#ov').evaluate(e => e.clientHeight)).toBe(600);
-  await btn('Main tanpa panduan').click(); await run(page, 2); await expect(page.locator('#guide')).toBeHidden(); await expect(page.locator('#dock')).toBeVisible(); expect(err).toEqual([]);
+  await page.click('#cards [data-u]');
+  await page.click('#cards [data-u]');
+  const d = await snap(page),
+    u = mine(d)[0];
+  expect(d.cam.x).toBeCloseTo(u.x, 0);
+  expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
+  await page.click('#pause');
+  await expect(page.locator('#dif')).toBeHidden();
+  await expect(btn('Musik')).toHaveAttribute('aria-pressed', 'true');
+  await btn('Musik').click();
+  await expect(btn('Musik')).toHaveAttribute('aria-pressed', 'false');
+  expect(await saved('mus')).toBe('false');
+  await expect(btn('Efek')).toHaveAttribute('aria-pressed', 'true');
+  await btn('Keluar ke menu').click();
+  await btn('Batal').click();
+  await expect(page.locator('#mt')).toHaveText('Jeda');
+  await btn('Keluar ke menu').click();
+  await btn('Ya, keluar').click();
+  await expect(page.locator('#mt')).toHaveText('World of War');
+  await expect(page.locator('#dock')).toBeHidden();
+  await run(page, 2);
+  await expect.poll(() => page.locator('#ov').evaluate((e) => e.clientHeight)).toBe(600);
+  await btn('Main tanpa panduan').click();
+  await run(page, 2);
+  await expect(page.locator('#guide')).toBeHidden();
+  await expect(page.locator('#dock')).toBeVisible();
+  expect(err).toEqual([]);
 });
 test('answers to orders', async ({ page }) => {
   // Words over the battlefield are drawn on the canvas, so collect them there
-  const G = structuredClone(G0); Object.assign(G.sd[0], { sup: 100, q: [] }); const u = G.units.find(u => !u.s && u.k === 'inf')!, said = () => page.evaluate(() => { const w = window as unknown as { said: string[] }, s = w.said; w.said = []; return s; });
-  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await expect(page.locator('#mb')).toContainText('sampai poin merah habis');
-  await page.evaluate(() => { const w = window as unknown as { said: string[] }, P = CanvasRenderingContext2D.prototype, f = P.fillText; w.said = []; P.fillText = function (t, ...a) { w.said.push(t); f.call(this, t, ...a); }; });
-  await page.click('#b1'); await run(page, 1); await expect(page.locator('#buy [data-k=mg]')).toContainText(/Kurang \d+/); await said();
-  await page.mouse.click(200, 120, { button: 'right' }); await run(page, 1); expect(await said()).toContain('Pilih regu dulu');
-  await page.click(`#cards [data-u="${u.id}"]`); await expect(page.locator('#gr')).toBeEnabled(); await page.click('#re'); await expect(page.locator('#gr')).toBeDisabled(); await page.keyboard.press('g'); await said();
-  await page.mouse.click(200, 120, { button: 'right' }); await run(page, 1); expect(await said()).toContain('Sedang mundur'); expect((await snap(page)).G.units.find(v => v.id === u.id)!.want).toBeNull();
+  const G = structuredClone(G0);
+  Object.assign(G.sd[0], { sup: 100, q: [] });
+  const u = G.units.find((u) => !u.s && u.k === 'inf')!,
+    said = () =>
+      page.evaluate(() => {
+        const w = window as unknown as { said: string[] },
+          s = w.said;
+        w.said = [];
+        return s;
+      });
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await expect(page.locator('#mb')).toContainText('sampai poin merah habis');
+  await page.evaluate(() => {
+    const w = window as unknown as { said: string[] },
+      P = CanvasRenderingContext2D.prototype,
+      f = P.fillText;
+    w.said = [];
+    P.fillText = function (t, ...a) {
+      w.said.push(t);
+      f.call(this, t, ...a);
+    };
+  });
+  await page.click('#b1');
+  await run(page, 1);
+  await expect(page.locator('#buy [data-k=mg]')).toContainText(/Kurang \d+/);
+  await said();
+  await page.mouse.click(200, 120, { button: 'right' });
+  await run(page, 1);
+  expect(await said()).toContain('Pilih regu dulu');
+  await page.click(`#cards [data-u="${u.id}"]`);
+  await expect(page.locator('#gr')).toBeEnabled();
+  await page.click('#re');
+  await expect(page.locator('#gr')).toBeDisabled();
+  await page.keyboard.press('g');
+  await said();
+  await page.mouse.click(200, 120, { button: 'right' });
+  await run(page, 1);
+  expect(await said()).toContain('Sedang mundur');
+  expect((await snap(page)).G.units.find((v) => v.id === u.id)!.want).toBeNull();
 });
 test('letters are targets', async ({ page }) => {
   // A tap on the letter means the point, although the ground behind the letter is far beyond it
-  const G = Sim.newGame(5, 'easy', 1); G.units = []; Sim.spawn(G, 0, 'inf'); await open(page, 'low', { G, cam: { x: 0, z: 14, h: 40 } });
-  await page.evaluate(() => { const w = window as unknown as { at: Record<string, number[]> }, P = CanvasRenderingContext2D.prototype, f = P.fillText; w.at = {}; P.fillText = function (t, ...a) { w.at[t] = a as number[]; f.call(this, t, ...a); }; });
-  await page.click('#b1'); await run(page, 3); await page.keyboard.press('1');
-  for (const p of C.points) { const [x, y] = await page.evaluate(n => (window as unknown as { at: Record<string, number[]> }).at[n], p.n); await page.mouse.click(x, y - 6, { button: 'right' }); const e = mine(await snap(page))[0].path.at(-1)!; expect(Math.hypot(e[0] - p.x, e[1] - p.z)).toBeLessThan(C.capR); }
+  const G = Sim.newGame(5, 'easy', 1);
+  G.units = [];
+  Sim.spawn(G, 0, 'inf');
+  await open(page, 'low', { G, cam: { x: 0, z: 14, h: 40 } });
+  await page.evaluate(() => {
+    const w = window as unknown as { at: Record<string, number[]> },
+      P = CanvasRenderingContext2D.prototype,
+      f = P.fillText;
+    w.at = {};
+    P.fillText = function (t, ...a) {
+      w.at[t] = a as number[];
+      f.call(this, t, ...a);
+    };
+  });
+  await page.click('#b1');
+  await run(page, 3);
+  await page.keyboard.press('1');
+  for (const p of C.points) {
+    const [x, y] = await page.evaluate(
+      (n) => (window as unknown as { at: Record<string, number[]> }).at[n],
+      p.n,
+    );
+    await page.mouse.click(x, y - 6, { button: 'right' });
+    const e = mine(await snap(page))[0].path.at(-1)!;
+    expect(Math.hypot(e[0] - p.x, e[1] - p.z)).toBeLessThan(C.capR);
+  }
 });
 test('refusals and tips', async ({ page }) => {
   // A machine gun has no grenades, a tank cannot capture, and a pinned squad does not move
-  const G = Sim.newGame(5, 'easy', 1); G.units = []; for (const [k, x] of [['mg', -9], ['tank', 9], ['inf', 0]] as const) Sim.spawn(G, 0, k, x); Object.assign(G.units[2], { sup: 110, sh: 999 });
-  const said = () => page.evaluate(() => { const w = window as unknown as { said: string[] }, s = w.said; w.said = []; return s; });
-  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 }, tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last'] });
-  await page.evaluate(() => { const w = window as unknown as { said: string[] }, P = CanvasRenderingContext2D.prototype, f = P.fillText; w.said = []; P.fillText = function (t, ...a) { w.said.push(t); f.call(this, t, ...a); }; });
-  await page.click('#b1'); await run(page, 2); await expect(page.locator('#guide')).toContainText('tertahan'); await page.click('#shut'); await run(page, 1); await expect(page.locator('#guide')).toBeHidden();
-  await page.keyboard.press('1'); await page.keyboard.press('g'); await run(page, 1); expect(await said()).toContain('Hanya infanteri yang membawa granat');
-  await page.keyboard.press('2'); await page.keyboard.press('z'); await run(page, 1); expect(await said()).toContain('Tank tidak bisa merebut titik');
-  await page.keyboard.press('3'); await page.keyboard.press('z'); await run(page, 1); expect(await said()).toContain('Tertahan. Tekan Mundur');
+  const G = Sim.newGame(5, 'easy', 1);
+  G.units = [];
+  for (const [k, x] of [
+    ['mg', -9],
+    ['tank', 9],
+    ['inf', 0],
+  ] as const)
+    Sim.spawn(G, 0, k, x);
+  Object.assign(G.units[2], { sup: 110, sh: 999 });
+  const said = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { said: string[] },
+        s = w.said;
+      w.said = [];
+      return s;
+    });
+  await open(page, 'low', {
+    G,
+    cam: { x: 0, z: 10, h: 40 },
+    tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last'],
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { said: string[] },
+      P = CanvasRenderingContext2D.prototype,
+      f = P.fillText;
+    w.said = [];
+    P.fillText = function (t, ...a) {
+      w.said.push(t);
+      f.call(this, t, ...a);
+    };
+  });
+  await page.click('#b1');
+  await run(page, 2);
+  await expect(page.locator('#guide')).toContainText('tertahan');
+  await page.click('#shut');
+  await run(page, 1);
+  await expect(page.locator('#guide')).toBeHidden();
+  await page.keyboard.press('1');
+  await page.keyboard.press('g');
+  await run(page, 1);
+  expect(await said()).toContain('Hanya infanteri yang membawa granat');
+  await page.keyboard.press('2');
+  await page.keyboard.press('z');
+  await run(page, 1);
+  expect(await said()).toContain('Tank tidak bisa merebut titik');
+  await page.keyboard.press('3');
+  await page.keyboard.press('z');
+  await run(page, 1);
+  expect(await said()).toContain('Tertahan. Tekan Mundur');
   // Batal and Esc first drop the aim, then the selection
-  await page.click('#go'); await page.click('#no'); await expect(page.locator('#go')).toHaveAttribute('aria-pressed', 'false'); expect(await on(page)).toBe(1); await page.click('#no'); expect(await on(page)).toBe(0);
+  await page.click('#go');
+  await page.click('#no');
+  await expect(page.locator('#go')).toHaveAttribute('aria-pressed', 'false');
+  expect(await on(page)).toBe(1);
+  await page.click('#no');
+  expect(await on(page)).toBe(0);
 });
 test('result ignores early taps', async ({ page }) => {
-  const G = structuredClone(G0); G.tick = [120, .01]; G.pt.forEach(p => Object.assign(p, { own: 0, by: -1, p: 0 }));
-  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 4);
-  const tap = async () => { const b = (await page.locator('#b1').boundingBox())!; await page.mouse.click(b.x + 20, b.y + 20); };
-  await tap(); await expect(page.locator('#mt')).toHaveText('Menang'); await run(page, 24); await tap(); await expect(page.locator('#mt')).toBeHidden();
+  const G = structuredClone(G0);
+  G.tick = [120, 0.01];
+  G.pt.forEach((p) => Object.assign(p, { own: 0, by: -1, p: 0 }));
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 4);
+  const tap = async () => {
+    const b = (await page.locator('#b1').boundingBox())!;
+    await page.mouse.click(b.x + 20, b.y + 20);
+  };
+  await tap();
+  await expect(page.locator('#mt')).toHaveText('Menang');
+  await run(page, 24);
+  await tap();
+  await expect(page.locator('#mt')).toBeHidden();
 });
 test('messages and queue', async ({ page }) => {
-  const G = structuredClone(G0); Object.assign(G.sd[0], { sup: 400, q: [] }); G.pt[0] = { own: -1, by: 0, p: .999 }; G.units.filter(u => !u.s).forEach(u => Object.assign(u, { x: -18, z: 2, px: -18, pz: 2, path: [], st: 'idle' }));
-  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } }); await page.click('#b1'); await run(page, 4); await expect(page.locator('#msg')).toContainText('Kamu merebut titik A');
+  const G = structuredClone(G0);
+  Object.assign(G.sd[0], { sup: 400, q: [] });
+  G.pt[0] = { own: -1, by: 0, p: 0.999 };
+  G.units
+    .filter((u) => !u.s)
+    .forEach((u) => Object.assign(u, { x: -18, z: 2, px: -18, pz: 2, path: [], st: 'idle' }));
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 4);
+  await expect(page.locator('#msg')).toContainText('Kamu merebut titik A');
   // A squad being built takes a free place, and a click on it pays it back
-  const sup = async () => (await snap(page)).G.sd[0].sup, wait = page.locator('#cards [data-q]'); await expect(page.locator('#msg [data-bad]')).toHaveCount(0);
-  await page.click('#buy [data-k=inf]'); const s0 = await sup(); await wait.click(); await expect(wait).toHaveCount(0); expect(await sup()).toBeCloseTo(s0 + 100); expect((await snap(page)).G.sd[0].q).toEqual([]);
-  await page.click('#buy [data-k=mg]'); await expect(wait).toContainText('7 detik'); const fast = (n: number) => page.evaluate(n => window.rig.run(n, 100), n); await fast(20);
-  expect(parseFloat(await wait.locator('i').evaluate((e: HTMLElement) => e.style.height))).toBeGreaterThan(20);
-  await fast(17); await expect(page.locator('#msg')).not.toContainText('Kamu merebut titik A');
+  const sup = async () => (await snap(page)).G.sd[0].sup,
+    wait = page.locator('#cards [data-q]');
+  await expect(page.locator('#msg [data-bad]')).toHaveCount(0);
+  await page.click('#buy [data-k=inf]');
+  const s0 = await sup();
+  await wait.click();
+  await expect(wait).toHaveCount(0);
+  expect(await sup()).toBeCloseTo(s0 + 100);
+  expect((await snap(page)).G.sd[0].q).toEqual([]);
+  await page.click('#buy [data-k=mg]');
+  await expect(wait).toContainText('7 detik');
+  const fast = (n: number) => page.evaluate((n) => window.rig.run(n, 100), n);
+  await fast(20);
+  expect(
+    parseFloat(await wait.locator('i').evaluate((e: HTMLElement) => e.style.height)),
+  ).toBeGreaterThan(20);
+  await fast(17);
+  await expect(page.locator('#msg')).not.toContainText('Kamu merebut titik A');
 });
 test('shop and orders share a place', async ({ page }) => {
-  await start(page); await expect(page.locator('#buy')).toBeVisible(); const q = await page.locator('#cards [data-q]').count(); await page.click('#cards [data-u]'); await expect(page.locator('#buy')).toBeHidden(); const n = await page.locator('#cards [aria-pressed=true]').count();
-  await page.click('#more'); await page.click('#buy [data-k=inf]'); await expect(page.locator('#cards [data-q]')).toHaveCount(q + 1); expect(await on(page)).toBe(n);
-  await page.click('#less'); await expect(page.locator('#go')).toBeVisible(); await page.click('#no'); await expect(page.locator('#buy')).toBeVisible();
+  await start(page);
+  await expect(page.locator('#buy')).toBeVisible();
+  const q = await page.locator('#cards [data-q]').count();
+  await page.click('#cards [data-u]');
+  await expect(page.locator('#buy')).toBeHidden();
+  const n = await page.locator('#cards [aria-pressed=true]').count();
+  await page.click('#more');
+  await page.click('#buy [data-k=inf]');
+  await expect(page.locator('#cards [data-q]')).toHaveCount(q + 1);
+  expect(await on(page)).toBe(n);
+  await page.click('#less');
+  await expect(page.locator('#go')).toBeVisible();
+  await page.click('#no');
+  await expect(page.locator('#buy')).toBeVisible();
   // Shift+click adds a squad, and takes it out again
-  const card = page.locator('#cards [data-u]'); await card.nth(0).click(); await card.nth(1).click({ modifiers: ['Shift'] }); expect(await on(page)).toBe(2); await card.nth(0).click({ modifiers: ['Shift'] }); expect(await on(page)).toBe(1);
-  await page.setViewportSize({ width: 1280, height: 720 }); await run(page, 3); await expect(page.locator('#buy')).toBeVisible(); await expect(page.locator('#go')).toBeVisible(); await expect(page.locator('#more')).toBeHidden();
+  const card = page.locator('#cards [data-u]');
+  await card.nth(0).click();
+  await card.nth(1).click({ modifiers: ['Shift'] });
+  expect(await on(page)).toBe(2);
+  await card.nth(0).click({ modifiers: ['Shift'] });
+  expect(await on(page)).toBe(1);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await run(page, 3);
+  await expect(page.locator('#buy')).toBeVisible();
+  await expect(page.locator('#go')).toBeVisible();
+  await expect(page.locator('#more')).toBeHidden();
 });
 test('points and danger', async ({ page }) => {
   // Two red points against one blue, few points left, and a squad under fire at the far left
-  const G = Sim.newGame(5, 'easy', 0); G.units = []; G.t = 100; Sim.spawn(G, 0, 'inf'); Sim.spawn(G, 1, 'inf'); const [a, b] = G.units; Object.assign(a, { x: -26, px: -26, z: 6, pz: 6 }); Object.assign(b, { x: -26, px: -26, z: -4, pz: -4 }); G.tick = [58, 171]; G.pt.forEach((p, i) => { p.own = +(i > 0); });
-  await open(page, 'low', { G, cam: { x: 20, z: 6, h: 30 }, tips: [] }); await page.click('#b1'); await run(page, 20);
-  await expect(page.locator('#score')).toContainText('Poin menipis'); await expect(page.locator('#score')).toContainText('0,3'); await expect(page.locator('#msg [data-bad]')).toContainText('Rebut titik lagi');
-  await expect(page.locator('#alert')).toContainText('Regu 1 diserang'); await page.click('#alert'); await run(page, 4); expect((await snap(page)).cam.x).toBeLessThan(-20); await expect(page.locator('#alert')).toHaveCount(0);
+  const G = Sim.newGame(5, 'easy', 0);
+  G.units = [];
+  G.t = 100;
+  Sim.spawn(G, 0, 'inf');
+  Sim.spawn(G, 1, 'inf');
+  const [a, b] = G.units;
+  Object.assign(a, { x: -26, px: -26, z: 6, pz: 6 });
+  Object.assign(b, { x: -26, px: -26, z: -4, pz: -4 });
+  G.tick = [58, 171];
+  G.pt.forEach((p, i) => {
+    p.own = +(i > 0);
+  });
+  await open(page, 'low', { G, cam: { x: 20, z: 6, h: 30 }, tips: [] });
+  await page.click('#b1');
+  await run(page, 20);
+  await expect(page.locator('#score')).toContainText('Poin menipis');
+  await expect(page.locator('#score')).toContainText('0,3');
+  await expect(page.locator('#msg [data-bad]')).toContainText('Rebut titik lagi');
+  await expect(page.locator('#alert')).toContainText('Regu 1 diserang');
+  await page.click('#alert');
+  await run(page, 4);
+  expect((await snap(page)).cam.x).toBeLessThan(-20);
+  await expect(page.locator('#alert')).toHaveCount(0);
 });
 test('window resize', async ({ page }) => {
-  await start(page); const box = (id: string) => page.locator(id).evaluate((e: HTMLCanvasElement) => [e.clientWidth, e.clientHeight, e.width / e.clientWidth]);
-  for (const [width, height] of [[900, 640], [420, 560]]) {
-    await page.setViewportSize({ width, height }); await run(page, 3); const [w, h] = await box('#gl'); expect([w, h]).toEqual((await box('#ov')).slice(0, 2)); expect(w).toBe(width); expect((await box('#gl'))[2]).toBeCloseTo(1, 1);
+  await start(page);
+  const box = (id: string) =>
+    page
+      .locator(id)
+      .evaluate((e: HTMLCanvasElement) => [e.clientWidth, e.clientHeight, e.width / e.clientWidth]);
+  for (const [width, height] of [
+    [900, 640],
+    [420, 560],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await run(page, 3);
+    const [w, h] = await box('#gl');
+    expect([w, h]).toEqual((await box('#ov')).slice(0, 2));
+    expect(w).toBe(width);
+    expect((await box('#gl'))[2]).toBeCloseTo(1, 1);
     // A tap still lands where the player points
-    await page.keyboard.press('q'); await page.click('#cards [data-u]'); await page.mouse.click(width / 2, h / 2, { button: 'right' }); const d = await snap(page), u = d.G.units.find(u => !u.s)!; expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
+    await page.keyboard.press('q');
+    await page.click('#cards [data-u]');
+    await page.mouse.click(width / 2, h / 2, { button: 'right' });
+    const d = await snap(page),
+      u = d.G.units.find((u) => !u.s)!;
+    expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
   }
 });
 test('zoom', async ({ page }) => {
-  await start(page); const { width, height } = await page.locator('#ov').evaluate((e: HTMLCanvasElement) => ({ width: e.clientWidth, height: e.clientHeight }));
-  for (const [dy, h] of [[-100, 16], [100, 78]]) {
-    await page.mouse.move(200, 120); for (let i = 0; i < 20; i++) await page.mouse.wheel(0, dy); await run(page, 1); expect((await snap(page)).cam.h).toBe(h);
+  await start(page);
+  const { width, height } = await page
+    .locator('#ov')
+    .evaluate((e: HTMLCanvasElement) => ({ width: e.clientWidth, height: e.clientHeight }));
+  for (const [dy, h] of [
+    [-100, 16],
+    [100, 78],
+  ]) {
+    await page.mouse.move(200, 120);
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, dy);
+    await run(page, 1);
+    expect((await snap(page)).cam.h).toBe(h);
     // At both ends of the zoom, a click in the middle still lands on the camera centre
-    await page.keyboard.press('q'); await page.click('#cards [data-u]'); await page.mouse.click(width / 2, height / 2, { button: 'right' }); const d = await snap(page), u = mine(d)[0]; expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
+    await page.keyboard.press('q');
+    await page.click('#cards [data-u]');
+    await page.mouse.click(width / 2, height / 2, { button: 'right' });
+    const d = await snap(page),
+      u = mine(d)[0];
+    expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
   }
 });
 test('paused HUD', async ({ page }) => {
-  await start(page); await page.click('#pause'); await expect(page.getByRole('dialog', { name: 'Jeda' })).toBeFocused();
-  await page.locator('#buy [data-k=mg]').evaluate((e: HTMLElement) => e.focus()); expect(await page.evaluate(() => document.activeElement!.closest('#hud'))).toBeNull();
-  await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement!.closest('#menu'))).toBe(true);
+  await start(page);
+  await page.click('#pause');
+  await expect(page.getByRole('dialog', { name: 'Jeda' })).toBeFocused();
+  await page.locator('#buy [data-k=mg]').evaluate((e: HTMLElement) => e.focus());
+  expect(await page.evaluate(() => document.activeElement!.closest('#hud'))).toBeNull();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement!.closest('#menu'))).toBe(true);
 });
 test('lost graphics', async ({ page }) => {
-  await start(page); await page.evaluate(() => (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
-  await expect(page.locator('#mt')).toHaveText('Grafis terhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
+  await start(page);
+  await page.evaluate(() =>
+    (document.getElementById('gl') as HTMLCanvasElement)
+      .getContext('webgl2')!
+      .getExtension('WEBGL_lose_context')!
+      .loseContext(),
+  );
+  await expect(page.locator('#mt')).toHaveText('Grafis terhenti');
+  await expect(page.locator('#b1')).toHaveText('Muat ulang');
+  await expect(page.locator('#dock')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
 });
 
 // The team changes looks only. The minimap draws the sand on the player's end for America, on the enemy's end for Germany
 // Which end of the minimap is mostly sand: [top, bottom]. Counted over a whole band, because the camera outline crosses the map
-const sand = (page: Page) => page.locator('#mini').evaluate((e: HTMLCanvasElement) => [0, 158].map(y => e.getContext('2d')!.getImageData(0, y, 120, 18).data.filter((v, i) => i % 4 === 0 && v === 0xd2).length > 1000));
+const sand = (page: Page) =>
+  page.locator('#mini').evaluate((e: HTMLCanvasElement) =>
+    [0, 158].map(
+      (y) =>
+        e
+          .getContext('2d')!
+          .getImageData(0, y, 120, 18)
+          .data.filter((v, i) => i % 4 === 0 && v === 0xd2).length > 1000,
+    ),
+  );
 test('dev switch picks the team', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"')); const err = await open(page, 'low');
-  await page.getByRole('button', { name: 'Main tanpa panduan', exact: true }).click(); await run(page, 2); expect((await snap(page)).team).toBe('germany'); expect(await sand(page)).toEqual([true, false]); expect(err).toEqual([]);
+  await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"'));
+  const err = await open(page, 'low');
+  await page.getByRole('button', { name: 'Main tanpa panduan', exact: true }).click();
+  await run(page, 2);
+  expect((await snap(page)).team).toBe('germany');
+  expect(await sand(page)).toEqual([true, false]);
+  expect(err).toEqual([]);
 });
 test('a restored match keeps its team', async ({ page }) => {
-  const err = await open(page, 'low', { G: G0, cam: { x: 0, z: 10, h: 40 }, team: 'germany' }); await page.evaluate(() => localStorage.setItem('wow.team', '"america"'));
-  await page.click('#b1'); await run(page, 2); expect((await snap(page)).team).toBe('germany'); expect(await sand(page)).toEqual([true, false]); expect(err).toEqual([]);
+  const err = await open(page, 'low', { G: G0, cam: { x: 0, z: 10, h: 40 }, team: 'germany' });
+  await page.evaluate(() => localStorage.setItem('wow.team', '"america"'));
+  await page.click('#b1');
+  await run(page, 2);
+  expect((await snap(page)).team).toBe('germany');
+  expect(await sand(page)).toEqual([true, false]);
+  expect(err).toEqual([]);
 });
 test('America is the default team', async ({ page }) => {
-  await start(page); expect((await snap(page)).team).toBe('america'); expect(await sand(page)).toEqual([false, true]);
+  await start(page);
+  expect((await snap(page)).team).toBe('america');
+  expect(await sand(page)).toEqual([false, true]);
 });
 
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('reach', async ({ page }) => {
-    await open(page, 'low'); for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
-    await page.tap('#b1'); await run(page, 2); await page.tap('#al'); await page.tap('#snd'); await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.locator('#dock').evaluate((e: HTMLElement) => e.offsetHeight)).toBeLessThanOrEqual(78); await page.tap('#pause'); await expect(page.locator('#mt')).toHaveText('Jeda'); await expect(page.locator('#b2')).toBeInViewport({ ratio: 1 });
+    await open(page, 'low');
+    for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    await page.tap('#b1');
+    await run(page, 2);
+    await page.tap('#al');
+    await page.tap('#snd');
+    await expect(page.locator('#snd')).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      await page.locator('#dock').evaluate((e: HTMLElement) => e.offsetHeight),
+    ).toBeLessThanOrEqual(78);
+    await page.tap('#pause');
+    await expect(page.locator('#mt')).toHaveText('Jeda');
+    await expect(page.locator('#b2')).toBeInViewport({ ratio: 1 });
   });
 });
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
   test('touch', async ({ page }) => {
-    await start(page); await page.tap('#al'); expect(await on(page)).toBe(mine(await snap(page)).length);
-    await page.tap('#cards [data-u]'); const id = +(await page.locator('#cards [aria-pressed=true]').getAttribute('data-u'))!, me = async () => (await snap(page)).G.units.find(u => u.id === id)!;
-    const before = (await me()).path.at(-1); await page.touchscreen.tap(120, 260); expect((await me()).path.at(-1)).not.toEqual(before);
-    await expect(page.locator('#go kbd')).toHaveCount(0); await page.tap('#go'); await page.touchscreen.tap(200, 200); expect((await me()).am).toBeTruthy(); await page.tap('#st'); expect((await me()).st).toBe('idle'); expect((await me()).am).toBeUndefined();
-    await page.tap('#re'); expect((await me()).st).toBe('retreat');
+    await start(page);
+    await page.tap('#al');
+    expect(await on(page)).toBe(mine(await snap(page)).length);
+    await page.tap('#cards [data-u]');
+    const id = +(await page.locator('#cards [aria-pressed=true]').getAttribute('data-u'))!,
+      me = async () => (await snap(page)).G.units.find((u) => u.id === id)!;
+    const before = (await me()).path.at(-1);
+    await page.touchscreen.tap(120, 260);
+    expect((await me()).path.at(-1)).not.toEqual(before);
+    await expect(page.locator('#go kbd')).toHaveCount(0);
+    await page.tap('#go');
+    await page.touchscreen.tap(200, 200);
+    expect((await me()).am).toBeTruthy();
+    await page.tap('#st');
+    expect((await me()).st).toBe('idle');
+    expect((await me()).am).toBeUndefined();
+    await page.tap('#re');
+    expect((await me()).st).toBe('retreat');
     // Holding a card adds the squad, holding it again takes it out, and Batal clears the rest
-    await page.tap('#no'); expect(await on(page)).toBe(0); const card = page.locator('#cards [data-u]'), hold = async (i: number) => { for (const t of ['pointerdown', 'pointerup', 'click']) { await card.nth(i).dispatchEvent(t, { pointerType: 'touch', bubbles: true }); if (t === 'pointerdown') await page.waitForTimeout(450); } };
-    await card.nth(0).tap(); await hold(1); expect(await on(page)).toBe(2); await hold(1); expect(await on(page)).toBe(1); await expect(page.locator('#cards kbd')).toHaveCount(0);
+    await page.tap('#no');
+    expect(await on(page)).toBe(0);
+    const card = page.locator('#cards [data-u]'),
+      hold = async (i: number) => {
+        for (const t of ['pointerdown', 'pointerup', 'click']) {
+          await card.nth(i).dispatchEvent(t, { pointerType: 'touch', bubbles: true });
+          if (t === 'pointerdown') await page.waitForTimeout(450);
+        }
+      };
+    await card.nth(0).tap();
+    await hold(1);
+    expect(await on(page)).toBe(2);
+    await hold(1);
+    expect(await on(page)).toBe(1);
+    await expect(page.locator('#cards kbd')).toHaveCount(0);
   });
   test('no browser zoom', async ({ page }) => {
-    await start(page); const cdp = await page.context().newCDPSession(page), zoom = () => page.evaluate(() => visualViewport!.scale), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await start(page);
+    const cdp = await page.context().newCDPSession(page),
+      zoom = () => page.evaluate(() => visualViewport!.scale),
+      touch = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        touchPoints: { x: number; y: number }[],
+      ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     // Pinch and double tap on the field, the points, a gap in the dock, a card, and the pause menu
-    const pinch = async (x: number, y: number) => { await touch('touchStart', [{ x: x - 10, y }, { x: x + 10, y }]); for (let d = 20; d <= 100; d += 10) await touch('touchMove', [{ x: x - d, y }, { x: x + d, y }]); await touch('touchEnd', []); for (let i = 0; i < 2; i++) await page.touchscreen.tap(x, y); expect(await zoom()).toBe(1); };
-    const dock = (await page.locator('#dock').boundingBox())!, card = (await page.locator('#cards [data-u]').first().boundingBox())!; for (const [x, y] of [[195, 300], [195, 24], [195, dock.y + 3], [card.x + 20, card.y + 20]]) await pinch(Math.max(110, x), y);
-    await page.tap('#pause'); await pinch(195, 60); await expect(page.locator('#mt')).toHaveText('Jeda');
+    const pinch = async (x: number, y: number) => {
+      await touch('touchStart', [
+        { x: x - 10, y },
+        { x: x + 10, y },
+      ]);
+      for (let d = 20; d <= 100; d += 10)
+        await touch('touchMove', [
+          { x: x - d, y },
+          { x: x + d, y },
+        ]);
+      await touch('touchEnd', []);
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(x, y);
+      expect(await zoom()).toBe(1);
+    };
+    const dock = (await page.locator('#dock').boundingBox())!,
+      card = (await page.locator('#cards [data-u]').first().boundingBox())!;
+    for (const [x, y] of [
+      [195, 300],
+      [195, 24],
+      [195, dock.y + 3],
+      [card.x + 20, card.y + 20],
+    ])
+      await pinch(Math.max(110, x), y);
+    await page.tap('#pause');
+    await pinch(195, 60);
+    await expect(page.locator('#mt')).toHaveText('Jeda');
   });
   // The menu is taller than this window, and must still scroll with a finger
   test('menu scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 420 }); await open(page, 'low'); const cdp = await page.context().newCDPSession(page), top = () => page.locator('#menu').evaluate(e => e.scrollTop); expect(await top()).toBe(0);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] });
-    await touch('touchStart', 330); for (let y = 320; y >= 130; y -= 10) await touch('touchMove', y); await touch('touchEnd'); await expect.poll(top).toBeGreaterThan(50);
+    await page.setViewportSize({ width: 390, height: 420 });
+    await open(page, 'low');
+    const cdp = await page.context().newCDPSession(page),
+      top = () => page.locator('#menu').evaluate((e) => e.scrollTop);
+    expect(await top()).toBe(0);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: 195, y }],
+      });
+    await touch('touchStart', 330);
+    for (let y = 320; y >= 130; y -= 10) await touch('touchMove', y);
+    await touch('touchEnd');
+    await expect.poll(top).toBeGreaterThan(50);
   });
 });
