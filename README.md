@@ -14,10 +14,13 @@ Internet hanya dipakai untuk memuat font.
 |---|---|---|
 | Pilih regu | Ketuk regu | Klik, tarik kotak, atau tombol `1`–`6` |
 | Pilih semua regu sejenis | Ketuk dua kali | Klik dua kali |
-| Pilih semua | Tombol **Pilih semua** | `Q` |
-| Batal pilih | Tombol **Batal pilih**, saat semua terpilih | `Esc` |
+| Pilih beberapa regu | Tahan kartu regu | Tarik kotak, atau `Shift`+klik kartu |
+| Pilih semua | Tombol **Semua**, saat tidak ada regu terpilih | `Q` |
+| Batal pilih | Tombol **Batal** | `Esc` |
+| Beli regu | Tombol di bawah. Saat ada regu terpilih, tekan **Beli** dulu | Tombol di bawah |
+| Batalkan pembelian | Ketuk kartu regu yang masih dikirim, pasokan kembali penuh | Klik kartunya |
 | Bergerak | Ketuk tujuan | Klik kanan tujuan |
-| Kirim ke titik A, B, C | Ketuk titik | `Z`, `X`, `C` |
+| Kirim ke titik A, B, C | Ketuk titik atau hurufnya | `Z`, `X`, `C` |
 | Menyerang | Ketuk musuh | Klik kanan musuh |
 | Serbu | Tombol **Serbu**, lalu ketuk tujuan | `A`, lalu klik tujuan atau tekan `Z`, `X`, `C` |
 | Berhenti | Tombol **Berhenti** | `S` |
@@ -26,8 +29,8 @@ Internet hanya dipakai untuk memuat font.
 | Simpan grup | – | `Shift`+`1`–`6` atau `Ctrl`+`1`–`6` |
 | Pilih grup | – | `1`–`6`, tekan lagi untuk melihatnya |
 | Kamera | Geser, cubit, peta kecil | Tepi layar, tarik tombol tengah, panah, scroll, peta kecil |
-| Ke kabar terakhir | – | `Spasi` |
-| Jeda | Tombol **II** | `Esc`, saat tidak ada regu terpilih |
+| Ke kabar terakhir | Ketuk tanda merah **Regu … diserang** di tepi layar | `Spasi` |
+| Jeda | Tombol jeda | `Esc`, saat tidak ada regu terpilih |
 
 Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`.
 

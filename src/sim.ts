@@ -120,6 +120,9 @@ const Sim = (() => {
   const can = (G: Match, s: Side, k: Kind) => count(G, s) >= C.popMax ? 'full' : G.sd[s].sup < U[k].cost ? 'poor' : '';
   function buy(G: Match, s: Side, k: Kind) { if (can(G, s, k)) return false; G.sd[s].sup -= U[k].cost; G.sd[s].q.push({ k, t: U[k].build }); return true; }
 
+  // Take squad i out of the queue and pay it back in full
+  function cancel(G: Match, s: Side, i: number) { const [q] = G.sd[s].q.splice(i, 1); if (!q) return false; G.sd[s].sup = Math.min(600, G.sd[s].sup + U[q.k].cost); return true; }
+
   // nearest free cover slot to the target point
   function slotNear(G: Match, u: Unit, x: number, z: number, r: number, facing?: number) {
     let best: Slot | null = null, m = r; for (const q of SLOT) { if (G.units.some(o => o.id !== u.id && (o.cov === q.id || o.goal === q.id)) || !free(GRID.inf, q.x, q.z)) continue; let d = hyp(q.x - x, q.z - z); if (facing !== undefined) d += (Math.sin(facing) * -q.nx + Math.cos(facing) * -q.nz) < .3 ? 4 : 0; if (d < m) { m = d; best = q; } } return best;
@@ -244,6 +247,6 @@ const Sim = (() => {
       const c = C.points[best]; if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue; u.pt = best; move(G, u, c.x, c.z + (u.k === 'tank' ? (s ? -8 : 8) : s ? -4 : 4));
     }
   }
-  return { SLOT, newGame, step, buy, can, count, move, attack, attackMove, stop, retreat, grenade, men, get, slotNear, los, look, ai, homeFace, D, ang, wrap, clamp, covered, spawn, armor };
+  return { SLOT, newGame, step, buy, cancel, can, count, move, attack, attackMove, stop, retreat, grenade, men, get, slotNear, los, look, ai, homeFace, D, ang, wrap, clamp, covered, spawn, armor };
 })();
 export { CFG, Sim };

@@ -11,8 +11,19 @@
 <symbol id="inf" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z"/></symbol>
 <symbol id="mg" viewBox="0 0 24 24"><path d="M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z"/></symbol>
 <symbol id="tank" viewBox="0 0 24 24"><path d="M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z"/></symbol>
+<symbol id="i-gren" viewBox="0 0 24 24"><path d="M9 3h6v3h3l2 5h-2l-1.5-3H15v1.5a7 7 0 1 1-6 0zM8 13v2h8v-2zm0 4v1.5h8V17z" fill-rule="evenodd"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M12 2l8 8h-5v4H9v-4H4zM9 16h6v2H9zM9 20h6v2H9z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM7.5 10.5v3h9v-3z" fill-rule="evenodd"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M9 3v4h5a7 7 0 0 1 0 14H6v-3h8a4 4 0 0 0 0-8H9v4L2 8.5z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M5.5 3.4L12 9.9l6.5-6.5 2.1 2.1L14.1 12l6.5 6.5-2.1 2.1L12 14.1l-6.5 6.5-2.1-2.1L9.9 12 3.4 5.5z"/></symbol>
+<symbol id="i-all" viewBox="0 0 24 24"><path d="M3 3h6v2.5H5.5V9H3zM15 3h6v6h-2.5V5.5H15zM3 15h2.5v3.5H9V21H3zM18.5 15H21v6h-6v-2.5h3.5zM8 8h8v8H8z"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M15.5 3.4L18 5.9 11.9 12l6.1 6.1-2.5 2.5L6.9 12z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></symbol>
+<symbol id="i-snd" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
 </defs></svg>
-<canvas id="gl" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full"></canvas><canvas id="ov" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full touch-none" aria-label="Medan perang. Pilih regu, lalu tunjuk tempat yang dituju"></canvas>
+<canvas id="gl" aria-hidden="true" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full"></canvas><canvas id="ov" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full touch-none" role="img" aria-label="Medan perang. Pilih regu, lalu tunjuk tempat yang dituju"></canvas>
 <!-- Shown while the game loads, then React replaces it (src/ui) -->
 <div id="ui"><div id="menu" class="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header class="text-center [text-shadow:0_2px_0_#0008]"><h1 class="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">World of War</h1><p>Pantai Tarakan, 1945</p></header><div id="box" class="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3"><button class="border-go bg-go text-go-ink" id="b1" disabled>Memuat medan perang…</button></div></div></div>
 <script type="module" src="./game/main.ts"></script>

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Pos, Proj, Unit } from '../sim.ts';
+import type { Kind, Pos, Proj, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, hyp, lerp, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
@@ -49,15 +49,15 @@ function events() {
     else if (e.k === 'throw') { const p = app.G.proj.findLast(p => p.T - p.t < C.dt * 1.5 && !seen.has(p)); if (p) { seen.add(p); for (const u of app.G.units) if (u.k === 'inf' && u.s === e.s && hyp(u.x - p.fx, u.z - p.fz) < .6) { const m = shooter(view.get(u.id)?.men); if (m) m.th = 0; break; } } }
     else if (e.k === 'die') { const v = view.get(e.id), b = blastAt(e.x, e.z), by = b || shotAt(e.id); for (let i = 0; i < e.n && v?.men?.length; i++) { const m = v.men.splice(b ? nearest(v.men, b) : Rn() * v.men.length | 0, 1)[0]; corpses.push(kill(m, e.s, by, b ? clamp(1.35 - hyp(m.x - b.x, m.z - b.z) / (b.r * 1.6), .25, 1) : 0, true)); } while (corpses.length > 44) corpses.shift(); fallen(e.x, e.z); }
     else if (e.k === 'gone' && e.u === 'tank') { const v = view.get(e.id); boom(e.x, e.z, 3.4); play('blast', e.x, e.z, .7); if (v?.tank) { wreck(v.tank); wrecks.push({ g: v.tank.g, tank: v.tank, x: e.x, z: e.z, t: 0 }); view.delete(e.id); } }
-    else if (e.k === 'cap' && app.mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Kamu merebut titik ' + C.points[e.i].n, C.points[e.i]); tone(e.s ? [330, 247] : [392, 523, 659]); }
+    else if (e.k === 'cap' && app.mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Kamu merebut titik ' + C.points[e.i].n, C.points[e.i], !!e.s); tone(e.s ? [330, 247] : [392, 523, 659]); }
     else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') { say(U[e.u].n + ' siap di markas', C.base[0]); tone([523]); }
-    if (e.k === 'gone' && !e.s && app.mode !== 'menu') say('Kamu kehilangan ' + U[e.u].n.toLowerCase(), e);
+    if (e.k === 'gone' && !e.s && app.mode !== 'menu') say('Kamu kehilangan ' + U[e.u].n.toLowerCase(), e, true, e.u);
   } app.G.ev.length = 0;
 }
 const floats: { t: string; x: number; z: number; a: number }[] = [], float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
 let mid = 0;
-// at: where it happened. Space moves the camera there
-function say(t: string, at?: Pos) { if (at) app.alert = { x: at.x, z: at.z }; const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
+// at: where it happened. Space moves the camera there. bad: a loss, which looks different, stays longer and goes last when there are more than three
+function say(t: string, at?: Pos, bad = false, k?: Kind) { if (at) app.alert = { x: at.x, z: at.z }; const id = ++mid; ui.setState(s => { const a = [...s.msgs, { id, t, bad, k }], i = a.findIndex(m => !m.bad && m.id !== id); if (a.length > 3) a.splice(Math.max(0, i), 1); return { msgs: a }; }); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), bad ? 6000 : 3500); }
 
 // --- soldier positions follow their squad ---
 const O = new T.Object3D(), NEST = new T.Matrix4(), NEST3 = new T.Matrix4(), GRIP = new T.Vector3();

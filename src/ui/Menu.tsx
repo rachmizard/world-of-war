@@ -32,7 +32,7 @@ function Sound() {
   </div>;
 }
 const Goal = () => <p>Kuasai lebih banyak titik daripada musuh sampai poin merah habis.</p>;
-const Hint = ({ k, t }: { k: Kind; t: string }) => <p className="grid grid-cols-[30px_1fr] items-center gap-2.5"><Icon k={k} className="text-blue-pale" /><span>{t}</span></p>;
+const Hint = ({ k, t }: { k: Kind; t: string }) => <p className="grid grid-cols-[30px_1fr] items-center gap-2.5"><Icon k={k} className="size-[26px] text-blue-pale" /><span>{t}</span></p>;
 const Fig = ({ n, t }: { n: number; t: string }) => <div className="rounded-lg bg-panel px-2.5 py-2 text-[14px]/[1.2]"><b className="block text-[26px] font-bold">{n}</b>{t}</div>;
 // ask: a question, so no settings, and the first button is the destructive one. hold: ignore taps for a moment
 interface Page { title: string; sub?: string; body: ReactNode; diff?: boolean; ask?: boolean; hold?: boolean; go: [ReactNode, () => void]; alt: [string, () => void] }
@@ -44,7 +44,7 @@ const KEYS = [['Klik, tarik', 'Pilih regu'], ['Klik kanan', 'Bergerak, serang'],
 const Keys = () => <dl id="keys" className="grid grid-cols-[auto_1fr] gap-x-3 text-[15px]/[1.35] sm:grid-cols-[auto_1fr_auto_1fr]">{KEYS.map(([k, t]) => <Fragment key={k}><dt className="font-bold">{k}</dt><dd className="text-mute">{t}</dd></Fragment>)}</dl>;
 const PAUSE = (leave: () => void, touch: boolean): Page => ({
   title: 'Jeda', go: [<>Lanjut<Cap k="Esc" /></>, resume], alt: ['Keluar ke menu', leave],
-  body: <div className="grid gap-2"><Goal />{touch ? <p>Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu supaya regumu melawan musuh yang ditemui di jalan. Geser layar untuk memindahkan kamera. Cubit untuk zoom.</p> : <Keys />}</div>,
+  body: <div className="grid gap-2"><Goal />{touch ? <p>Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu supaya regumu melawan musuh yang ditemui di jalan. Tahan kartu regu untuk memilih beberapa regu. Geser layar untuk memindahkan kamera. Cubit untuk zoom.</p> : <Keys />}</div>,
 });
 // Cancel sits where the exit button was, so a double tap does not leave
 const LEAVE = (stay: () => void): Page => ({ title: 'Keluar?', ask: true, go: ['Ya, keluar', demo], alt: ['Batal', stay], body: <p>Pertempuran ini tidak disimpan.</p> });

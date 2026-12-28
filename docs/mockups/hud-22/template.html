@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HUD layouts, issue #22</title>
+<style>
+/*FONTS*/
+.fr{--board:#1f2519;--metal:#343d29;--line:#667350;--ink:#f6f3e4;--mute:#c3c9ae;--paper:#d6d0b6;--pink:#1e2216;--pmute:#4a4e3c;--go:#ffcf3a;--goink:#241d00;--blue:#1d5fa8;--red:#b0301a;
+  position:relative;overflow:hidden;flex:none;color:var(--ink);font:500 15px/1.2 "Saira Semi Condensed","Arial Narrow",Arial,sans-serif;background-size:100% 100%;text-align:left}
+.fr *{box-sizing:border-box;margin:0;min-width:0}
+.fr svg{display:block;flex:none}.fr .ic{fill:currentColor}
+.abs{position:absolute}
+.board{background:var(--board);box-shadow:0 -1px 0 #0006,inset 0 1px 0 #ffffff14}
+.stc{font-family:"Saira Stencil One","Arial Narrow",sans-serif;font-weight:400}
+kbd{font:600 12px/15px "Saira Semi Condensed",Arial;border:1px solid currentColor;border-radius:2px;padding:0 3px;opacity:.75}
+
+/* points: one paper strip */
+.score{background:var(--paper);color:var(--pink);display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;box-shadow:0 2px 6px #0007;border-radius:2px;overflow:hidden}
+.score .s{padding:5px 12px 9px;position:relative;display:flex;align-items:center;gap:9px}.score .s.e{justify-content:flex-end;text-align:right}
+.score .n{font-size:32px;line-height:1}.score small{display:block;font-size:13px;line-height:1.15;font-weight:600;color:var(--pmute);white-space:nowrap}.score small b{color:inherit;font-weight:700}
+.score .low{background:var(--red);color:#fff}.score .low small{color:#fff}
+.score .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#0003}.score .bar i{position:absolute;inset:0 auto 0 0;background:var(--blue)}.score .low .bar i{background:#fff}.score .e .bar i{inset:0 0 0 auto;background:var(--red)}
+.pts{display:flex;align-items:center;gap:8px;padding:0 12px;border-inline:1px dashed #1e221655}
+.score.t .s{padding:3px 8px 7px;gap:6px}.score.t .n{font-size:24px}.score.t small{font-size:12px}.score.t .pts{gap:4px;padding:0 6px}
+
+/* squad card */
+.card{position:relative;background:var(--paper);color:var(--pink);border-radius:2px;display:grid;grid-template-rows:18px 1fr auto;overflow:hidden;box-shadow:0 1px 0 #0008}
+.card .st{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;line-height:18px;font-weight:600;white-space:nowrap;background:#1e221622}
+.card .st.hot{background:var(--pink);color:#fff}.card .st.bad{background:var(--red);color:#fff}.card .st.back{background:none;box-shadow:inset 0 0 0 1.5px var(--pink)}
+.card .bd{display:flex;align-items:center;justify-content:center;color:var(--blue)}
+.card .hp{height:6px;background:#1e221638;margin:0 5px 5px;position:relative}.card .hp i{position:absolute;inset:0 auto 0 0;background:#2f6b2a}.card .hp.lo i{background:var(--red)}
+.card .no{position:absolute;left:4px;top:21px;color:var(--pink)}
+.card.on{background:var(--go);box-shadow:0 0 0 2px #14180e,0 0 0 4px var(--go);z-index:2}.card.on .bd{color:var(--goink)}
+.card.on::after{content:"";position:absolute;right:5px;top:24px;width:11px;height:6px;border:solid var(--goink);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
+.card.q{background:#0000;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--mute)}.card.q .bd{color:var(--mute)}.card.q .st{background:none}.card.q .fill{position:absolute;inset:auto 0 0 0;background:#d6d0b63d}.card.q .x{position:absolute;right:4px;top:21px}
+.card.free{background:none;box-shadow:inset 0 0 0 1px #66735088}
+.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+/* the same card lying down, for layout B */
+.card.h{grid-template:"i s" 1fr "i b" auto/40px 1fr}.card.h .bd{grid-area:i}.card.h .st{grid-area:s;align-self:center;justify-content:flex-start;background:none!important;padding-left:2px;font-size:14px}.card.h .st.bad{color:var(--red)}.card.h .st.hot,.card.h .st.back{color:inherit}.card.h .st.back{box-shadow:none}.edge .card.q,.edge .card.free{background:#1f2519d9}.edge.b2 .b:first-child{grid-column:2}.edge.b2 .b:only-child{grid-column:-2}.edge .b.cancel{background:var(--board)}.edge .card.on{z-index:3}.sm .b{font-size:12.5px}.card.h .hp{grid-area:b;margin:0 8px 9px 2px}.card.h .no{top:4px;left:4px}.card.h.on::after{top:9px;right:9px}.card.h.q .x{top:8px;right:8px}
+
+/* metal buttons */
+.b{background:var(--metal);border:1px solid var(--line);border-radius:3px;color:var(--ink);position:relative;display:grid;place-items:center;align-content:center;gap:2px;font-weight:600;font-size:13.5px;line-height:1.1;text-align:center;padding:2px}
+.b kbd{position:absolute;right:3px;top:3px}.b.off{color:#aeb598;background:#282f20;border-color:#48523a}
+.b.buy{grid-template-columns:auto 1fr;column-gap:7px;row-gap:1px;text-align:left;padding:3px 8px;justify-items:start}.b.buy .ic{grid-row:1/3}.b.buy small{font-size:13px;font-weight:500;color:var(--mute)}
+.b.buy.v{grid-template-columns:1fr;text-align:center;justify-items:center;padding:2px 3px;font-size:13px}.b.buy.v small{font-size:12.5px}
+.b.cancel{background:none}
+.row{display:flex;gap:5px}.row>*{flex:1}
+.sup{color:var(--ink);line-height:1.1;font-size:13px;display:grid;align-content:center;white-space:nowrap}.sup b{font-size:23px;line-height:1.05}.sup span{color:var(--mute)}
+.div{width:1px;background:#66735088;flex:none!important}
+
+/* reports, guide and the off-screen alert */
+.msg{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%}
+.msg.info{background:#1f2519d9;padding:3px 9px;font-size:14.5px;border-radius:2px}
+.msg.bad{background:var(--red);color:#fff;font-weight:700;font-size:16px;padding:6px 12px 6px 9px;border-radius:2px;box-shadow:0 2px 5px #0006}
+.guide{background:var(--paper);color:var(--pink);padding:9px 12px;font-size:16px;line-height:1.3;border-radius:2px;box-shadow:0 2px 6px #0007}.guide u{display:block;font-size:14px;margin-top:4px;color:var(--pmute)}
+.alert{display:flex;align-items:center;gap:7px;height:44px;background:var(--red);color:#fff;font-weight:700;font-size:15px;padding:0 11px 0 26px;clip-path:polygon(0 50%,18px 0,100% 0,100% 100%,18px 100%)}
+.map{background:#48562f;box-shadow:0 0 0 2px var(--paper),0 2px 6px #0008;display:block}
+
+/* page */
+:root{color-scheme:light dark}
+body{margin:0;font-family:var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText)}
+.pg *{box-sizing:border-box}.bar1{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:12px}
+.seg{display:flex;border:1px solid var(--border,#8886);border-radius:8px;overflow:hidden}.seg button{font:500 14px/1.2 inherit;font-family:inherit;border:0;background:none;color:inherit;padding:10px 13px;min-height:40px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--foreground,#222);color:var(--background,#fff)}
+.pg p{margin:0 0 12px;font-size:14px;line-height:1.5;max-width:70ch}.pg h3{font-size:14px;font-weight:600;margin:18px 0 8px}
+.pg{overflow:hidden}.two>div{min-width:0}.fit{overflow:hidden;max-width:100%}.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.cap{font-size:13px;color:var(--muted-foreground,#777);margin:6px 0 16px}
+.spec{padding:16px;display:flex;flex-wrap:wrap;gap:18px 26px;border-radius:8px;background:#5d6b48!important}.spec>div>em{display:block;font-style:normal;font-size:13px;color:#fff;margin-bottom:7px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="inf" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z"/></symbol>
+<symbol id="mg" viewBox="0 0 24 24"><path d="M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z"/></symbol>
+<symbol id="tank" viewBox="0 0 24 24"><path d="M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z"/></symbol>
+<symbol id="gr" viewBox="0 0 24 24"><path d="M9 3h6v3h3l2 5h-2l-1.500-3H15v1.500a7 7 0 1 1-6 0zM8 13v2h8v-2zm0 4v1.500h8V17z" fill-rule="evenodd"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M12 2l8 8h-5v4H9v-4H4zM9 16h6v2H9zM9 20h6v2H9z"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM7.500 10.500v3h9v-3z" fill-rule="evenodd"/></symbol>
+<symbol id="re" viewBox="0 0 24 24"><path d="M9 3v4h5a7 7 0 0 1 0 14H6v-3h8a4 4 0 0 0 0-8H9v4L2 8.500z"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M5.500 3.400L12 9.900l6.500-6.500 2.100 2.100L14.100 12l6.500 6.500-2.100 2.100L12 14.100l-6.500 6.500-2.100-2.100L9.900 12 3.400 5.500z"/></symbol>
+<symbol id="all" viewBox="0 0 24 24"><path d="M3 3h6v2.500H5.500V9H3zM15 3h6v6h-2.500V5.500H15zM3 15h2.500v3.500H9V21H3zM18.500 15H21v6h-6v-2.500h3.500zM8 8h8v8H8z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z"/></symbol>
+<symbol id="snd" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="mut" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.200"/></symbol>
+<symbol id="sh" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/></symbol>
+</defs></svg>
+<div class="pg" id="pg"></div>
+<script>
+const D = /*DATA*/null, BG = /*BG*/{};
+const ic = (k, s = 20, c = '') => `<svg class="ic ${c}" width="${s}" height="${s}"><use href="#${k}"/></svg>`;
+// Ownership has a shape as well as a colour: mine is a square, the enemy's a diamond, nobody's a circle
+const pt = (n, own, s = 28, prog = 0, by = 1) => { const c = own === 0 ? '#1d5fa8' : own === 1 ? '#b0301a' : '#4a4e3c', p = own === 0 ? 'M4 4H28V28H4z' : own === 1 ? 'M16 0L32 16L16 32L0 16z' : 'M16 2a14 14 0 1 1 0 28a14 14 0 1 1 0-28z'; return `<svg width="${s}" height="${s}" viewBox="-1 -1 34 ${prog ? 41 : 34}" style="overflow:visible"><path d="${p}" fill="${c}" stroke="#fff" stroke-width="2"/><text x="16" y="22" text-anchor="middle" font-family="Saira Semi Condensed,Arial" font-weight="700" font-size="17" fill="#fff">${n}</text>${prog ? `<path d="M3 37H29" stroke="#1e2216" stroke-width="5"/><path d="M3 37H${3 + 26 * prog}" stroke="${by ? '#e2543a' : '#4aa8ff'}" stroke-width="4"/>` : ''}</svg>`; };
+const PTS = [['A', 0, .4, 1], ['B', 1, .3, 0], ['C', 1, 0, 1]];
+const score = (w, t) => `<div class="score ${t ? 't' : ''}" style="width:${w}px"><div class="s low"><span class="n stc">58</span><small><b>Poin menipis</b><br>−0,4 per detik</small><span class="bar"><i style="width:19%"></i></span></div><div class="pts">${PTS.map(p => pt(p[0], p[1], t ? 24 : 30, p[2], p[3])).join('')}</div><div class="s e"><small>Poin<br>musuh</small><span class="n stc">171</span><span class="bar"><i style="width:57%"></i></span></div></div>`;
+const SQ = [{ k: 'inf', hp: .76, st: 'Tempur', c: 'hot' }, { k: 'mg', hp: .95, st: 'Siap' }, { k: 'inf', hp: .27, st: 'Tertahan', c: 'bad' }, { k: 'tank', hp: .71, st: 'Mundur', c: 'back' }, { k: 'mg', q: .57 }, null];
+const card = (s, i, sel, touch, h, big) => { const cl = h ? ' h' : '', z = big ? 28 : 23; if (!s) return `<div class="card free${cl}"></div>`; if (s.q) return `<div class="card q${cl}"><span class="fill" style="height:${s.q * 100}%"></span><span class="st">3 detik</span><span class="bd">${ic(s.k, z)}</span><span class="x">${ic('x', 12)}</span></div>`;
+  return `<div class="card${cl}${sel && i === 0 ? ' on' : ''}"><span class="st ${s.c || ''}">${s.st}</span><span class="bd">${ic(s.k, z)}</span><span class="hp ${s.hp < .35 ? 'lo' : ''}"><i style="width:${s.hp * 100}%"></i></span>${touch ? '' : `<kbd class="no">${i + 1}</kbd>`}</div>`; };
+const cards = (sel, touch, o = {}) => SQ.map((s, i) => card(s, i, sel, touch, o.h, o.big)).join('');
+const btn = (k, t, key, touch, c = '') => `<div class="b ${c}">${ic(k, 19)}<span>${t}</span>${touch ? '' : `<kbd>${key}</kbd>`}</div>`;
+const orders = (sel, touch) => sel ? [btn('gr', 'Granat', 'G', touch), btn('go', 'Serbu', 'A', touch), btn('stop', 'Berhenti', 'S', touch), btn('re', 'Mundur', 'R', touch), btn('x', 'Batal', 'Esc', touch, 'cancel')].join('') : btn('all', 'Pilih semua', 'Q', touch);
+const buy = v => [['inf', 'Infanteri', 'Harga 100'], ['mg', v ? 'Senapan mesin' : 'Senapan mesin', 'Harga 130'], ['tank', 'Tank', 'Kurang 127', 1]].map(([k, n, p, off]) => `<div class="b buy ${v ? 'v' : ''} ${off ? 'off' : ''}">${v ? '' : ic(k, 22)}<span>${n}</span><small>${v ? p.replace('Harga ', '') : p}</small></div>`).join('');
+const sup = s => `<div class="sup" style="${s || ''}"><span>Pasokan</span><b>173</b><span>+3,7/dtk</span></div>`;
+const lost = `<div class="msg bad">${ic('inf', 21)}Kamu kehilangan infanteri</div>`, info = `<div class="msg info">Senapan mesin siap di markas</div>`;
+const sys = (dir = 'column') => `<div style="display:flex;flex-direction:${dir};gap:6px">${['pause', 'snd'].map(k => `<div class="b" style="width:44px;height:44px">${ic(k, 22)}</div>`).join('')}</div>`;
+const mini = (w, r) => { const X = x => (x + 30) * 2, Z = z => (z + 44) * 2, dot = ([k, s, x, z], i) => s ? `<path d="M${X(x)} ${Z(z) - 6}l6 6l-6 6l-6-6z" fill="#e2543a" stroke="#141a0e" stroke-width="1.500"/>` : `<rect x="${X(x) - 5}" y="${Z(z) - 5}" width="10" height="10" fill="${i || !SEL ? '#6fbaff' : '#ffcf3a'}" stroke="#141a0e" stroke-width="1.500"/>`;
+  return `<svg class="map" width="${w}" height="${Math.round(w * 176 / 120)}" viewBox="0 0 120 176"><path d="M0 0H120V176H0z" fill="#566a35"/><path d="M0 158H120V176H0z" fill="#d2ba80"/>${[[-10.5, 14, 2.6, 2.2], [11, 17, 2.4, 2.6], [-23.5, 13, 2.2, 1.8], [24, 9, 1.8, 2.2], [-8.8, 3.4, 2.3, 2.3], [4.5, 24, 1.6, 2.4]].flatMap(o => [o, [-o[0], -o[1], o[2], o[3]]]).map(o => `<rect x="${X(o[0] - o[2])}" y="${Z(o[1] - o[3])}" width="${o[2] * 4}" height="${o[3] * 4}" fill="#3c4629"/>`).join('')}<path d="M12 76h24v24h-24z" fill="#1d5fa8" opacity=".55"/><path d="M60 73l15 15l-15 15l-15-15zM96 73l15 15l-15 15l-15-15z" fill="#b0301a" opacity=".55"/>${[['inf', 0, 1, 7], ['mg', 0, 8, 13], ['inf', 0, -19, 8], ['tank', 0, 17, 9], ['inf', 1, -1, -8], ['mg', 1, 17, -7], ['tank', 1, -17, -6]].map(dot).join('')}<circle cx="${X(-19)}" cy="${Z(8)}" r="11" fill="none" stroke="#fff" stroke-width="2.500"/><path d="${r}" fill="none" stroke="#fff" stroke-width="2"/></svg>`; };
+const VIEW = { laptop: 'M46 62H156L144 128H86z', upright: 'M42 46H90L82 142H50z', sideways: 'M30 66H140L126 120H70z' };
+const alert = (touch, t = 'Diserang') => `<div class="alert">${ic('inf', 20)}${t}${touch ? '' : '<kbd>Spasi</kbd>'}</div>`;
+const guide = (w, touch) => `<div class="guide" style="width:${w}px">${touch ? 'Ketuk' : 'Klik kanan'} titik A untuk mengirim mereka ke sana.<u>Lewati panduan</u></div>`;
+
+// What the game draws over the field: capture rings, point markers, squad plates
+function field(size, sel, W, H) {
+  const rec = D?.[size]?.rec || []; let o = '', u = 0; const seen = [];
+  for (const r of rec) if (r[0] === 'r') { let c = r[1]; if (c === '#ffcf3a' && !sel) continue; if (c === '#4aa8ff') c = '#5fb0ff'; let d = ''; for (let i = 0; i < r[3].length; i += 2) d += (i ? 'L' : 'M') + r[3][i] + ' ' + r[3][i + 1]; o += `<path d="${d}" fill="none" stroke="${c}" stroke-width="${r[2]}" stroke-opacity=".9"/>`; }
+  const K = ['inf', 'mg', 'inf', 'tank', 'inf', 'mg', 'tank'], hp = [.76, .95, .27, .71, .79, 1, 1], ST = ['', '', 'Tertahan', 'Mundur'];
+  for (const r of rec) if (r[0] === 'u') seen.push(r);
+  seen.forEach(([, x, y, c, i]) => { if (c === '#ff5b3a' && !i) i = 4; const foe = i > 3, w = 38 * hp[i], P = foe ? 'M-24 0L-15 -11H15L24 0L15 11H-15z' : 'M-20 -11H20V11H-20z'; o += `<g transform="translate(${x} ${y})"><path d="${P}" fill="${foe ? '#b0301a' : '#1d5fa8'}" stroke="${sel && !i ? '#ffcf3a' : '#141a0e'}" stroke-width="${sel && !i ? 3 : 2}"/><use href="#${K[i]}" x="-9" y="-9" width="18" height="18" fill="#fff"/><path d="M-20 15.500H20" stroke="#141a0e" stroke-width="6"/><path d="M-19 15.500H${-19 + w}" stroke="${hp[i] < .35 ? '#ff6b4a' : '#e9ecd8'}" stroke-width="4"/>${ST[i] ? `<text y="-17" text-anchor="middle" font-family="Saira Semi Condensed,Arial" font-weight="600" font-size="14" fill="#fff" stroke="#141a0e" stroke-width="3.500" paint-order="stroke">${ST[i]}</text>` : ''}${!i ? '<use href="#sh" x="22" y="-6" width="15" height="15" fill="#e9ecd8" stroke="#141a0e" stroke-width="2"/>' : ''}</g>`; });
+  for (const r of rec) if (/^[ABC]$/.test(r[0])) { const [n, own, p, by] = PTS['ABC'.indexOf(r[0])]; o += `<g transform="translate(${r[1] - 17} ${r[2] - (size === 'sideways' ? 49 : 56)})"><path d="M17 34V60" stroke="#141a0e" stroke-width="5"/><path d="M17 34V59" stroke="#fff" stroke-width="2.5"/>${pt(n, own, 34, 0, by)}</g>`; }
+  return `<svg class="abs" style="left:0;top:0" width="${W}" height="${H}">${o}</svg>`;
+}
+const at = (css, h, cl = '') => `<div class="abs ${cl}" data-hud style="${css}">${h}</div>`;
+const SIZE = { laptop: [1280, 720], upright: [390, 700], sideways: [667, 375] };
+const L = {
+  A: {
+    laptop: s => at('left:50%;top:8px;transform:translateX(-50%)', score(500)) + at('left:12px;top:12px;display:grid;gap:6px', lost + info) + at('right:12px;top:12px', mini(104, VIEW.laptop)) + at('right:126px;top:10px', sys()) + at('left:0;top:329px', alert(0)) +
+      at('left:0;right:0;bottom:0;padding:8px 12px;display:flex;gap:14px;height:80px', `<div class="row" style="width:426px;flex:none;gap:5px">${sup('flex:none;width:70px')}${buy()}</div><div class="cards" style="flex:1">${cards(s, 0, { big: 1 })}</div><div class="row" style="width:318px;flex:none">${orders(s, 0)}</div>`, 'board'),
+    upright: s => at('left:8px;top:8px', score(374, 1)) + at('left:8px;top:64px;width:270px;display:grid;gap:5px', lost + info) + at('right:10px;top:66px', mini(68, VIEW.upright)) + at('right:86px;top:64px', sys()) + at('left:0;top:318px', alert(1)) +
+      at('left:0;right:0;bottom:0;padding:8px;display:grid;gap:7px', `<div class="cards" style="height:62px">${cards(s, 1)}</div><div class="row" style="height:52px">${s ? orders(1, 1) + '<div class="div"></div>' + btn('plus', 'Beli', '', 1) : sup('flex:none;width:58px') + buy(1) + btn('all', 'Semua', '', 1)}</div>`, 'board'),
+    sideways: s => at('left:50%;top:6px;transform:translateX(-50%)', score(342, 1)) + at('left:8px;top:8px;width:160px;display:grid;gap:5px', `<div class="msg bad" style="font-size:14.500px;padding:4px 8px">${ic('inf', 20)}Infanteri hilang</div>`) + at('right:8px;top:8px', mini(66, VIEW.sideways)) + at('right:82px;top:6px', sys()) + at('left:0;top:164px', alert(1)) +
+      at('left:0;right:0;bottom:0;padding:6px 8px;display:flex;gap:9px;height:70px', `<div class="cards" style="width:326px;flex:none;gap:4px">${cards(s, 1)}</div><div class="row" style="flex:1;gap:4px;font-size:12px">${s ? orders(1, 1) + btn('plus', 'Beli', '', 1) : sup('flex:none;width:56px') + buy(1) + btn('all', 'Semua', '', 1)}</div>`, 'board'),
+  },
+  B: {
+    laptop: s => at('left:50%;top:8px;transform:translateX(-50%)', score(500)) + at('left:12px;top:12px;display:grid;gap:6px', lost + info) + at('right:12px;top:12px', mini(104, VIEW.laptop)) + at('right:126px;top:10px', sys()) + at('left:152px;top:329px', alert(0)) +
+      at('left:0;top:150px;display:grid;gap:7px;width:142px;grid-auto-rows:54px', cards(s, 0, { h: 1 }), 'edge') + at('left:12px;bottom:12px;padding:7px 8px;display:flex;gap:5px;height:66px;width:440px;border-radius:3px', sup('flex:none;width:72px') + buy().replaceAll('class="b buy', 'style="flex:1" class="b buy'), 'board') +
+      at('right:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,84px);grid-auto-rows:56px;gap:5px', orders(s, 0), 'edge b2'),
+    upright: s => at('left:8px;top:8px', score(374, 1)) + at('left:8px;top:64px;width:270px;display:grid;gap:5px', lost + info) + at('right:10px;top:66px', mini(68, VIEW.upright)) + at('right:86px;top:64px', sys()) + at('left:66px;top:384px', alert(1)) +
+      at('left:0;bottom:74px;display:grid;gap:5px;width:60px;grid-auto-rows:54px', cards(s, 1), 'edge') + at('right:8px;bottom:74px;display:grid;gap:5px;width:60px;grid-auto-rows:50px', orders(s, 1).replace('Pilih semua', 'Semua'), 'edge') + at('left:0;right:0;bottom:0;padding:7px 8px;height:66px', `<div class="row" style="height:52px">${sup('flex:none;width:64px')}${buy(1)}</div>`, 'board'),
+    sideways: s => at('left:50%;top:6px;transform:translateX(-50%)', score(342, 1)) + at('right:8px;top:8px', mini(66, VIEW.sideways)) + at('right:82px;top:6px', sys()) + at('left:68px;top:216px', alert(1)) + at('left:8px;top:8px;width:160px', `<div class="msg bad" style="font-size:14.500px;padding:4px 8px">${ic('inf', 20)}Infanteri hilang</div>`) +
+      at('left:0;bottom:6px;display:grid;gap:4px;width:62px;grid-auto-rows:50px', cards(s, 1), 'edge') + at('right:8px;bottom:8px;display:grid;grid-template-columns:repeat(2,62px);grid-auto-rows:48px;gap:5px', orders(s, 1).replace('Pilih semua', 'Semua'), 'edge b2') + at('left:76px;bottom:8px;width:310px;height:56px;padding:5px;border-radius:3px;display:flex;gap:4px', sup('flex:none;width:60px') + `<div class="row" style="flex:1;gap:4px">${buy(1)}</div>`, 'board'),
+  },
+  C: {
+    laptop: s => at('left:50%;top:8px;transform:translateX(-50%)', score(500)) + at('left:12px;top:12px;display:grid;gap:6px', lost + info) + at('right:12px;top:10px', sys('row')) + at('left:0;top:329px', alert(0)) +
+      at('left:0;bottom:0;padding:10px 12px 10px 10px', mini(126, VIEW.laptop), 'board') + at('left:148px;right:314px;bottom:0;height:84px;padding:8px 12px', `<div class="cards" style="height:68px">${cards(s, 0, { big: 1 })}</div>`, 'board') +
+      at('right:0;bottom:0;width:314px;height:205px;padding:9px;display:grid;gap:5px;grid-template-rows:repeat(2,1fr) auto 56px', `<div class="row">${s ? btn('gr', 'Granat', 'G', 0) + btn('go', 'Serbu', 'A', 0) + btn('stop', 'Berhenti', 'S', 0) : btn('all', 'Pilih semua', 'Q', 0)}</div><div class="row">${s ? btn('re', 'Mundur', 'R', 0) + btn('all', 'Semua', 'Q', 0) + btn('x', 'Batal', 'Esc', 0, 'cancel') : ''}</div><div style="display:flex;justify-content:space-between;font-size:14px"><span>Pasokan <b style="font-size:17px">173</b></span><span style="color:var(--mute)">+3,7 per detik</span></div><div class="row">${buy(1)}</div>`, 'board'),
+    upright: s => at('left:8px;top:8px', score(374, 1)) + at('left:8px;top:64px;width:300px;display:grid;gap:5px', lost + info) + at('right:8px;top:64px', sys()) + at('left:0;top:318px', alert(1)) +
+      at('left:0;right:0;bottom:0;padding:8px;display:grid;gap:6px', `<div style="display:flex;gap:9px"><div style="padding:2px">${mini(80, VIEW.upright)}</div><div class="cards" style="flex:1;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr">${cards(s, 1)}</div></div><div class="row" style="height:48px">${orders(s, 1)}</div><div class="row" style="height:48px">${sup('flex:none;width:64px')}${buy(1)}</div>`, 'board'),
+    sideways: s => at('left:50%;top:6px;transform:translateX(-50%)', score(342, 1)) + at('left:8px;top:8px;width:160px', `<div class="msg bad" style="font-size:14.500px;padding:4px 8px">${ic('inf', 20)}Infanteri hilang</div>`) + at('right:8px;top:6px', sys('row')) + at('left:0;top:164px', alert(1)) +
+      at('left:0;right:0;bottom:0;padding:7px 8px;height:126px;display:flex;gap:9px', `<div style="padding:2px">${mini(73, VIEW.sideways)}</div><div style="flex:1;display:grid;gap:5px;grid-template-rows:1fr 48px"><div class="cards" style="gap:4px">${cards(s, 1)}</div><div class="row" style="gap:4px">${sup('flex:none;width:58px')}${buy(1)}</div></div><div style="width:196px;display:grid;grid-template-columns:repeat(${s ? 3 : 1},1fr);grid-auto-rows:1fr;gap:4px">${orders(s, 1)}</div>`, 'board'),
+  },
+};
+let SEL = 1; const frame = (l, size, sel) => { SEL = sel; const [w, h] = SIZE[size]; return `<div class="fr" data-f="${l}-${size}" style="width:${w}px;height:${h}px;background-image:url('${BG[size] || ''}')">${field(size, sel, w, h)}${L[l][size](sel)}</div>`; };
+const NOTE = {
+  A: ['A. One strip', 'Everything you press sits in one strip at the bottom. On a laptop squads, buying and orders all fit side by side. On a phone the last section swaps: orders while a squad is selected, buying when nothing is. “Beli” opens buying without losing the selection. The strip never changes height.'],
+  B: ['B. Edges', 'No bottom panel. Squads hang off the left edge, orders sit under the right thumb, buying is a small block at the bottom. Nothing swaps, but controls float over the field at both sides.'],
+  C: ['C. Map table', 'The classic strategy-game console. A large map in the left corner, squads in the middle, all orders and buying in a fixed block on the right. Nothing swaps and nothing floats, but it takes the most height.'],
+};
+const spec = () => `<div class="fr spec" style="width:100%;overflow:visible"><div><em>Squad states</em><div style="display:flex;gap:6px">${[...SQ.slice(0, 4), { k: 'mg', hp: .9, st: 'Bersiap' }, SQ[4]].map((s, i) => `<div style="width:72px;height:64px;display:grid">${card(s, i === 0 ? 9 : i, 0, 1, 0, 1)}</div>`).join('')}<div style="width:72px;height:64px;display:grid;margin-left:4px">${card(SQ[0], 0, 1, 1, 0, 1)}</div></div></div>
+<div><em>A, B, C: yours, enemy, nobody</em><div style="display:flex;gap:10px">${pt('A', 0, 38)}${pt('B', 1, 38)}${pt('C', -1, 38)}</div></div>
+<div><em>Points, normal</em>${score(330, 1).replace('low', '').replace('<b>Poin menipis</b><br>−0,4 per detik', 'Poinmu<br>tetap').replace('>58<', '>204<').replace('19%', '68%')}</div>
+<div><em>Lost squad, then ordinary news</em><div style="display:grid;gap:6px">${lost}${info}</div></div>
+<div><em>Guide, sits just above the bottom strip</em>${guide(300, 1)}</div>
+<div><em>Pause, sound on, sound off</em><div style="display:flex;gap:6px">${['pause', 'snd', 'mut'].map(k => `<div class="b" style="width:44px;height:44px">${ic(k, 22)}</div>`).join('')}</div></div>
+<div><em>Order waiting for a target</em><div style="width:70px;height:54px;display:grid">${btn('go', 'Serbu', '', 1).replace('class="b ', 'style="background:var(--go);color:var(--goink);border-color:var(--go)" class="b ')}</div></div></div>`;
+let cur = 'A', sel = 1; const pg = document.getElementById('pg'), one = new URLSearchParams(location.search).get('one') || (location.hash.startsWith('#one=') ? location.hash.slice(5) : '');
+function fit() { document.querySelectorAll('.fit').forEach(f => { const e = f.firstElementChild, w = e.offsetWidth, max = Math.min(+f.dataset.max || 1e4, f.parentElement.clientWidth), k = Math.min(1, max / w); f.style.width = w * k + 'px'; f.style.height = e.offsetHeight * k + 'px'; e.style.transform = `scale(${k})`; e.style.transformOrigin = '0 0'; }); }
+function draw() {
+  pg.innerHTML = `<div class="bar1"><div class="seg" role="group" aria-label="Layout">${'ABC'.split('').map(l => `<button data-l="${l}" aria-pressed="${l === cur}">${NOTE[l][0]}</button>`).join('')}</div><div class="seg" role="group" aria-label="State">${[[1, 'Squad selected'], [0, 'Nothing selected']].map(([v, t]) => `<button data-s="${v}" aria-pressed="${v === sel}">${t}</button>`).join('')}</div></div>
+  <p>${NOTE[cur][1]}</p><div class="fit">${frame(cur, 'laptop', sel)}</div><div class="cap">Laptop, 1280×720</div><div class="two"><div style="max-width:100%"><div class="fit" data-max="300">${frame(cur, 'upright', sel)}</div><div class="cap">Phone upright, 390×700</div></div><div style="flex:1 1 300px"><div class="fit">${frame(cur, 'sideways', sel)}</div><div class="cap">Phone sideways, 667×375</div></div></div><h3>Parts shared by all three</h3>${spec()}`;
+  pg.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { cur = b.dataset.l; draw(); }); pg.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sel = +b.dataset.s; draw(); }); fit();
+}
+if (one) { const [l, size, s] = one.split('-'); pg.innerHTML = l === 'spec' ? spec() : frame(l, size, +s); } else { draw(); addEventListener('resize', fit); }
+</script></body></html>
