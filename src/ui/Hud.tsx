@@ -78,8 +78,8 @@ function Squad({ c, n }: { c: Card; n: number }) {
   const touch = useStore(ui, s => s.touch), keys = c.keys.split(' '), more = keys.filter(k => k !== `${n}`).join(' '), hold = useRef<ReturnType<typeof setTimeout>>(undefined), held = useRef(false), drop = () => clearTimeout(hold.current); useEffect(() => drop, []);
   const down = (e: PointerEvent) => { held.current = false; drop(); if (e.pointerType !== 'mouse') hold.current = setTimeout(() => { held.current = true; pick(c.id, true); }, 350); };
   return <button data-u={c.id} aria-pressed={c.on} aria-label={`${U[c.k].n} ${n}, ${STAT[c.st].toLowerCase()}, kekuatan ${Math.ceil(c.hp * 100)}%`} aria-keyshortcuts={c.keys}
-    className="group relative grid min-h-0 touch-manipulation grid-rows-[18px_1fr_auto] justify-items-center overflow-hidden rounded-[2px] border-0 bg-paper p-0 text-print hover:brightness-105 aria-pressed:z-10 aria-pressed:focus-visible:outline-print aria-pressed:focus-visible:-outline-offset-4 aria-pressed:bg-go aria-pressed:shadow-[0_0_0_1.5px_var(--color-board),0_0_0_4px_var(--color-go)] [-webkit-touch-callout:none]"
-    onPointerDown={down} onPointerUp={drop} onPointerCancel={drop} onPointerLeave={drop} onContextMenu={e => e.preventDefault()} onClick={e => { if (!held.current) pick(c.id, e.shiftKey || e.ctrlKey); held.current = false; }}>
+    className="group relative grid min-h-0 grid-rows-[18px_1fr_auto] justify-items-center overflow-hidden rounded-[2px] border-0 bg-paper p-0 text-print hover:brightness-105 aria-pressed:z-10 aria-pressed:focus-visible:outline-print aria-pressed:focus-visible:-outline-offset-4 aria-pressed:bg-go aria-pressed:shadow-[0_0_0_1.5px_var(--color-board),0_0_0_4px_var(--color-go)]"
+    onPointerDown={down} onPointerUp={drop} onPointerCancel={drop} onPointerLeave={drop} onClick={e => { if (!held.current) pick(c.id, e.shiftKey || e.ctrlKey); held.current = false; }}>
     <span className={HEADER + (HEAD[c.st] ?? 'bg-print/15')}>{STAT[c.st]}</span>
     <span className="flex w-full items-center justify-center gap-1 px-0.5">{touch || !keys.includes(`${n}`) ? <b className="text-[15px]/none font-bold">{n}</b> : <Cap k={`${n}`} className="border-print/50" />}<Icon k={c.k} className={'size-[23px] text-mine group-aria-pressed:text-go-ink ' + (more ? 'full:size-5' : 'full:size-7')} />{more && <Cap k={more} className="hidden whitespace-nowrap border-print/50 full:inline-block" />}</span>
     {c.on && <svg viewBox="0 0 14 11" className={'absolute top-[22px] right-1 w-3 fill-none stroke-go-ink stroke-[2.5] ' + (touch ? 'max-[359px]:hidden row:max-[799px]:hidden' : 'hidden full:block')} aria-hidden="true"><path d="M1 5l4 4 8-8" /></svg>}
@@ -115,8 +115,8 @@ function Dock({ h }: { h: HudView }) {
     <div id="acts" role="group" aria-label="Perintah" className={(orders ? 'flex-1' : 'w-[58px] flex-none') + ' flex h-[52px] min-w-0 gap-[5px] row:h-[58px] row:gap-1 full:order-3 full:h-16 full:w-[318px] full:flex-none full:gap-[5px]'}>{sel ? <>
       <div className={orders ? 'contents' : 'hidden full:contents'}>
         <Act id="gr" i="i-gren" t="Granat" k="G" on={h.aim === 'gren'} off={h.gren === null} wait={h.gren ?? 0} label={h.gren ? `Granat, siap ${Math.ceil(h.gren)} detik lagi` : undefined} go={aimGren} />
-        <Act id="go" i="i-go" t="Serbu" k="A" on={h.aim === 'go'} off={!h.able} go={aimGo} />
-        <Act id="st" i="i-stop" t="Berhenti" k="S" off={!h.able} go={stop} />
+        <Act id="go" i="i-go" t="Serbu" k="E" on={h.aim === 'go'} off={!h.able} go={aimGo} />
+        <Act id="st" i="i-stop" t="Berhenti" k="F" off={!h.able} go={stop} />
         <Act id="re" i="i-back" t="Mundur" k="R" off={!h.able} go={retreat} />
         <Act id="no" i="i-x" t="Batal" k="Esc" keys="Escape" label={h.aim ? 'Batal bidik' : 'Batal pilih'} className="bg-transparent" go={back} />
       </div>

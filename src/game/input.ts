@@ -1,6 +1,6 @@
 import type { Pos, Unit } from '../sim.ts';
 import { C, cam, clamp, hyp } from './core.ts';
-import { app } from './state.ts';
+import { app, ui } from './state.ts';
 import { tone, wake } from './audio.ts';
 import { float, view, vis } from './fx.ts';
 import { ground, look, ov, scr, vh, vw } from './camera.ts';
@@ -41,20 +41,32 @@ const still = () => { edge.x = edge.z = 0; }; document.documentElement.addEventL
     else { const b = app.box, up = btn === 0 && e.type === 'pointerup'; btn = -1; app.box = null; if (up) { if (b) lasso(b); else click(x, y); } } };
   ov.addEventListener('pointerdown', e => { try { ov.setPointerCapture(e.pointerId); } catch {} if (e.pointerType === 'mouse') return mouse(e); Q.set(e.pointerId, [e.offsetX, e.offsetY]); if (Q.size === 1) { mv = 0; g0 = ground(e.offsetX, e.offsetY); } d0 = 0; });
   ov.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') return mouse(e); const p = Q.get(e.pointerId); if (!p) return; mv += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]); Q.set(e.pointerId, [e.offsetX, e.offsetY]); if (app.mode !== 'play') return; if (Q.size === 1) { if (mv > 10) pan(e.offsetX, e.offsetY); } else { const [a, b] = [...Q.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if (d0) cam.h *= d0 / d; d0 = d; mv = 99; g0 = null; } });
-  const up = (e: PointerEvent) => { if (e.pointerType === 'mouse') return mouse(e); if (Q.delete(e.pointerId) && !Q.size && mv <= 10 && e.type === 'pointerup') tap(e.offsetX, e.offsetY); d0 = 0; }; ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up); ov.addEventListener('contextmenu', e => e.preventDefault());
+  const up = (e: PointerEvent) => { if (e.pointerType === 'mouse') return mouse(e); if (Q.delete(e.pointerId) && !Q.size && mv <= 10 && e.type === 'pointerup') tap(e.offsetX, e.offsetY); d0 = 0; }; ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
   ov.addEventListener('pointerleave', () => { app.ptr = null; });
   ov.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); // no autoscroll
   ov.addEventListener('wheel', e => { e.preventDefault(); cam.h *= e.deltaY > 0 ? 1.1 : .91; }, { passive: false }); }
 
 // --- keyboard ---
-const keys = new Set<string>(), POINT = 'zxc'; // Z, X, C: points A, B, C
-const KEY: Record<string, () => void> = { a: aimGo, s: stop, g: aimGren, r: retreat, q: pickAll, ' ': lastAlert, escape() { if (app.aim || app.sel.size) back(); else app.mode = 'pause'; } }; // pause() lives in menu.ts, after this module
+// W, A, S, D and the arrows move the camera (loop.ts), so no order may use them. Z, X, C: points A, B, C
+const keys = new Set<string>(), POINT = 'zxc';
+const KEY: Record<string, () => void> = { e: aimGo, f: stop, g: aimGren, r: retreat, q: pickAll, ' ': lastAlert, escape() { if (app.aim || app.sel.size) back(); else app.mode = 'pause'; } }; // pause() lives in menu.ts, after this module
 addEventListener('keydown', e => {
   if (app.mode !== 'play' || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0), i = POINT.indexOf(k); // e.code, because Shift+1 types "!"
-  if (n) { e.preventDefault(); if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n); return; } if (e.ctrlKey) return; keys.add(k); if (e.repeat) return;
+  if (n) { e.preventDefault(); if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n); return; }
+  if (e.ctrlKey) { if ('asdefg'.includes(k)) e.preventDefault(); return; } // no save, bookmark or find window over the match
+  keys.add(k); if (e.repeat) return;
   if (k === ' ') { if ((e.target as Element).closest?.('button')) return; e.preventDefault(); } // Space presses a focused button
   if (i >= 0) order(C.points[i], null, app.aim === 'go'); else if (Object.hasOwn(KEY, k)) KEY[k]();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); still(); });
+
+// --- the browser stays out of the match ---
+// touch-action in style.css stops zooming by touch. Safari on iOS also needs these: a pinch has its own events, and a double tap opens the text loupe
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchstart', e => { if (e.cancelable && !(e.target as Element).closest('button, #menu')) e.preventDefault(); }, { passive: false }); // pointer events still arrive
+document.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false }); // Ctrl+scroll, or a pinch on a trackpad
+// Ctrl+W cannot be blocked and W moves the camera, so ask before a running match is lost
+addEventListener('beforeunload', e => { if (app.mode === 'play' && !ui.getState().lost) e.preventDefault(); });
 
 export { edge, keys };

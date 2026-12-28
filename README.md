@@ -22,17 +22,17 @@ Internet hanya dipakai untuk memuat font.
 | Bergerak | Ketuk tujuan | Klik kanan tujuan |
 | Kirim ke titik A, B, C | Ketuk titik atau hurufnya | `Z`, `X`, `C` |
 | Menyerang | Ketuk musuh | Klik kanan musuh |
-| Serbu | Tombol **Serbu**, lalu ketuk tujuan | `A`, lalu klik tujuan atau tekan `Z`, `X`, `C` |
-| Berhenti | Tombol **Berhenti** | `S` |
+| Serbu | Tombol **Serbu**, lalu ketuk tujuan | `E`, lalu klik tujuan atau tekan `Z`, `X`, `C` |
+| Berhenti | Tombol **Berhenti** | `F` |
 | Granat | Tombol **Granat**, lalu ketuk sasaran | `G`, lalu klik |
 | Mundur | Tombol **Mundur** | `R` |
 | Simpan grup | – | `Shift`+`1`–`6` atau `Ctrl`+`1`–`6` |
 | Pilih grup | – | `1`–`6`, tekan lagi untuk melihatnya |
-| Kamera | Geser, cubit, peta kecil | Tepi layar, tarik tombol tengah, panah, scroll, peta kecil |
+| Kamera | Geser, cubit, peta kecil | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll, peta kecil |
 | Ke kabar terakhir | Ketuk tanda merah **Regu … diserang** di tepi layar | `Spasi` |
 | Jeda | Tombol jeda | `Esc`, saat tidak ada regu terpilih |
 
-Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`.
+Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`. `Ctrl`+`W` menutup tab, jadi browser bertanya dulu kalau match masih berjalan.
 
 Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
@@ -139,5 +139,5 @@ Menu utama dan menu jeda punya tiga tombol: **Efek**, **Suasana**, dan **Musik**
 
 - [ ] Poles UI menu
 - [ ] Lengkapi suara: teriakan regu, musik menu, dan halaman kredit
-- [ ] Haluskan jarak kesulitan dari Mudah ke Normal
+- [x] Haluskan jarak kesulitan dari Mudah ke Normal
 - [ ] Ukur frame rate di HP asli

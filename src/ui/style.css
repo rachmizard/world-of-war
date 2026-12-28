@@ -33,9 +33,10 @@
 @layer base {
   :root { color-scheme: dark; }
   * { min-width: 0; }
-  html, body { height: 100%; }
-  body { background: #8f9f86; color: var(--color-ink); font: 500 16px/1.35 var(--font-sans); overflow: hidden; user-select: none; -webkit-user-select: none; }
-  button { font-weight: 600; color: var(--color-ink); background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 6px; min-height: 44px; padding: 4px 12px; cursor: pointer; touch-action: manipulation; }
+  /* No zoom or pull-to-refresh by touch. The menu may still scroll: touch-pan-y. No touch-action on buttons, because manipulation allows a pinch */
+  html, body { height: 100%; touch-action: none; overscroll-behavior: none; }
+  body { background: #8f9f86; color: var(--color-ink); font: 500 16px/1.35 var(--font-sans); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button { font-weight: 600; color: var(--color-ink); background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 6px; min-height: 44px; padding: 4px 12px; cursor: pointer; }
   button:disabled { opacity: .55; cursor: default; }
   :focus-visible { outline: 3px solid var(--color-go); outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
