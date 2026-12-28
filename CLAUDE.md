@@ -34,6 +34,8 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 
 - Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `soldier` → `tank` → `fx` → `camera` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `loop` → `src/ui`, `src/scene` → `main`. A module imports only from modules before it, because much of the code runs at load.
 - State that several modules write lives in `app` (`state.ts`): `app.G`, `app.mode`, `app.sel` and so on. An imported `let` is read-only, so add a field to `app` or export a setter (`resize`, `clearStamps`). `app.mode`, `diff`, `muted`, `gset`, `tier` and `fps` are backed by the `ui` store: assigning one re-renders React.
+- `app.touch` follows the last pointer used. A mouse and a finger have separate handlers in `input.ts`: left selects and right orders with a mouse, one tap does both by touch. Instructions that name the gesture are a `Txt` pair (`['Klik …', 'Ketuk …']`), and shortcut hints (`Cap.tsx`) show only for a mouse.
+- `app.slots` holds the squad id per card. A squad keeps its card and number key until it is lost.
 - Short names: `C` = `CFG`, `U` = `CFG.U`, `T` = `THREE`, `q` = active graphics tier, `V` = scratch vector.
 
 ### Conventions
@@ -50,6 +52,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `broken` (NaN or out-of-bounds units) must be `0`.
 - Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Identical`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
 - View change: run `bun run baseline:visual` (about 5 min; add `scenes -g "low tank"` for one scene, `controls` for controls). Setup and notes: `tests/baseline/README.md`.
+- **One browser test run at a time on the VPS**, across all agents and worktrees. It has 4 CPUs and no GPU, so Chrome draws WebGL on the CPU. Three parallel runs once pushed the load to 27 and slowed everything on the machine. Start every Playwright or `baseline:perf` run through the shared lock, in the background because it may wait its turn: `flock -o /tmp/wow-visual.lock bun run baseline:visual controls`. Never split a suite into parallel `playwright test` processes or raise `workers`. To save time, run only the scenes the change touches.
 - Any refactor of rendering: compare with `tests/baseline/`. Update its screenshots only for an intended change.
 
 ## Agent skills

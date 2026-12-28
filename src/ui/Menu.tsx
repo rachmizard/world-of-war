@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { Diff, Kind } from '../sim.ts';
@@ -7,6 +7,7 @@ import { ui } from '../game/state.ts';
 import type { End, Tier } from '../game/state.ts';
 import { QS } from '../game/materials.ts';
 import { begin, demo, play, setDiff, setGfx } from '../game/menu.ts';
+import { Cap } from './Cap.tsx';
 import { Icon } from './Icon.tsx';
 
 const GO = 'border-go bg-go text-go-ink', PICK = 'aria-pressed:bg-ink aria-pressed:text-[#20260f]';
@@ -26,20 +27,22 @@ const Goal = () => <p>Kuasai lebih banyak titik daripada musuh sampai poin merah
 const Hint = ({ k, t }: { k: Kind; t: string }) => <p className="grid grid-cols-[30px_1fr] items-center gap-2.5"><Icon k={k} className="text-blue-pale" /><span>{t}</span></p>;
 const Fig = ({ n, t }: { n: number; t: string }) => <div className="rounded-lg bg-panel px-2.5 py-2 text-[14px]/[1.2]"><b className="block text-[26px] font-bold">{n}</b>{t}</div>;
 // ask: a question, so no settings, and the first button is the destructive one. hold: ignore taps for a moment
-interface Page { title: string; sub?: string; body: ReactNode; diff?: boolean; ask?: boolean; hold?: boolean; go: [string, () => void]; alt: [string, () => void] }
+interface Page { title: string; sub?: string; body: ReactNode; diff?: boolean; ask?: boolean; hold?: boolean; go: [ReactNode, () => void]; alt: [string, () => void] }
 const MAIN: Page = {
-  title: 'World of War', sub: 'Pantai Tarakan, 1945', diff: true, go: ['Mulai dengan panduan', () => begin(true)], alt: ['Langsung main tanpa panduan', () => begin(false)],
-  body: <div id="tri" className="grid gap-2"><Goal /><Hint k="mg" t="Senapan mesin membuat infanteri tiarap." /><Hint k="inf" t="Infanteri merebut titik dan memutar dari samping." /><Hint k="tank" t="Tank menerobos senapan mesin, tapi lemah di belakang." /></div>,
+  title: 'World of War', sub: 'Pantai Tarakan, 1945', diff: true, go: ['Mulai dengan panduan', () => begin(true)], alt: ['Main tanpa panduan', () => begin(false)],
+  body: <div id="tri" className="grid gap-2"><Goal /><Hint k="mg" t="Senapan mesin menahan infanteri yang maju dari depan." /><Hint k="inf" t="Infanteri merebut titik dan menyerang dari samping." /><Hint k="tank" t="Tank melibas senapan mesin, tapi pelat belakangnya tipis." /></div>,
 };
-const PAUSE = (leave: () => void): Page => ({
-  title: 'Jeda', go: ['Lanjut', play], alt: ['Keluar dari match', leave],
-  body: <div className="grid gap-2"><Goal /><p>Ketuk regu, lalu ketuk tujuan. Ketuk musuh untuk menyerang. Geser untuk menggerakkan kamera, cubit untuk zoom.</p></div>,
+const KEYS = [['Klik, tarik', 'Pilih regu'], ['Klik kanan', 'Bergerak, serang'], ['A, lalu klik', 'Serbu'], ['S', 'Berhenti'], ['G, lalu klik', 'Granat'], ['R', 'Mundur'], ['Z X C', 'Kirim ke titik A B C'], ['Q', 'Pilih semua'], ['1–6', 'Regu atau grup'], ['Shift+1–6', 'Simpan grup'], ['Spasi', 'Ke kabar terakhir'], ['Panah, tepi layar', 'Gerakkan kamera']];
+const Keys = () => <dl id="keys" className="grid grid-cols-[auto_1fr] gap-x-3 text-[15px]/[1.35] sm:grid-cols-[auto_1fr_auto_1fr]">{KEYS.map(([k, t]) => <Fragment key={k}><dt className="font-bold">{k}</dt><dd className="text-mute">{t}</dd></Fragment>)}</dl>;
+const PAUSE = (leave: () => void, touch: boolean): Page => ({
+  title: 'Jeda', go: [<>Lanjut<Cap k="Esc" /></>, play], alt: ['Keluar ke menu', leave],
+  body: <div className="grid gap-2"><Goal />{touch ? <p>Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu supaya regumu melawan musuh yang ditemui di jalan. Geser layar untuk memindahkan kamera. Cubit untuk zoom.</p> : <Keys />}</div>,
 });
 // Cancel sits where the exit button was, so a double tap does not leave
 const LEAVE = (stay: () => void): Page => ({ title: 'Keluar?', ask: true, go: ['Ya, keluar', demo], alt: ['Batal', stay], body: <p>Pertempuran ini tidak disimpan.</p> });
 const over = (e: End): Page => ({
-  title: e.win ? 'Menang' : 'Kalah', sub: `${C.diff[e.diff].n}, ${mmss(e.t)} menit`, diff: true, hold: true, go: ['Main lagi', () => begin(false)], alt: ['Ulangi dengan panduan', () => begin(true)],
-  body: <div className="grid grid-cols-3 gap-2"><Fig n={e.kill} t="musuh dikalahkan" /><Fig n={e.lost} t="regu hilang" /><Fig n={e.cap} t="titik direbut" /></div>,
+  title: e.win ? 'Menang' : 'Kalah', sub: `Tingkat ${C.diff[e.diff].n}, selesai dalam ${mmss(e.t)}`, diff: true, hold: true, go: ['Main lagi', () => begin(false)], alt: ['Ulangi dengan panduan', () => begin(true)],
+  body: <div className="grid grid-cols-3 gap-2"><Fig n={e.kill} t="regu musuh dikalahkan" /><Fig n={e.lost} t="regumu hilang" /><Fig n={e.cap} t="titik direbut" /></div>,
 });
 // over: opened on top of a match. It takes the focus, and the HUD behind it is inert (Hud.tsx)
 function Shell({ title, sub, over, hold, children }: { title: string; sub?: string; over?: boolean; hold?: boolean; children: ReactNode }) {
@@ -49,10 +52,12 @@ function Shell({ title, sub, over, hold, children }: { title: string; sub?: stri
   return <div id="menu" ref={ref} {...over && { role: 'dialog', 'aria-modal': true, 'aria-labelledby': 'mt', tabIndex: -1 }} className="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 outline-none short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header className="text-center [text-shadow:0_2px_0_#0008]"><h1 id="mt" className="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">{title}</h1><p id="ms">{sub}</p></header><div id="box" className={'grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3 ' + (held ? 'pointer-events-none' : '')}>{children}</div></div>;
 }
 function Menu() {
-  const [leave, setLeave] = useState(false), mode = useStore(ui, s => s.mode), end = useStore(ui, s => s.end), lost = useStore(ui, s => s.lost);
+  const [leave, setLeave] = useState(false), mode = useStore(ui, s => s.mode), end = useStore(ui, s => s.end), lost = useStore(ui, s => s.lost), touch = useStore(ui, s => s.touch);
   useEffect(() => setLeave(false), [mode]);
-  if (lost) return <Shell over title="Grafis berhenti" sub="Grafis diturunkan ke Ringan"><button className={GO} id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
-  const p = mode === 'over' && end ? over(end) : mode === 'pause' ? leave ? LEAVE(() => setLeave(false)) : PAUSE(() => setLeave(true)) : MAIN;
+  // Esc goes one step back: from the question to the pause screen, from there to the match
+  useEffect(() => { if (mode !== 'pause' || lost) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.repeat) return; if (leave) setLeave(false); else play(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [mode, lost, leave]);
+  if (lost) return <Shell over title="Grafis terhenti" sub="Muat ulang untuk main lagi dengan grafis Ringan"><button className={GO} id="b1" onClick={() => location.reload()}>Muat ulang</button></Shell>;
+  const p = mode === 'over' && end ? over(end) : mode === 'pause' ? leave ? LEAVE(() => setLeave(false)) : PAUSE(() => setLeave(true), touch) : MAIN;
   return <Shell key={mode} over={mode !== 'menu'} hold={p.hold} title={p.title} sub={p.sub}><div id="mb">{p.body}</div>{p.diff && <Difficulty />}{!p.ask && <Graphics />}<div className="grid gap-3 short:grid-cols-2 short:gap-2"><button className={p.ask ? 'border-red bg-red text-go-ink' : GO} id="b1" onClick={p.go[1]}>{p.go[0]}</button><button id="b2" onClick={p.alt[1]}>{p.alt[0]}</button></div></Shell>;
 }
 

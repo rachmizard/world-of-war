@@ -45,18 +45,19 @@ function events() {
     if (e.k === 'shot') { const a = view.get(e.id!), U0 = Sim.get(app.G, e.id!); if (U0 && !vis(U0)) continue; let x = e.x, z = e.z, h = e.h || 1.5; const X = e.X + j2() * 2, Z = e.Z + j2() * 2, d = Math.atan2(X - x, Z - z), n = e.w === 'inf' ? 2 : 1, cn = e.w === 'cannon';
       for (let i = 0; i < n; i++) { const m = e.w === 'inf' ? shooter(a?.men) : undefined; let fx = x, fz = z, fy: number; if (m) { m.ft = 0; fx = m.mx; fy = m.my; fz = m.mz; } else if (a?.men) { a.gk = 0; fx = a.gx; fy = a.gy; fz = a.gz; } else { const o = cn ? 4.3 : 1.8; if (cn || (U0 && U0.k === 'tank')) h = 2.1; fx += Math.sin(d) * o; fz += Math.cos(d) * o; fy = foot(fx, fz) + h; if (cn && a?.tank) { a.tank.shot = 0; shove(a.tank, a.tank.ta, 1); } } if (tracers.length < 88) tracers.push({ x: fx, y: fy, z: fz, X, Y: foot(X, Z) + .9, Z, t: 0, d: hyp(X - fx, Z - fz) / (cn ? 130 : 85), w: cn ? 2.6 : 1 }); part(2, fx, fy, fz, 0, 0, 0, .07, cn ? 2.6 : .75, cn ? 3 : .5, '#ffd08a', 1); glow(fx, fy, fz, cn ? 16 : 2.4); if (!cn && Rn() < .4) part(0, fx, fy, fz, Math.sin(d) * 1.5, .5, Math.cos(d) * 1.5, .6, .12, .5, '#a8a49a', .3); if (cn) for (let v = 0; v < 9; v++) part(v < 3 ? 1 : 0, fx, fy, fz, Math.sin(d) * (3 + Rn() * 6) + j2() * 2, .4 + Rn(), Math.cos(d) * (3 + Rn() * 6) + j2() * 2, v < 3 ? .16 : 1 + Rn() * .6, .35, v < 3 ? .8 : 1.5, v < 3 ? '#ff9a3a' : '#a39c8c', .55); }
       if (!cn && Rn() < .5) { const y = foot(X, Z); part(0, X, y + .15, Z, j2(), 1.8, j2(), .5, .14, .55, '#8d7753', .5); if (Rn() < .3) chunk(X, y + .1, Z, j2() * 3, 3, j2() * 3, .04); } if (cn) { noise('can', x, z, .5, 1400, .5); app.shake = Math.min(1, app.shake + .15); for (let v = 0; v < 6; v++) part(0, x + j2() * 3, hAt(x, z) + .3, z + j2() * 3, j2() * 2, .4, j2() * 2, 1, .4, 1.5, '#8d7753', .3); } else if (e.w === 'mg') noise('mg' + e.s, x, z, .16, 2600, .09, .085); else noise('rif', x, z, .12, 3400, .12, .07); }
-    else if (e.k === 'boom') { boom(e.x, e.z, e.r); if (e.hit !== undefined) for (const v of view.values()) if (v.tank && hyp(v.x - e.x, v.z - e.z) < 1) shove(v.tank, Rn() * TAU, .8); if (e.hit === 2) float('Belakang tank!', e.x, e.z); else if (e.hit === 1) float('Samping tank', e.x, e.z); }
+    else if (e.k === 'boom') { boom(e.x, e.z, e.r); if (e.hit !== undefined) for (const v of view.values()) if (v.tank && hyp(v.x - e.x, v.z - e.z) < 1) shove(v.tank, Rn() * TAU, .8); if (e.hit === 2) float('Kena belakang!', e.x, e.z); else if (e.hit === 1) float('Kena samping', e.x, e.z); }
     else if (e.k === 'throw') { const p = app.G.proj.findLast(p => p.T - p.t < C.dt * 1.5 && !seen.has(p)); if (p) { seen.add(p); for (const u of app.G.units) if (u.k === 'inf' && u.s === e.s && hyp(u.x - p.fx, u.z - p.fz) < .6) { const m = shooter(view.get(u.id)?.men); if (m) m.th = 0; break; } } }
     else if (e.k === 'die') { const v = view.get(e.id), b = blastAt(e.x, e.z), by = b || shotAt(e.id); for (let i = 0; i < e.n && v?.men?.length; i++) { const m = v.men.splice(b ? nearest(v.men, b) : Rn() * v.men.length | 0, 1)[0]; corpses.push(kill(m, e.s, by, b ? clamp(1.35 - hyp(m.x - b.x, m.z - b.z) / (b.r * 1.6), .25, 1) : 0, true)); } while (corpses.length > 44) corpses.shift(); }
     else if (e.k === 'gone' && e.u === 'tank') { const v = view.get(e.id); boom(e.x, e.z, 3.4); if (v?.tank) { wreck(v.tank); wrecks.push({ g: v.tank.g, tank: v.tank, x: e.x, z: e.z, t: 0 }); view.delete(e.id); } }
-    else if (e.k === 'cap' && app.mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Titik ' + C.points[e.i].n + ' milikmu'); tone(e.s ? [330, 247] : [392, 523, 659]); }
-    else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') { say(U[e.u].n + ' siap di markas'); tone([523]); }
-    if (e.k === 'gone' && !e.s && app.mode !== 'menu') say(U[e.u].n + ' hilang');
+    else if (e.k === 'cap' && app.mode !== 'menu') { say(e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Kamu merebut titik ' + C.points[e.i].n, C.points[e.i]); tone(e.s ? [330, 247] : [392, 523, 659]); }
+    else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') { say(U[e.u].n + ' siap di markas', C.base[0]); tone([523]); }
+    if (e.k === 'gone' && !e.s && app.mode !== 'menu') say('Kamu kehilangan ' + U[e.u].n.toLowerCase(), e);
   } app.G.ev.length = 0;
 }
 const floats: { t: string; x: number; z: number; a: number }[] = [], float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
 let mid = 0;
-function say(t: string) { const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
+// at: where it happened. Space moves the camera there
+function say(t: string, at?: Pos) { if (at) app.alert = { x: at.x, z: at.z }; const id = ++mid; ui.setState(s => ({ msgs: [...s.msgs, { id, t }].slice(-3) })); setTimeout(() => ui.setState(s => ({ msgs: s.msgs.filter(m => m.id !== id) })), 3500); }
 
 // --- soldier positions follow their squad ---
 const O = new T.Object3D(), NEST = new T.Matrix4(), NEST3 = new T.Matrix4(), GRIP = new T.Vector3();
@@ -106,4 +107,4 @@ function world(dt: number, al: number, now: number) {
   flags.forEach((f, i) => { const p = app.G.pt[i]; f.material.color.set(p.own < 0 ? '#c9c3b0' : SC[p.own]).convertSRGBToLinear(); const y = p.own < 0 ? 2.4 + p.p * 1.6 : p.by >= 0 ? 6.25 - p.p * 3.6 : 6.25; f.position.y = lerp(f.position.y || y, y, Math.min(1, dt * 5)); f.rotation.y = .28 + Math.sin(now / 2300 + i) * .12; const a = f.geometry.attributes.position, o = f.userData.p; for (let k = 0; k < a.count; k++) { const x = o[k * 3], s = x / 2.3; a.setXYZ(k, x - s * s * .12, o[k * 3 + 1] - s * s * .16, Math.sin(x * 2.9 - now / 190 + o[k * 3 + 1] * .8 + i) * .2 * s); } a.needsUpdate = true; f.geometry.computeVertexNormals(); });
 }
 
-export { j2, view, vis, floats, float, wrecks, parts, debris, tracers, corpses, events, world };
+export { j2, view, vis, floats, float, say, wrecks, parts, debris, tracers, corpses, events, world };

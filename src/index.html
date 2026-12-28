@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>World of War</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232b3322'/%3E%3Cpath fill='%23ffd23c' transform='translate(1.8 1.4) scale(.85)' d='M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'/%3E%3C/svg%3E">
-<meta name="claude:search" content="Prototipe game strategi real-time 3D bertema Perang Dunia II dengan kamera dari atas. Pemain memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik di pantai tropis melawan AI. Ada cover, tembakan yang membuat musuh tiarap, serangan samping, granat, dan panduan bermain. Tampilannya realistis: air memantul, bayangan lembut, kabut, asap, dan cahaya sore. Mirip Company of Heroes, RTS, wargame.">
+<meta name="claude:search" content="Prototipe wargame 3D real-time (RTS) di browser, berlatar Pantai Tarakan pada Perang Dunia II, 1945. Pimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik dari pasukan AI. Berlindung di balik karung pasir, tahan musuh dengan senapan mesin, lalu serang dari samping atau lempar granat. Ada panduan untuk yang baru pertama main. Terinspirasi Company of Heroes.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="./ui/style.css">
 </head><body>
@@ -12,8 +12,8 @@
 <symbol id="mg" viewBox="0 0 24 24"><path d="M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z"/></symbol>
 <symbol id="tank" viewBox="0 0 24 24"><path d="M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z"/></symbol>
 </defs></svg>
-<canvas id="gl" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full"></canvas><canvas id="ov" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full touch-none" aria-label="Medan perang. Ketuk regu untuk memilih, lalu ketuk tujuan"></canvas>
+<canvas id="gl" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full"></canvas><canvas id="ov" class="absolute top-0 left-0 h-[calc(100%-var(--dk,0px))] w-full touch-none" aria-label="Medan perang. Pilih regu, lalu tunjuk tempat yang dituju"></canvas>
 <!-- Shown while the game loads, then React replaces it (src/ui) -->
-<div id="ui"><div id="menu" class="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header class="text-center [text-shadow:0_2px_0_#0008]"><h1 class="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">World of War</h1><p>Pantai Tarakan, 1945</p></header><div id="box" class="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3"><button class="border-go bg-go text-go-ink" id="b1" disabled>Memuat medan 3D…</button></div></div></div>
+<div id="ui"><div id="menu" class="absolute inset-0 grid content-between justify-items-center gap-4 overflow-y-auto bg-[linear-gradient(#1a2112c9,#1a211233_38%,#1a2112c9)] px-4 pt-6 pb-4 short:grid-cols-[1fr_minmax(0,480px)] short:content-center short:items-center short:gap-6 short:py-2"><header class="text-center [text-shadow:0_2px_0_#0008]"><h1 class="font-stencil text-[length:clamp(44px,13vw,76px)]/[1.05] short:text-[44px]">World of War</h1><p>Pantai Tarakan, 1945</p></header><div id="box" class="grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3"><button class="border-go bg-go text-go-ink" id="b1" disabled>Memuat medan perang…</button></div></div></div>
 <script type="module" src="./game/main.ts"></script>
 </body></html>

@@ -13,6 +13,7 @@ export interface Unit extends Pos {
   id: number; s: Side; k: Kind; px: number; pz: number; a: number; ta: number; hp: number; sup: number; path: XZ[]; cov: number; goal: number; st: 'idle' | 'move' | 'retreat';
   set: number; focus: number; tgt: number; cd: number; cx: number; gcd: number; acd: number; hit: number; sh: number; vis: number; think: number; want: XZ | null; pt: number;
   fire?: number; rp?: number; turn?: number;
+  am?: XZ; // attack-move target, absent without that order
 }
 interface Flight extends Pos { t: number; T: number; fx: number; fz: number }
 export type Proj = Flight & ({ k: 'gren'; s: Side } | { k: 'at'; id: number; f: Pos });
@@ -125,13 +126,16 @@ const Sim = (() => {
   }
   const homeFace = (s: Side) => s ? 0 : Math.PI;
   function move(G: Match, u: Unit, x: number, z: number, snap = true) {
-    if (u.st === 'retreat') return false; u.focus = 0; u.want = null; u.goal = -1;
+    if (u.st === 'retreat') return false; u.focus = 0; u.want = null; u.goal = -1; delete u.am;
     if (snap && u.k !== 'tank') { const q = slotNear(G, u, x, z, 5, homeFace(u.s)); if (q) { x = q.x; z = q.z; u.goal = q.id; } }
     u.path = path(u.k, u.x, u.z, x, z); u.st = 'move'; u.cov = -1; u.set = 0; return true;
   }
-  function attack(G: Match, u: Unit, id: number) { if (u.st === 'retreat') return; u.want = null; u.focus = id; u.rp = 0; }
-  function retreat(G: Match, u: Unit) { const b = C.base[u.s]; u.focus = 0; u.want = null; u.goal = -1; u.cov = -1; u.set = 0; u.sup = 0; u.st = 'retreat'; u.path = path(u.k, u.x, u.z, b.x + (u.id % 5 - 2) * 2.4, b.z + (u.s ? 5 : -5)); }
-  function grenade(G: Match, u: Unit, x: number, z: number) { if (u.k !== 'inf' || u.gcd > 0 || u.st === 'retreat') return false; u.want = [x, z]; u.rp = 0; return true; }
+  function attack(G: Match, u: Unit, id: number) { if (u.st === 'retreat') return; u.want = null; u.focus = id; u.rp = 0; delete u.am; }
+  // Go there, but stop for every enemy met on the way. unit() stops and resumes it
+  function attackMove(G: Match, u: Unit, x: number, z: number) { if (!move(G, u, x, z)) return false; u.am = [x, z]; return true; }
+  function stop(u: Unit) { if (u.st === 'retreat') return false; u.focus = 0; u.want = null; u.goal = -1; u.path = []; u.st = 'idle'; delete u.am; return true; }
+  function retreat(G: Match, u: Unit) { const b = C.base[u.s]; u.focus = 0; u.want = null; u.goal = -1; u.cov = -1; u.set = 0; u.sup = 0; delete u.am; u.st = 'retreat'; u.path = path(u.k, u.x, u.z, b.x + (u.id % 5 - 2) * 2.4, b.z + (u.s ? 5 : -5)); }
+  function grenade(G: Match, u: Unit, x: number, z: number) { if (u.k !== 'inf' || u.gcd > 0 || u.st === 'retreat') return false; u.want = [x, z]; u.rp = 0; delete u.am; return true; }
 
   const armor = (t: Unit, f: Pos) => { const d = Math.abs(wrap(ang(t, f) - t.a)); return d < 1.05 ? 0 : d < 2.1 ? 1 : 2; };
   const covered = (u: Unit, f: Pos) => { if (u.cov < 0) return false; const q = SLOT[u.cov], d = D(u, f) || 1; return ((f.x - u.x) * -q.nx + (f.z - u.z) * -q.nz) / d > .35; };
@@ -186,12 +190,14 @@ const Sim = (() => {
     if (u.focus && !get(G, u.focus)) u.focus = 0;
     if (u.want) { const [x, z] = u.want, q = { x, z }; if (D(u, q) <= C.gren.rng) { if (!pinned) { G.proj.push({ k: 'gren', s: u.s, t: C.gren.fly, T: C.gren.fly, x, z, fx: u.x, fz: u.z }); G.ev.push({ k: 'throw', s: u.s }); u.gcd = C.gren.cd; u.want = null; if (u.st === 'move') { u.path = []; u.goal = -1; u.st = 'idle'; } } } else if ((u.rp = (u.rp || 0) - dt) <= 0) { u.rp = 1; u.path = path(u.k, u.x, u.z, x, z); u.st = 'move'; u.cov = -1; u.goal = -1; } }
     else if (u.focus && (u.rp = (u.rp || 0) - dt) <= 0) { u.rp = .6; const e = get(G, u.focus)!, near = u.k === 'inf' ? (e.k === 'inf' ? 13 : 8) : S.rng * .8, seen = e.vis && D(u, e) < near && los(u, e); if (seen) { if (u.st === 'move') { u.st = 'idle'; u.path = []; u.goal = -1; } } else if (!(u.k === 'mg' && u.set > 0 && e.vis && D(u, e) < S.rng && los(u, e))) { u.path = path(u.k, u.x, u.z, e.x, e.z); u.st = 'move'; u.cov = -1; u.goal = -1; u.set = 0; } }
+    // attack-move: stop for an enemy this squad can hurt, go on a second after the last one is gone
+    if (u.am) { const e = u.tgt && get(G, u.tgt); if (e && e.hp > 0 && (e.k !== 'tank' || u.k === 'tank' || (u.k === 'inf' && D(u, e) < C.at.rng))) { u.rp = 1; if (u.st === 'move') { u.path = []; u.goal = -1; u.st = 'idle'; } } else if (u.st === 'idle' && (u.rp = (u.rp || 0) - dt) <= 0) attackMove(G, u, ...u.am); }
     // movement
     if (u.path.length && !pinned) {
       const [x, z] = u.path[0], d = hyp(x - u.x, z - u.z), h = Math.atan2(x - u.x, z - u.z); let sp = S.sp * (u.st === 'retreat' ? 1.55 : prone ? .35 : 1);
       if (u.k === 'tank') { let q = wrap(h - u.a); const rev = Math.abs(q) > 2 && d < 14 && u.path.length === 1; if (rev) q = wrap(q + Math.PI); u.a = wrap(u.a + clamp(q, -1.9 * dt, 1.9 * dt)); if (Math.abs(q) > .5) sp *= .15; if (rev) sp *= -.7; const m = Math.min(Math.abs(sp) * dt, d) * Math.sign(sp); if (Math.abs(q) < 1.2) { if (d < 1) { u.x += (x - u.x) / (d || 1) * Math.abs(m); u.z += (z - u.z) / (d || 1) * Math.abs(m); } else { u.x += Math.sin(u.a) * m; u.z += Math.cos(u.a) * m; } } }
       else { const m = Math.min(sp * dt, d); u.a = wrap(u.a + clamp(wrap(h - u.a), -9 * dt, 9 * dt)); if (d > 0) { u.x += (x - u.x) / d * m; u.z += (z - u.z) / d * m; } }
-      if (hyp(x - u.x, z - u.z) < (u.k === 'tank' ? .9 : .15)) { u.path.shift(); if (!u.path.length) { if (u.goal >= 0) { u.cov = u.goal; const q = SLOT[u.cov]; u.a = Math.atan2(-q.nx, -q.nz); } else if (u.k === 'mg') u.a = homeFace(u.s); u.goal = -1; u.st = 'idle'; } }
+      if (hyp(x - u.x, z - u.z) < (u.k === 'tank' ? .9 : .15)) { u.path.shift(); if (!u.path.length) { if (u.goal >= 0) { u.cov = u.goal; const q = SLOT[u.cov]; u.a = Math.atan2(-q.nx, -q.nz); } else if (u.k === 'mg') u.a = homeFace(u.s); u.goal = -1; u.st = 'idle'; delete u.am; } }
     }
     // keep squads apart
     if (u.cov < 0 || u.st === 'move') for (const o of G.units) if (o !== u && o.hp > 0) { const d = D(u, o), r = (S.r + U[o.k].r) * .8; if (d < r && d > .01) { const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? .3 : .12), nx = u.x + (u.x - o.x) / d * p, nz = u.z + (u.z - o.z) / d * p; if (free(GRID[u.k], nx, nz)) { u.x = nx; u.z = nz; } } }
@@ -238,6 +244,6 @@ const Sim = (() => {
       const c = C.points[best]; if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue; u.pt = best; move(G, u, c.x, c.z + (u.k === 'tank' ? (s ? -8 : 8) : s ? -4 : 4));
     }
   }
-  return { SLOT, newGame, step, buy, can, count, move, attack, retreat, grenade, men, get, slotNear, los, look, ai, homeFace, D, ang, wrap, clamp, covered, spawn, armor };
+  return { SLOT, newGame, step, buy, can, count, move, attack, attackMove, stop, retreat, grenade, men, get, slotNear, los, look, ai, homeFace, D, ang, wrap, clamp, covered, spawn, armor };
 })();
 export { CFG, Sim };
