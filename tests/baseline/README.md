@@ -20,6 +20,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 - Butuh Node.js 22.18 atau lebih baru selain Bun. Pembulatan angka di Bun sedikit beda dari Chrome, jadi sim yang harus sama persis dijalankan dengan Node.
 - Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
 - `GAME_URL` mengarahkan uji ke build lain. `MAX_DIFF` mengatur bagian piksel yang boleh beda (bawaan 0,001), `THRESHOLD` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.
+- Tim pemain datang dari `team` pada state yang disuntikkan (`'america'` atau `'germany'`). Tanpa itu, game membaca `localStorage` kunci `wow.team`, lalu memakai Amerika.
 - Uji menyuntik state match lewat `window.claude.hot`. Build baru harus tetap mendukung `data` dan `snapshot`, dan memakai id elemen yang sama.
 - Saat ada perbedaan, gambar bandingan ada di `test-results/`. Perbarui patokan hanya kalau perubahannya disengaja: `bun run baseline:visual --update-snapshots`.
 

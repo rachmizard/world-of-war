@@ -7,8 +7,10 @@ import { Sim, type Match } from '../../src/sim.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
 export type Cam = { x: number; z: number; h: number };
-export type Scene = { G: Match; cam: Cam; step?: number; tips?: string[] };
-export type Snap = { G: Match; cam: Cam };
+export type Team = 'america' | 'germany';
+// team: the player's team. Without it the game takes the localStorage key wow.team, and without that America
+export type Scene = { G: Match; cam: Cam; step?: number; tips?: string[]; team?: Team };
+export type Snap = { G: Match; cam: Cam; team: Team };
 type Face = { family: string; weight: string; data: string };
 type Fake = { gfx: Tier; hot: object | null; faces: Face[] };
 type Rig = { gpu: { calls: number; tris: number }; seed(n: number): void; run(n: number, ms: number): Promise<void>; settle(): Promise<void>; snap?: () => Snap };
