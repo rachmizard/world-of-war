@@ -10,9 +10,9 @@ const HF =
   ren.extensions.get('EXT_color_buffer_float') || ren.extensions.get('EXT_color_buffer_half_float')
     ? T.HalfFloatType
     : T.UnsignedByteType;
-const qS = new T.Scene(),
-  qC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
-  quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+const qS = new T.Scene();
+const qC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new T.Mesh(new T.PlaneGeometry(2, 2));
 quad.frustumCulled = false;
 qS.add(quad);
 const fsm = (u: Record<string, T.IUniform>, f: string, x?: T.ShaderMaterialParameters) =>
@@ -21,7 +21,7 @@ const fsm = (u: Record<string, T.IUniform>, f: string, x?: T.ShaderMaterialParam
     depthTest: false,
     depthWrite: false,
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: 'varying vec2 vUv;\n' + f,
+    fragmentShader: `varying vec2 vUv;\n${f}`,
     ...x,
   });
 const pass = (m: T.Material, t: T.WebGLRenderTarget | null) => {
@@ -75,8 +75,9 @@ const blMat = fsm(
 );
 const brMat = fsm(
   PU,
-  SST +
-    'uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 q=min(texture2D(tS,vUv+(vec2(i&1,i>>1)-.5)*e).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}',
+  `${
+    SST
+  }uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 q=min(texture2D(tS,vUv+(vec2(i&1,i>>1)-.5)*e).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}`,
 );
 const dnMat = fsm(
   PU,
@@ -119,11 +120,11 @@ interface Targets {
   r?: T.WebGLRenderTarget;
   l?: T.WebGLRenderTarget;
 }
-let RT = {} as Targets,
-  q = QS.mid,
-  rw = 1,
-  rh = 1,
-  fno = 0;
+let RT = {} as Targets;
+let q = QS.mid;
+let rw = 1;
+let rh = 1;
+let fno = 0;
 function targets() {
   Object.values(RT)
     .flat()
@@ -132,13 +133,13 @@ function targets() {
       t?.dispose?.();
     });
   const o = {
-      type: HF,
-      minFilter: T.LinearFilter,
-      magFilter: T.LinearFilter,
-      stencilBuffer: false,
-    },
-    n = { ...o, depthBuffer: false },
-    h = (v: number) => Math.max(2, Math.round(v));
+    type: HF,
+    minFilter: T.LinearFilter,
+    magFilter: T.LinearFilter,
+    stencilBuffer: false,
+  };
+  const n = { ...o, depthBuffer: false };
+  const h = (v: number) => Math.max(2, Math.round(v));
   RT = { s: new T.WebGLRenderTarget(rw, rh, { ...o, samples: q.msaa ? 4 : 0 }), b: [] };
   RT.s.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType);
   if (q.fog) {
@@ -173,21 +174,21 @@ function setQ(k: Tier) {
   }
   sun.shadow.mapSize.set(q.sh, q.sh);
   if (sun.shadow.map) {
-    (sun.shadow.map as T.WebGLRenderTarget).dispose();
+    sun.shadow.map.dispose();
     sun.shadow.map = null!;
   }
   if (grassI)
-    (grassI.children as T.InstancedMesh[]).forEach(
-      (m) => (m.count = Math.round(m.userData.n * Math.min(1, q.grass / QS.high.grass))),
-    );
+    (grassI.children as T.InstancedMesh[]).forEach((m) => {
+      m.count = Math.round(m.userData.n * Math.min(1, q.grass / QS.high.grass));
+    });
   if (rw > 1) targets();
 }
 // mirrored camera for the planar reflection
-const rc = new T.PerspectiveCamera(),
-  rv = new T.Vector4(),
-  rq = new T.Vector4(),
-  rp = new T.Plane(),
-  BIAS = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const rc = new T.PerspectiveCamera();
+const rv = new T.Vector4();
+const rq = new T.Vector4();
+const rp = new T.Plane();
+const BIAS = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 function mirror() {
   rc.position.set(cam3.position.x, 2 * WY - cam3.position.y, cam3.position.z);
   rc.up.set(0, -1, 0);
@@ -219,14 +220,18 @@ function draw(now: number) {
   if (RT.r && fno % q.every === 0 && sun.shadow.map) {
     mirror();
     const h = [waterM, grassI, groundM].map((o): [T.Object3D, boolean] => [o, o.visible]);
-    h.forEach(([o]) => (o.visible = false));
+    h.forEach(([o]) => {
+      o.visible = false;
+    });
     ren.shadowMap.autoUpdate = false;
     ren.setRenderTarget(RT.r);
     ren.setClearColor(0, 0);
     ren.clear();
     ren.render(scene, rc);
     ren.shadowMap.autoUpdate = true;
-    h.forEach(([o, v]) => (o.visible = v));
+    h.forEach(([o, v]) => {
+      o.visible = v;
+    });
   }
   skyM.visible = false;
   ren.setRenderTarget(RT.s);
@@ -240,7 +245,7 @@ function draw(now: number) {
   PU.uFow.value = app.mode === 'menu' ? 0 : 1;
   PU.uProj.value = 0.5 / Math.tan((cam3.fov * Math.PI) / 360);
   if (q.fog && sun.shadow.map) {
-    PU.tSh.value = (sun.shadow.map as T.WebGLRenderTarget).texture;
+    PU.tSh.value = sun.shadow.map.texture;
     PU.uSM.value.copy(sun.shadow.matrix);
     PU.uPx.value.set(RT.a!.height, RT.a!.width);
     pass(aoMat, RT.a!);

@@ -25,6 +25,11 @@ import type { Tank } from './tank.ts';
 import { burn, burst, engine, explode, fallen, play, rifle, tone } from './audio.ts';
 
 // --- effects ---
+const crewRole = (place: number, deployed: number): Role => {
+  if (place === 0) return deployed > 0.5 ? 'crew' : 'gun';
+  return place === 1 && deployed < 0.5 ? 'tri' : 'rifle';
+};
+const CLODS = ['#4c4640', '#8a765c', '#8a765c'];
 interface Part {
   k: number;
   x: number;
@@ -88,16 +93,16 @@ interface UnitView {
   gm: T.Matrix4;
   tm: T.Matrix4;
 }
-const parts: Part[] = [],
-  debris: Chunk[] = [],
-  tracers: Tracer[] = [],
-  corpses: Corpse[] = [],
-  wrecks: { g: T.Group; tank: Tank; x: number; z: number; t: number }[] = [],
-  view = new Map<number, UnitView>(),
-  tint: Record<string, T.Color> = {},
-  FL = [0, 1].map(() => ({ x: 0, y: 0, z: 0, i: 0 })),
-  Rn = Math.random,
-  j2 = () => Rn() - 0.5;
+const parts: Part[] = [];
+const debris: Chunk[] = [];
+const tracers: Tracer[] = [];
+const corpses: Corpse[] = [];
+const wrecks: { g: T.Group; tank: Tank; x: number; z: number; t: number }[] = [];
+const view = new Map<number, UnitView>();
+const tint: Record<string, T.Color> = {};
+const FL = [0, 1].map(() => ({ x: 0, y: 0, z: 0, i: 0 }));
+const Rn = Math.random;
+const j2 = () => Rn() - 0.5;
 // kinds: 0 smoke, 1 fire, 2 flash
 const part = (
   k: number,
@@ -142,10 +147,10 @@ const glow = (x: number, y: number, z: number, i: number) => {
   if (i > f.i) Object.assign(f, { x, y, z, i });
 };
 function boom(x: number, z: number, r: number) {
-  const big = r > 2.5,
-    n = big ? 1 : 0.5,
-    y = hAt(x, z),
-    wet = y < WY - 0.1;
+  const big = r > 2.5;
+  const n = big ? 1 : 0.5;
+  const y = hAt(x, z);
+  const wet = y < WY - 0.1;
   glow(x, y + 1.6, z, big ? 34 : 13);
   part(2, x, y + 1, z, 0, 0, 0, 0.16, 4.4 * n, 5.5 * n, '#ffc27a', 1);
   for (let i = 0; i < 13 * n; i++)
@@ -175,7 +180,7 @@ function boom(x: number, z: number, r: number) {
       1.9 + Rn() * 2,
       1.1 * n + 0.2,
       4.2 * n,
-      wet ? '#aab4b0' : i % 3 ? '#8a765c' : '#4c4640',
+      wet ? '#aab4b0' : CLODS[i % 3],
       0.8,
       0.05,
     );
@@ -223,9 +228,9 @@ function boom(x: number, z: number, r: number) {
 const vis = (u: Unit) => !!(!u.s || u.vis || app.mode === 'menu' || app.G.over);
 // Who fires or throws next: someone up and not still working the bolt
 const shooter = (men?: Soldier[]) => {
-  if (!men?.length) return;
-  const f = men.filter((m) => m.ft > 0.75 && m.th > 0.75 && m.pr < 0.5),
-    l = f.length ? f : men;
+  if (!men?.length) return undefined;
+  const f = men.filter((m) => m.ft > 0.75 && m.th > 0.75 && m.pr < 0.5);
+  const l = f.length ? f : men;
   return l[(Rn() * l.length) | 0];
 };
 const nearest = (men: Soldier[], b: Pos) =>
@@ -246,22 +251,22 @@ const seen = new WeakSet<Proj>();
 function events() {
   for (const e of app.G.ev) {
     if (e.k === 'shot') {
-      const a = view.get(e.id!),
-        U0 = Sim.get(app.G, e.id!);
+      const a = view.get(e.id!);
+      const U0 = Sim.get(app.G, e.id!);
       if (U0 && !vis(U0)) continue;
-      let x = e.x,
-        z = e.z,
-        h = e.h || 1.5;
-      const X = e.X + j2() * 2,
-        Z = e.Z + j2() * 2,
-        d = Math.atan2(X - x, Z - z),
-        n = e.w === 'inf' ? 2 : 1,
-        cn = e.w === 'cannon';
+      const { x } = e;
+      const { z } = e;
+      let h = e.h || 1.5;
+      const X = e.X + j2() * 2;
+      const Z = e.Z + j2() * 2;
+      const d = Math.atan2(X - x, Z - z);
+      const n = e.w === 'inf' ? 2 : 1;
+      const cn = e.w === 'cannon';
       for (let i = 0; i < n; i++) {
         const m = e.w === 'inf' ? shooter(a?.men) : undefined;
-        let fx = x,
-          fz = z,
-          fy: number;
+        let fx = x;
+        let fz = z;
+        let fy: number;
         if (m) {
           m.ft = 0;
           fx = m.mx;
@@ -354,7 +359,7 @@ function events() {
           );
       } else {
         if (e.w === 'mg')
-          burst(e.s, x, z, 'mg' + (e.id ?? 'base' + e.s), U0?.k === 'mg' ? 0.2 : 0.25);
+          burst(e.s, x, z, `mg${e.id ?? `base${e.s}`}`, U0?.k === 'mg' ? 0.2 : 0.25);
         else rifle(e.s, x, z);
         if (app.mode !== 'menu' && hyp(X - cam.x, Z - cam.z) < 16)
           play('whiz', X, Z, 0.22, { gap: 1.2 + ((e.id ?? 0) % 3) });
@@ -368,7 +373,7 @@ function events() {
       if (e.hit === 2) float('Kena belakang!', e.x, e.z);
       else if (e.hit === 1) float('Kena samping', e.x, e.z);
     } else if (e.k === 'throw') {
-      const p = app.G.proj.findLast((p) => p.T - p.t < C.dt * 1.5 && !seen.has(p));
+      const p = app.G.proj.findLast((o) => o.T - o.t < C.dt * 1.5 && !seen.has(o));
       if (p) {
         seen.add(p);
         for (const u of app.G.units)
@@ -379,9 +384,9 @@ function events() {
           }
       }
     } else if (e.k === 'die') {
-      const v = view.get(e.id),
-        b = blastAt(e.x, e.z),
-        by = b || shotAt(e.id);
+      const v = view.get(e.id);
+      const b = blastAt(e.x, e.z);
+      const by = b || shotAt(e.id);
       for (let i = 0; i < e.n && v?.men?.length; i++) {
         const m = v.men.splice(b ? nearest(v.men, b) : (Rn() * v.men.length) | 0, 1)[0];
         corpses.push(
@@ -407,30 +412,30 @@ function events() {
       }
     } else if (e.k === 'cap' && app.mode !== 'menu') {
       say(
-        e.s ? 'Musuh merebut titik ' + C.points[e.i].n : 'Kamu merebut titik ' + C.points[e.i].n,
+        e.s ? `Musuh merebut titik ${C.points[e.i].n}` : `Kamu merebut titik ${C.points[e.i].n}`,
         C.points[e.i],
         !!e.s,
       );
       tone(e.s ? [330, 247] : [392, 523, 659]);
     } else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') {
-      say(U[e.u].n + ' siap di markas', C.base[0]);
+      say(`${U[e.u].n} siap di markas`, C.base[0]);
       tone([523]);
     }
     if (e.k === 'gone' && !e.s && app.mode !== 'menu')
-      say('Kamu kehilangan ' + U[e.u].n.toLowerCase(), e, true, e.u);
+      say(`Kamu kehilangan ${U[e.u].n.toLowerCase()}`, e, true, e.u);
   }
   app.G.ev.length = 0;
 }
-const floats: { t: string; x: number; z: number; a: number }[] = [],
-  float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
+const floats: { t: string; x: number; z: number; a: number }[] = [];
+const float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
 let mid = 0;
 // at: where it happened. Space moves the camera there. bad: a loss, which looks different, stays longer and goes last when there are more than three
 function say(t: string, at?: Pos, bad = false, k?: Kind) {
   if (at) app.alert = { x: at.x, z: at.z };
   const id = ++mid;
   ui.setState((s) => {
-    const a = [...s.msgs, { id, t, bad, k }],
-      i = a.findIndex((m) => !m.bad && m.id !== id);
+    const a = [...s.msgs, { id, t, bad, k }];
+    const i = a.findIndex((m) => !m.bad && m.id !== id);
     if (a.length > 3) a.splice(Math.max(0, i), 1);
     return { msgs: a };
   });
@@ -441,19 +446,19 @@ function say(t: string, at?: Pos, bad = false, k?: Kind) {
 }
 
 // --- soldier positions follow their squad ---
-const O = new T.Object3D(),
-  NEST = new T.Matrix4(),
-  NEST3 = new T.Matrix4(),
-  GRIP = new T.Vector3();
+const O = new T.Object3D();
+const NEST = new T.Matrix4();
+const NEST3 = new T.Matrix4();
+const GRIP = new T.Vector3();
 // Behind cover men keep their left-to-right order, so they do not cross.
 // crew: the machine gunner kneels behind the gun once it is on the ground
 function formation(u: Unit, i: number, crew = 0): [number, number] {
   if (u.cov >= 0) {
-    const c = Sim.SLOT[u.cov],
-      o =
-        (u.k === 'mg' ? [0, -0.95, 0.95][i] : ((i % 3) * 2 + (i > 2 ? 1 : 0) - 2.5) * 0.82) *
-        (c.id % 2 ? 1 : -1),
-      b = u.k === 'mg' ? [0.55 * crew, 0.1, 0.1][i] : 0.1 * (i % 2);
+    const c = Sim.SLOT[u.cov];
+    const o =
+      (u.k === 'mg' ? [0, -0.95, 0.95][i] : ((i % 3) * 2 + (i > 2 ? 1 : 0) - 2.5) * 0.82) *
+      (c.id % 2 ? 1 : -1);
+    const b = u.k === 'mg' ? [0.55 * crew, 0.1, 0.1][i] : 0.1 * (i % 2);
     return [Math.cos(c.a) * o + c.nx * b, Math.sin(c.a) * o + c.nz * b];
   }
   if (u.k === 'mg') {
@@ -464,8 +469,8 @@ function formation(u: Unit, i: number, crew = 0): [number, number] {
     ][i];
     return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f];
   }
-  const r = ((i % 3) - 1) * 1.25 + (i > 2 ? 0.4 : 0) + Math.sin(i * 5.3 + u.id) * 0.16,
-    f = (i > 2 ? -0.8 : 0.65) + Math.cos(i * 3.7 + u.id) * 0.2;
+  const r = ((i % 3) - 1) * 1.25 + (i > 2 ? 0.4 : 0) + Math.sin(i * 5.3 + u.id) * 0.16;
+  const f = (i > 2 ? -0.8 : 0.65) + Math.cos(i * 3.7 + u.id) * 0.2;
   return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f];
 }
 const armour: Tank[] = [];
@@ -481,9 +486,9 @@ function world(dt: number, al: number, now: number) {
   for (const u of app.G.units) {
     live.add(u.id);
     let v = view.get(u.id)!;
-    const x = lerp(u.px, u.x, al),
-      z = lerp(u.pz, u.z, al),
-      show = vis(u);
+    const x = lerp(u.px, u.x, al);
+    const z = lerp(u.pz, u.z, al);
+    const show = vis(u);
     if (!v) {
       v = {
         fade: 0,
@@ -514,15 +519,15 @@ function world(dt: number, al: number, now: number) {
     v.x = x;
     v.z = z;
     if (v.tank) {
-      const t = v.tank,
-        was = t.sp;
+      const t = v.tank;
+      const was = t.sp;
       t.g.visible = show;
       drive(t, x, z, u.a, u.ta, dt);
       armour.push(t);
-      const s = Math.sin(t.a),
-        c = Math.cos(t.a),
-        mv = hyp(u.x - u.px, u.z - u.pz) > 0.05,
-        gas = clamp(((t.sp - was) / (dt || 1)) * 0.12, 0, 1);
+      const s = Math.sin(t.a);
+      const c = Math.cos(t.a);
+      const mv = hyp(u.x - u.px, u.z - u.pz) > 0.05;
+      const gas = clamp(((t.sp - was) / (dt || 1)) * 0.12, 0, 1);
       if (show) engine(u.id, x, z, mv);
       if (hyp(x - v.tx, z - v.tz) > 0.7) {
         for (const k of [-1, 1]) stamp(1, x + c * 1.32 * k, z - s * 1.32 * k, 0.32, 0.5, t.a);
@@ -563,18 +568,18 @@ function world(dt: number, al: number, now: number) {
         part(0, x, t.y! + 2.4, z, 0.4, 2.2, 0, 1.8, 0.6, 2.4, '#3a3632', 0.8);
       continue;
     }
-    const men = v.men!,
-      go = u.st === 'move' || u.st === 'retreat',
-      pinned = u.sup >= C.prone && u.st !== 'retreat',
-      f = u.tgt ? Sim.get(app.G, u.tgt) : undefined,
-      aimed = !!f && u.st !== 'retreat',
-      y = hAt(x, z),
-      dist = f ? hyp(f.x - x, f.z - z) : 1,
-      pitch = f ? clamp((hAt(f.x, f.z) - y) / dist, -0.3, 0.3) : 0;
+    const men = v.men!;
+    const go = u.st === 'move' || u.st === 'retreat';
+    const pinned = u.sup >= C.prone && u.st !== 'retreat';
+    const f = u.tgt ? Sim.get(app.G, u.tgt) : undefined;
+    const aimed = !!f && u.st !== 'retreat';
+    const y = hAt(x, z);
+    const dist = f ? hyp(f.x - x, f.z - z) : 1;
+    const pitch = f ? clamp((hAt(f.x, f.z) - y) / dist, -0.3, 0.3) : 0;
     // The sim moves in steps; its speed feeds the men so they keep up instead of lagging behind
-    const ux = (u.x - u.px) / C.dt,
-      uz = (u.z - u.pz) / C.dt,
-      max = (u.st === 'retreat' ? 10.5 : 7.4) * (pinned ? 0.45 : 1);
+    const ux = (u.x - u.px) / C.dt;
+    const uz = (u.z - u.pz) / C.dt;
+    const max = (u.st === 'retreat' ? 10.5 : 7.4) * (pinned ? 0.45 : 1);
     men.sort((a, b) => a.i - b.i);
     if (men.length < Sim.men(u))
       for (let i = 0; i < U[u.k].men && men.length < Sim.men(u); i++)
@@ -585,15 +590,14 @@ function world(dt: number, al: number, now: number) {
       v.dep = near(v.dep, go ? 0 : 1, go ? 9 : 4.5, dt);
       v.gk += dt;
       v.ga +=
-        wrap((aimed && !go ? Math.atan2(f!.x - x, f!.z - z) : u.a) - v.ga) *
-        (1 - Math.exp(-7 * dt));
-      const c = u.cov >= 0 ? Sim.SLOT[u.cov] : null,
-        s = Math.sin(v.ga),
-        k = Math.cos(v.ga),
-        gx = x + (c ? -c.nx * 0.4 : Math.sin(u.a) * 0.4),
-        gz = z + (c ? -c.nz * 0.4 : Math.cos(u.a) * 0.4),
-        gy = foot(gx, gz) + (c ? 0.4 : 0),
-        kick = v.gk < 0.12 ? 0.045 * (1 - v.gk / 0.12) : 0;
+        wrap((aimed && !go ? Math.atan2(f.x - x, f.z - z) : u.a) - v.ga) * (1 - Math.exp(-7 * dt));
+      const c = u.cov >= 0 ? Sim.SLOT[u.cov] : null;
+      const s = Math.sin(v.ga);
+      const k = Math.cos(v.ga);
+      const gx = x + (c ? -c.nx * 0.4 : Math.sin(u.a) * 0.4);
+      const gz = z + (c ? -c.nz * 0.4 : Math.cos(u.a) * 0.4);
+      const gy = foot(gx, gz) + (c ? 0.4 : 0);
+      const kick = v.gk < 0.12 ? 0.045 * (1 - v.gk / 0.12) : 0;
       O.scale.setScalar(1.3);
       O.rotation.set(0, u.a, 0, 'YXZ');
       O.position.set(gx, gy, gz);
@@ -609,33 +613,20 @@ function world(dt: number, al: number, now: number) {
       v.gy = gy + 0.87 + pitch * 1.75;
     }
     for (const m of men) {
-      const role: Role = !mg
-          ? 'rifle'
-          : m === men[0]
-            ? v.dep > 0.5
-              ? 'crew'
-              : 'gun'
-            : m === men[1] && v.dep < 0.5
-              ? 'tri'
-              : 'rifle',
-        crew = role === 'crew',
-        [ox, oz] = formation(u, m.i, crew ? 1 : 0),
-        step = Math.floor(m.ph * 2);
-      const aim =
-          aimed && role !== 'gun' && role !== 'tri'
-            ? crew
-              ? v.ga
-              : Math.atan2(f!.x - m.x, f!.z - m.z)
-            : null,
-        cover = u.cov >= 0 && !go,
-        face = crew
-          ? v.ga
-          : aim !== null && (u.k === 'inf' || cover)
-            ? aim
-            : u.a + Math.sin(m.i * 7 + u.id) * (aimed || go ? 0.08 : 0.4);
+      const role = mg ? crewRole(men.indexOf(m), v.dep) : 'rifle';
+      const crew = role === 'crew';
+      const [ox, oz] = formation(u, m.i, crew ? 1 : 0);
+      const step = Math.floor(m.ph * 2);
+      let aim: number | null = null;
+      if (aimed && role !== 'gun' && role !== 'tri')
+        aim = crew ? v.ga : Math.atan2(f.x - m.x, f.z - m.z);
+      const cover = u.cov >= 0 && !go;
+      let face = u.a + Math.sin(m.i * 7 + u.id) * (aimed || go ? 0.08 : 0.4);
+      if (crew) face = v.ga;
+      else if (aim !== null && (u.k === 'inf' || cover)) face = aim;
       // In the open the front rank kneels and the rear rank fires over it. Behind cover men take turns to shoot; under fire they stay down
-      const turn = cover && u.k === 'inf' && Math.sin(now / 900 + m.sd * 40) < (aimed ? -0.55 : -1),
-        hide = cover && !crew && (pinned ? m.ft > 0.9 : turn && m.ft > 0.9);
+      const turn = cover && u.k === 'inf' && Math.sin(now / 900 + m.sd * 40) < (aimed ? -0.55 : -1);
+      const hide = cover && !crew && (pinned ? m.ft > 0.9 : turn && m.ft > 0.9);
       march(
         m,
         {
@@ -656,8 +647,8 @@ function world(dt: number, al: number, now: number) {
       if (!show) continue;
       pose(m, u.s, now, role, pitch, crew ? GRIP : null);
       if (Math.floor(m.ph * 2) !== step && hyp(m.vx, m.vz) > 2.4 && Rn() < 0.45) {
-        const h = hAt(m.x, m.z),
-          w = h < WY;
+        const h = hAt(m.x, m.z);
+        const w = h < WY;
         part(
           0,
           m.x + j2() * 0.2,
@@ -681,8 +672,10 @@ function world(dt: number, al: number, now: number) {
         v.gm.copy(gunC);
         if (men[1]) v.tm.copy(triC);
       }
-      const q = clamp(up ? (go ? v.dep * 2 : 0) : go ? 1 : v.dep * 2 - 1, 0, 1),
-        e = v.gm.elements[0] === 1 ? 1 : q; // never carried yet: identity
+      const lifted = go ? v.dep * 2 : 0;
+      const settled = go ? 1 : v.dep * 2 - 1;
+      const q = clamp(up ? lifted : settled, 0, 1);
+      const e = v.gm.elements[0] === 1 ? 1 : q; // never carried yet: identity
       gun(v.gm, NEST, e);
       if (men[1] || !up) tripod(v.tm, NEST3, e);
     }
@@ -740,15 +733,18 @@ function world(dt: number, al: number, now: number) {
     }
   }
   for (const [x, z, h, r, k] of HQ_FIRES) {
-    const X = x * UU.uTurn.value,
-      Z = z * UU.uTurn.value;
+    const X = x * UU.uTurn.value;
+    const Z = z * UU.uTurn.value;
     fire(X, hAt(X, Z) + h, Z, r, k);
   }
   dismiss();
   tracks(armour);
   let n = 0;
   const [aP, aC, aR] = pA.map((a) => a.array as Float32Array);
-  for (let i = parts.length; i--;) if ((parts[i].t += dt) > parts[i].life) parts.splice(i, 1);
+  for (let i = parts.length; i--;) {
+    parts[i].t += dt;
+    if (parts[i].t > parts[i].life) parts.splice(i, 1);
+  }
   for (const h of [0, 1])
     for (const p of parts) {
       if (p.t < 0 || p.k > 0 !== h > 0) continue;
@@ -761,8 +757,8 @@ function world(dt: number, al: number, now: number) {
       if (p.k === 2 && p.s0 < 0.2) p.vy -= 11 * dt;
       else p.vy *= Math.exp(-dt * 0.9);
       p.r += p.w * dt;
-      const k = p.t / p.life,
-        o = n++ * 4;
+      const k = p.t / p.life;
+      const o = n++ * 4;
       aP[o] = p.x;
       aP[o + 1] = p.y;
       aP[o + 2] = p.z;
@@ -776,7 +772,9 @@ function world(dt: number, al: number, now: number) {
       aR[o + 2] = p.n;
     }
   pGeo.instanceCount = n;
-  pA.forEach((a) => (a.needsUpdate = true));
+  pA.forEach((a) => {
+    a.needsUpdate = true;
+  });
   n = 0;
   for (let i = debris.length; i--;) {
     const p = debris[i];
@@ -847,14 +845,15 @@ function world(dt: number, al: number, now: number) {
   flags.forEach((f, i) => {
     const p = app.G.pt[i];
     f.material.color.set(p.own < 0 ? '#c9c3b0' : SC[p.own]).convertSRGBToLinear();
-    const y = p.own < 0 ? 2.4 + p.p * 1.6 : p.by >= 0 ? 6.25 - p.p * 3.6 : 6.25;
+    const lowered = p.by >= 0 ? p.p * 3.6 : 0;
+    const y = p.own < 0 ? 2.4 + p.p * 1.6 : 6.25 - lowered;
     f.position.y = lerp(f.position.y || y, y, Math.min(1, dt * 5));
     f.rotation.y = 0.28 + Math.sin(now / 2300 + i) * 0.12;
-    const a = f.geometry.attributes.position,
-      o = f.userData.p;
+    const a = f.geometry.attributes.position;
+    const o = f.userData.p;
     for (let k = 0; k < a.count; k++) {
-      const x = o[k * 3],
-        s = x / 2.3;
+      const x = o[k * 3];
+      const s = x / 2.3;
       a.setXYZ(
         k,
         x - s * s * 0.12,

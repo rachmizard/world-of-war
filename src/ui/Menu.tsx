@@ -10,16 +10,22 @@ import { begin, demo, resume, setDiff, setGfx, setSnd } from '../game/menu.ts';
 import { Cap } from './Cap.tsx';
 import { Icon } from './Icon.tsx';
 
-const GO = 'border-go bg-go text-go-ink',
-  PICK = 'aria-pressed:bg-ink aria-pressed:text-[#20260f]';
-const mmss = (t: number) => ((t / 60) | 0) + ':' + String((t % 60) | 0).padStart(2, '0');
+const GO = 'border-go bg-go text-go-ink';
+const PICK = 'aria-pressed:bg-ink aria-pressed:text-[#20260f]';
+const mmss = (t: number) => `${(t / 60) | 0}:${String((t % 60) | 0).padStart(2, '0')}`;
 
 function Difficulty() {
   const diff = useStore(ui, (s) => s.diff);
   return (
     <div id="dif" className="grid grid-cols-3 gap-1.5">
       {(Object.keys(C.diff) as Diff[]).map((k) => (
-        <button key={k} className={PICK} aria-pressed={k === diff} onClick={() => setDiff(k)}>
+        <button
+          type="button"
+          key={k}
+          className={PICK}
+          aria-pressed={k === diff}
+          onClick={() => setDiff(k)}
+        >
           {C.diff[k].n}
         </button>
       ))}
@@ -27,19 +33,20 @@ function Difficulty() {
   );
 }
 function Graphics() {
-  const gset = useStore(ui, (s) => s.gset),
-    tier = useStore(ui, (s) => s.tier),
-    fps = useStore(ui, (s) => s.fps);
+  const gset = useStore(ui, (s) => s.gset);
+  const tier = useStore(ui, (s) => s.tier);
+  const fps = useStore(ui, (s) => s.fps);
   return (
     <div id="gq" className="grid gap-1 text-[15px] text-mute">
       <span id="gl0">
-        {'Grafis' + (gset === 'auto' ? ': ' + QS[tier].n : '') + (fps ? `, ${fps} fps` : '')}
+        {`Grafis${gset === 'auto' ? `: ${QS[tier].n}` : ''}${fps ? `, ${fps} fps` : ''}`}
       </span>
       <div id="gb" className="grid grid-cols-4 gap-1.5">
         {(['auto', ...Object.keys(QS)] as ('auto' | Tier)[]).map((k) => (
           <button
+            type="button"
             key={k}
-            className={'px-0.5 text-[15px] ' + PICK}
+            className={`px-0.5 text-[15px] ${PICK}`}
             aria-pressed={k === gset}
             onClick={() => setGfx(k)}
           >
@@ -65,11 +72,12 @@ function Sound() {
       aria-labelledby="sl0"
       className="grid grid-cols-4 items-center gap-1.5 text-[15px]/[1.2] text-mute"
     >
-      <span id="sl0">{'Suara' + (s.muted ? ': mati' : '')}</span>
+      <span id="sl0">{`Suara${s.muted ? ': mati' : ''}`}</span>
       {SND.map(([k, n]) => (
         <button
+          type="button"
           key={k}
-          className={'px-0.5 text-[15px] ' + PICK}
+          className={`px-0.5 text-[15px] ${PICK}`}
           aria-pressed={!s.muted && s[k]}
           onClick={() => setSnd(k)}
         >
@@ -79,19 +87,25 @@ function Sound() {
     </div>
   );
 }
-const Goal = () => <p>Kuasai lebih banyak titik daripada musuh sampai poin merah habis.</p>;
-const Hint = ({ k, t }: { k: Kind; t: string }) => (
-  <p className="grid grid-cols-[30px_1fr] items-center gap-2.5">
-    <Icon k={k} className="size-[26px] text-blue-pale" />
-    <span>{t}</span>
-  </p>
-);
-const Fig = ({ n, t }: { n: number; t: string }) => (
-  <div className="rounded-lg bg-panel px-2.5 py-2 text-[14px]/[1.2]">
-    <b className="block text-[26px] font-bold">{n}</b>
-    {t}
-  </div>
-);
+function Goal() {
+  return <p>Kuasai lebih banyak titik daripada musuh sampai poin merah habis.</p>;
+}
+function Hint({ k, t }: { k: Kind; t: string }) {
+  return (
+    <p className="grid grid-cols-[30px_1fr] items-center gap-2.5">
+      <Icon k={k} className="size-[26px] text-blue-pale" />
+      <span>{t}</span>
+    </p>
+  );
+}
+function Fig({ n, t }: { n: number; t: string }) {
+  return (
+    <div className="rounded-lg bg-panel px-2.5 py-2 text-[14px]/[1.2]">
+      <b className="block text-[26px] font-bold">{n}</b>
+      {t}
+    </div>
+  );
+}
 // ask: a question, so no settings, and the first button is the destructive one. hold: ignore taps for a moment
 interface Page {
   title: string;
@@ -132,19 +146,21 @@ const KEYS = [
   ['Spasi', 'Ke kabar terakhir'],
   ['WASD, tepi layar', 'Gerakkan kamera'],
 ];
-const Keys = () => (
-  <dl
-    id="keys"
-    className="grid grid-cols-[auto_1fr] gap-x-3 text-[15px]/[1.35] sm:grid-cols-[auto_1fr_auto_1fr]"
-  >
-    {KEYS.map(([k, t]) => (
-      <Fragment key={k}>
-        <dt className="font-bold">{k}</dt>
-        <dd className="text-mute">{t}</dd>
-      </Fragment>
-    ))}
-  </dl>
-);
+function Keys() {
+  return (
+    <dl
+      id="keys"
+      className="grid grid-cols-[auto_1fr] gap-x-3 text-[15px]/[1.35] sm:grid-cols-[auto_1fr_auto_1fr]"
+    >
+      {KEYS.map(([k, t]) => (
+        <Fragment key={k}>
+          <dt className="font-bold">{k}</dt>
+          <dd className="text-mute">{t}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
 const PAUSE = (leave: () => void, touch: boolean): Page => ({
   title: 'Jeda',
   go: [
@@ -178,7 +194,7 @@ const LEAVE = (stay: () => void): Page => ({
   alt: ['Batal', stay],
   body: <p>Pertempuran ini tidak disimpan.</p>,
 });
-const over = (e: End): Page => ({
+const OVER = (e: End): Page => ({
   title: e.win ? 'Menang' : 'Kalah',
   sub: `Tingkat ${C.diff[e.diff].n}, selesai dalam ${mmss(e.t)}`,
   diff: true,
@@ -235,10 +251,9 @@ function Shell({
       </header>
       <div
         id="box"
-        className={
-          'grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3 ' +
-          (held ? 'pointer-events-none' : '')
-        }
+        className={`grid w-full max-w-[480px] gap-3 rounded-xl border border-line bg-field p-4 short:gap-2 short:p-3 ${
+          held ? 'pointer-events-none' : ''
+        }`}
       >
         {children}
       </div>
@@ -246,39 +261,39 @@ function Shell({
   );
 }
 function Menu() {
-  const [leave, setLeave] = useState(false),
-    mode = useStore(ui, (s) => s.mode),
-    end = useStore(ui, (s) => s.end),
-    lost = useStore(ui, (s) => s.lost),
-    touch = useStore(ui, (s) => s.touch);
-  useEffect(() => setLeave(false), [mode]);
+  const [leave, setLeave] = useState(false);
+  const mode = useStore(ui, (s) => s.mode);
+  const end = useStore(ui, (s) => s.end);
+  const lost = useStore(ui, (s) => s.lost);
+  const touch = useStore(ui, (s) => s.touch);
+  const [seenMode, setSeenMode] = useState(mode);
+  if (mode !== seenMode) {
+    setSeenMode(mode);
+    setLeave(false);
+  }
   // Esc goes one step back: from the question to the pause screen, from there to the match
   useEffect(() => {
-    if (mode !== 'pause' || lost) return;
+    if (mode !== 'pause' || lost) return undefined;
     const f = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat) return;
       if (leave) setLeave(false);
       else resume();
     };
-    addEventListener('keydown', f);
-    return () => removeEventListener('keydown', f);
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
   }, [mode, lost, leave]);
   if (lost)
     return (
       <Shell over title="Grafis terhenti" sub="Muat ulang untuk main lagi dengan grafis Ringan">
-        <button className={GO} id="b1" onClick={() => location.reload()}>
+        <button type="button" className={GO} id="b1" onClick={() => window.location.reload()}>
           Muat ulang
         </button>
       </Shell>
     );
-  const p =
-    mode === 'over' && end
-      ? over(end)
-      : mode === 'pause'
-        ? leave
-          ? LEAVE(() => setLeave(false))
-          : PAUSE(() => setLeave(true), touch)
-        : MAIN;
+  let p = MAIN;
+  if (mode === 'over' && end) p = OVER(end);
+  else if (mode === 'pause' && leave) p = LEAVE(() => setLeave(false));
+  else if (mode === 'pause') p = PAUSE(() => setLeave(true), touch);
   return (
     <Shell key={mode} over={mode !== 'menu'} hold={p.hold} title={p.title} sub={p.sub}>
       <div id="mb">{p.body}</div>
@@ -290,10 +305,15 @@ function Menu() {
         </>
       )}
       <div className="grid gap-3 short:grid-cols-2 short:gap-2">
-        <button className={p.ask ? 'border-red bg-red text-go-ink' : GO} id="b1" onClick={p.go[1]}>
+        <button
+          type="button"
+          className={p.ask ? 'border-red bg-red text-go-ink' : GO}
+          id="b1"
+          onClick={p.go[1]}
+        >
           {p.go[0]}
         </button>
-        <button id="b2" onClick={p.alt[1]}>
+        <button type="button" id="b2" onClick={p.alt[1]}>
           {p.alt[0]}
         </button>
       </div>

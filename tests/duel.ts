@@ -1,17 +1,20 @@
 import { Sim, type Kind, type Match, type Side, type Unit } from '../src/sim.ts';
+
 function duel(name: string, setup: (G: Match) => void, N = 40) {
-  let w = 0,
-    t = 0,
-    h = 0;
+  let w = 0;
+  let t = 0;
+  let h = 0;
   for (let s = 1; s <= N; s++) {
     const G = Sim.newGame(s * 31, 'normal', 1);
     G.units = [];
     setup(G);
-    G.sd.forEach((d) => (d.sup = 0));
+    G.sd.forEach((d) => {
+      d.sup = 0;
+    });
     while (G.t < 90 && G.units.some((u) => u.s === 0) && G.units.some((u) => u.s === 1))
       Sim.step(G);
-    const a = G.units.filter((u) => u.s === 0),
-      b = G.units.filter((u) => u.s === 1);
+    const a = G.units.filter((u) => u.s === 0);
+    const b = G.units.filter((u) => u.s === 1);
     if (a.length && !b.length) w++;
     t += G.t;
     h += a.reduce((p, u) => p + u.hp, 0);
@@ -19,9 +22,9 @@ function duel(name: string, setup: (G: Match) => void, N = 40) {
   console.log(
     name.padEnd(44),
     'blue wins',
-    ((100 * w) / N).toFixed(0) + '%',
+    `${((100 * w) / N).toFixed(0)}%`,
     'time',
-    (t / N).toFixed(0) + 's',
+    `${(t / N).toFixed(0)}s`,
     'hp left',
     (h / N).toFixed(0),
   );

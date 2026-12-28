@@ -9,7 +9,10 @@ import { hud } from './hud.ts';
 function guide() {
   if (app.step < 0) return;
   const s = STEP[app.step];
-  if (!s) return endGuide();
+  if (!s) {
+    endGuide();
+    return;
+  }
   if (s.go) app.G.hold = 0;
   if (s.time ? app.G.t - app.stepT > s.time : s.ok!()) {
     app.step++;
@@ -45,8 +48,8 @@ function tip(k: string, t: Txt) {
 function tipsRun() {
   if (app.step >= 0) return;
   if (app.tipEnd && app.G.t > app.tipEnd && ui.getState().guide) ui.setState({ guide: null });
-  const a = mine(),
-    foe = app.G.units.filter((u) => u.s && u.vis);
+  const a = mine();
+  const foe = app.G.units.filter((u) => u.s && u.vis);
   if (a.some((u) => u.sup >= C.prone && foe.some((e) => e.k === 'mg')))
     tip(
       'mg',

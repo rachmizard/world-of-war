@@ -9,16 +9,16 @@ if (process.versions.bun) {
   console.error('Run this with Node: Bun rounds numbers differently from Chrome.');
   process.exit(1);
 }
-const file = fileURLToPath(new URL('sim.json', import.meta.url)),
-  update = process.argv.includes('--update');
+const file = fileURLToPath(new URL('sim.json', import.meta.url));
+const update = process.argv.includes('--update');
 const hash = (v: unknown) =>
   createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 
 // Bot against AI. Events (G.ev) count too, because the view depends on them.
 function trace(seed: number, diff: Diff) {
-  const G = Sim.newGame(seed, diff, 0),
-    marks: string[] = [];
-  let ev = createHash('sha256');
+  const G = Sim.newGame(seed, diff, 0);
+  const marks: string[] = [];
+  const ev = createHash('sha256');
   for (let n = 1; !G.over && G.t < 1200; n++) {
     Sim.ai(G, 0, { think: 2, skill: 0.6 });
     Sim.step(G);
@@ -36,13 +36,16 @@ function trace(seed: number, diff: Diff) {
 }
 
 type Trace = ReturnType<typeof trace>;
-type Prints = { cfg: string; runs: Record<string, Trace> };
+interface Prints {
+  cfg: string;
+  runs: Record<string, Trace>;
+}
 const now: Prints = { cfg: hash(CFG), runs: {} };
 for (const diff of Object.keys(CFG.diff) as Diff[])
   for (const seed of [1, 7919, 424242, 987654321]) now.runs[`${diff}/${seed}`] = trace(seed, diff);
 if (update) {
-  writeFileSync(file, JSON.stringify(now, null, 1) + '\n');
-  console.log('sim.json written, Node ' + process.version);
+  writeFileSync(file, `${JSON.stringify(now, null, 1)}\n`);
+  console.log(`sim.json written, Node ${process.version}`);
   process.exit(0);
 }
 if (!existsSync(file)) {
@@ -57,12 +60,12 @@ if (old.cfg !== now.cfg) {
   console.error('DIFF  CFG');
 }
 for (const k of new Set([...Object.keys(old.runs), ...Object.keys(now.runs)])) {
-  const a: Trace | undefined = old.runs[k],
-    b: Trace | undefined = now.runs[k];
+  const a: Trace | undefined = old.runs[k];
+  const b: Trace | undefined = now.runs[k];
   if (JSON.stringify(a) === JSON.stringify(b)) continue;
   bad++;
   const i = a && b ? a.marks.findIndex((m, j) => m !== b.marks[j]) : -1;
-  console.error(`DIFF  ${k}` + (i >= 0 ? `, starts before second ${(i + 1) * 30}` : ''));
+  console.error(`DIFF  ${k}${i >= 0 ? `, starts before second ${(i + 1) * 30}` : ''}`);
 }
 console.log(bad ? `${bad} differences` : `Identical: ${Object.keys(now.runs).length} matches`);
 process.exit(bad ? 1 : 0);

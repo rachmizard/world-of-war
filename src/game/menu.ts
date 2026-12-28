@@ -91,11 +91,11 @@ function demo() {
 function finish() {
   hud();
   const {
-      over,
-      diff,
-      sd: [s],
-    } = app.G,
-    win = over!.win === 0;
+    over,
+    diff,
+    sd: [s],
+  } = app.G;
+  const win = over!.win === 0;
   ui.setState({
     mode: 'over',
     end: { win, diff, t: over!.t, kill: s.kill, lost: s.lost, cap: s.cap },

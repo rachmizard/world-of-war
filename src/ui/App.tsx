@@ -6,8 +6,8 @@ import { Hud } from './Hud.tsx';
 import { Menu } from './Menu.tsx';
 
 function App() {
-  const mode = useStore(ui, (s) => s.mode),
-    lost = useStore(ui, (s) => s.lost);
+  const mode = useStore(ui, (s) => s.mode);
+  const lost = useStore(ui, (s) => s.lost);
   return (
     <>
       {mode !== 'menu' && !lost && <Hud />}

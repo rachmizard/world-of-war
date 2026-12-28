@@ -3,9 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { CFG as C, Sim, type Match, type Unit } from '../../src/sim.ts';
 import { open, run, snap, state, type Snap } from './harness.ts';
 
-const G0 = state(7919, 4),
-  mine = (d: Snap) => d.G.units.filter((u) => !u.s),
-  on = (page: Page) => page.locator('#cards [aria-pressed=true]').count();
+const G0 = state(7919, 4);
+const mine = (d: Snap) => d.G.units.filter((u) => !u.s);
+const on = (page: Page) => page.locator('#cards [aria-pressed=true]').count();
 const start = async (page: Page) => {
   const G = structuredClone(G0);
   G.sd[0].sup = 400;
@@ -33,9 +33,9 @@ const field = async (page: Page, foe = { x: 0, z: -34 }) => {
   await page.click('#b1');
   await run(page, 2);
   const box = await page
-      .locator('#ov')
-      .evaluate((e: HTMLCanvasElement) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 })),
-    unit = async (id: number) => (await snap(page)).G.units.find((u) => u.id === id)!;
+    .locator('#ov')
+    .evaluate((e: HTMLCanvasElement) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 }));
+  const unit = async (id: number) => (await snap(page)).G.units.find((u) => u.id === id)!;
   return {
     ids: G.units.filter((u) => !u.s).map((u) => u.id),
     foe: G.units.find((u) => u.s)!.id,
@@ -90,9 +90,9 @@ test('mouse', async ({ page }) => {
   expect((await unit(ids[2])).focus).toBe(foe);
 });
 test('keyboard orders', async ({ page }) => {
-  const { ids, mid, unit, end, picked } = await field(page),
-    key = (k: string) => page.keyboard.press(k),
-    aim = (id: string) => page.locator(id).getAttribute('aria-pressed');
+  const { ids, mid, unit, end, picked } = await field(page);
+  const key = (k: string) => page.keyboard.press(k);
+  const aim = (id: string) => page.locator(id).getAttribute('aria-pressed');
   await key('q');
   expect(await picked()).toEqual(ids);
   await expect(page.locator('#go kbd')).toHaveText('E');
@@ -182,8 +182,8 @@ test('WASD gives no order, and browser shortcuts stay closed', async ({ page }) 
   expect(await stopped('wheel', { ctrlKey: true, deltaY: 100 })).toBe(true);
 });
 test('groups and numbers', async ({ page }) => {
-  const { ids, picked } = await field(page),
-    key = (k: string) => page.keyboard.press(k);
+  const { ids, picked } = await field(page);
+  const key = (k: string) => page.keyboard.press(k);
   for (const [i, id] of ids.entries()) {
     await key(`${i + 1}`);
     expect(await picked()).toEqual([id]);
@@ -205,8 +205,8 @@ test('a lost squad leaves its number free', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 1);
   G.units = [];
   for (const x of [-9, 0, 9]) Sim.spawn(G, 0, 'inf', x);
-  const [a, b, c] = G.units.map((u) => u.id),
-    mark = () => page.locator('#cards [aria-pressed=true]').getAttribute('data-u');
+  const [a, b, c] = G.units.map((u) => u.id);
+  const mark = () => page.locator('#cards [aria-pressed=true]').getAttribute('data-u');
   // A red squad next to the second one, which has almost no health left
   Sim.spawn(G, 1, 'inf');
   Object.assign(G.units[1], { hp: 0.5, z: 0, pz: 0 });
@@ -230,8 +230,8 @@ test('a lost squad leaves its number free', async ({ page }) => {
 });
 test('camera', async ({ page }) => {
   await field(page);
-  const cam = async () => (await snap(page)).cam,
-    c0 = await cam();
+  const cam = async () => (await snap(page)).cam;
+  const c0 = await cam();
   await page.mouse.move(200, 120);
   await page.mouse.wheel(0, 100);
   await expect.poll(async () => (await cam()).h).toBeGreaterThan(c0.h);
@@ -280,7 +280,7 @@ test('buttons', async ({ page }) => {
   expect(d.G.sd[0].sup).toBeCloseTo(s0.sup - 130);
   await page.click('#pause');
   await expect(page.locator('#mt')).toHaveText('Jeda');
-  const t = (await snap(page)).G.t;
+  const { t } = (await snap(page)).G;
   await run(page, 2);
   expect((await snap(page)).G.t).toBe(t);
   await page.click('#b1');
@@ -326,7 +326,7 @@ test('attack-move rules', () => {
     const { G, u, step } = play('mg', 'inf');
     Sim.attackMove(G, u, 16, -10);
     step(20, () => u.st === 'idle');
-    const z = u.z;
+    const { z } = u;
     step(30, () => u.set >= 1);
     expect(u.z).toBeCloseTo(z, 1);
     step(60, () => !u.am);
@@ -360,9 +360,9 @@ test('attack-move rules', () => {
 });
 
 test('menu, guide and settings', async ({ page }) => {
-  const err = await open(page, 'low'),
-    btn = (name: string) => page.getByRole('button', { name, exact: true }),
-    saved = (k: string) => page.evaluate((k) => localStorage.getItem('wow.' + k), k);
+  const err = await open(page, 'low');
+  const btn = (name: string) => page.getByRole('button', { name, exact: true });
+  const saved = (k: string) => page.evaluate((key) => localStorage.getItem(`wow.${key}`), k);
   await btn('Sulit').click();
   await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true');
   expect(await saved('diff')).toBe('"hard"');
@@ -394,8 +394,8 @@ test('menu, guide and settings', async ({ page }) => {
   // Tapping a card that is already selected moves the camera to its squad
   await page.click('#cards [data-u]');
   await page.click('#cards [data-u]');
-  const d = await snap(page),
-    u = mine(d)[0];
+  const d = await snap(page);
+  const u = mine(d)[0];
   expect(d.cam.x).toBeCloseTo(u.x, 0);
   expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
   await page.click('#pause');
@@ -424,22 +424,22 @@ test('answers to orders', async ({ page }) => {
   // Words over the battlefield are drawn on the canvas, so collect them there
   const G = structuredClone(G0);
   Object.assign(G.sd[0], { sup: 100, q: [] });
-  const u = G.units.find((u) => !u.s && u.k === 'inf')!,
-    said = () =>
-      page.evaluate(() => {
-        const w = window as unknown as { said: string[] },
-          s = w.said;
-        w.said = [];
-        return s;
-      });
+  const u = G.units.find((o) => !o.s && o.k === 'inf')!;
+  const said = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { said: string[] };
+      const s = w.said;
+      w.said = [];
+      return s;
+    });
   await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
   await expect(page.locator('#mb')).toContainText('sampai poin merah habis');
   await page.evaluate(() => {
-    const w = window as unknown as { said: string[] },
-      P = CanvasRenderingContext2D.prototype,
-      f = P.fillText;
+    const w = window as unknown as { said: string[] };
+    const P = CanvasRenderingContext2D.prototype;
+    const f = P.fillText;
     w.said = [];
-    P.fillText = function (t, ...a) {
+    P.fillText = function fillText(t, ...a) {
       w.said.push(t);
       f.call(this, t, ...a);
     };
@@ -469,11 +469,11 @@ test('letters are targets', async ({ page }) => {
   Sim.spawn(G, 0, 'inf');
   await open(page, 'low', { G, cam: { x: 0, z: 14, h: 40 } });
   await page.evaluate(() => {
-    const w = window as unknown as { at: Record<string, number[]> },
-      P = CanvasRenderingContext2D.prototype,
-      f = P.fillText;
+    const w = window as unknown as { at: Record<string, number[]> };
+    const P = CanvasRenderingContext2D.prototype;
+    const f = P.fillText;
     w.at = {};
-    P.fillText = function (t, ...a) {
+    P.fillText = function fillText(t, ...a) {
       w.at[t] = a as number[];
       f.call(this, t, ...a);
     };
@@ -504,8 +504,8 @@ test('refusals and tips', async ({ page }) => {
   Object.assign(G.units[2], { sup: 110, sh: 999 });
   const said = () =>
     page.evaluate(() => {
-      const w = window as unknown as { said: string[] },
-        s = w.said;
+      const w = window as unknown as { said: string[] };
+      const s = w.said;
       w.said = [];
       return s;
     });
@@ -515,11 +515,11 @@ test('refusals and tips', async ({ page }) => {
     tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last'],
   });
   await page.evaluate(() => {
-    const w = window as unknown as { said: string[] },
-      P = CanvasRenderingContext2D.prototype,
-      f = P.fillText;
+    const w = window as unknown as { said: string[] };
+    const P = CanvasRenderingContext2D.prototype;
+    const f = P.fillText;
     w.said = [];
-    P.fillText = function (t, ...a) {
+    P.fillText = function fillText(t, ...a) {
       w.said.push(t);
       f.call(this, t, ...a);
     };
@@ -579,8 +579,8 @@ test('messages and queue', async ({ page }) => {
   await run(page, 4);
   await expect(page.locator('#msg')).toContainText('Kamu merebut titik A');
   // A squad being built takes a free place, and a click on it pays it back
-  const sup = async () => (await snap(page)).G.sd[0].sup,
-    wait = page.locator('#cards [data-q]');
+  const sup = async () => (await snap(page)).G.sd[0].sup;
+  const wait = page.locator('#cards [data-q]');
   await expect(page.locator('#msg [data-bad]')).toHaveCount(0);
   await page.click('#buy [data-k=inf]');
   const s0 = await sup();
@@ -590,7 +590,7 @@ test('messages and queue', async ({ page }) => {
   expect((await snap(page)).G.sd[0].q).toEqual([]);
   await page.click('#buy [data-k=mg]');
   await expect(wait).toContainText('7 detik');
-  const fast = (n: number) => page.evaluate((n) => window.rig.run(n, 100), n);
+  const fast = (n: number) => page.evaluate((frames) => window.rig.run(frames, 100), n);
   await fast(20);
   expect(
     parseFloat(await wait.locator('i').evaluate((e: HTMLElement) => e.style.height)),
@@ -672,8 +672,8 @@ test('window resize', async ({ page }) => {
     await page.keyboard.press('q');
     await page.click('#cards [data-u]');
     await page.mouse.click(width / 2, h / 2, { button: 'right' });
-    const d = await snap(page),
-      u = d.G.units.find((u) => !u.s)!;
+    const d = await snap(page);
+    const u = d.G.units.find((o) => !o.s)!;
     expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
   }
 });
@@ -694,8 +694,8 @@ test('zoom', async ({ page }) => {
     await page.keyboard.press('q');
     await page.click('#cards [data-u]');
     await page.mouse.click(width / 2, height / 2, { button: 'right' });
-    const d = await snap(page),
-      u = mine(d)[0];
+    const d = await snap(page);
+    const u = mine(d)[0];
     expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
   }
 });
@@ -783,8 +783,8 @@ test.describe('phone', () => {
     await page.tap('#al');
     expect(await on(page)).toBe(mine(await snap(page)).length);
     await page.tap('#cards [data-u]');
-    const id = +(await page.locator('#cards [aria-pressed=true]').getAttribute('data-u'))!,
-      me = async () => (await snap(page)).G.units.find((u) => u.id === id)!;
+    const id = +(await page.locator('#cards [aria-pressed=true]').getAttribute('data-u'))!;
+    const me = async () => (await snap(page)).G.units.find((u) => u.id === id)!;
     const before = (await me()).path.at(-1);
     await page.touchscreen.tap(120, 260);
     expect((await me()).path.at(-1)).not.toEqual(before);
@@ -800,13 +800,13 @@ test.describe('phone', () => {
     // Holding a card adds the squad, holding it again takes it out, and Batal clears the rest
     await page.tap('#no');
     expect(await on(page)).toBe(0);
-    const card = page.locator('#cards [data-u]'),
-      hold = async (i: number) => {
-        for (const t of ['pointerdown', 'pointerup', 'click']) {
-          await card.nth(i).dispatchEvent(t, { pointerType: 'touch', bubbles: true });
-          if (t === 'pointerdown') await page.waitForTimeout(450);
-        }
-      };
+    const card = page.locator('#cards [data-u]');
+    const hold = async (i: number) => {
+      for (const t of ['pointerdown', 'pointerup', 'click']) {
+        await card.nth(i).dispatchEvent(t, { pointerType: 'touch', bubbles: true });
+        if (t === 'pointerdown') await page.waitForTimeout(450);
+      }
+    };
     await card.nth(0).tap();
     await hold(1);
     expect(await on(page)).toBe(2);
@@ -816,12 +816,12 @@ test.describe('phone', () => {
   });
   test('no browser zoom', async ({ page }) => {
     await start(page);
-    const cdp = await page.context().newCDPSession(page),
-      zoom = () => page.evaluate(() => visualViewport!.scale),
-      touch = (
-        type: 'touchStart' | 'touchMove' | 'touchEnd',
-        touchPoints: { x: number; y: number }[],
-      ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const cdp = await page.context().newCDPSession(page);
+    const zoom = () => page.evaluate(() => visualViewport!.scale);
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      touchPoints: { x: number; y: number }[],
+    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     // Pinch and double tap on the field, the points, a gap in the dock, a card, and the pause menu
     const pinch = async (x: number, y: number) => {
       await touch('touchStart', [
@@ -837,8 +837,8 @@ test.describe('phone', () => {
       for (let i = 0; i < 2; i++) await page.touchscreen.tap(x, y);
       expect(await zoom()).toBe(1);
     };
-    const dock = (await page.locator('#dock').boundingBox())!,
-      card = (await page.locator('#cards [data-u]').first().boundingBox())!;
+    const dock = (await page.locator('#dock').boundingBox())!;
+    const card = (await page.locator('#cards [data-u]').first().boundingBox())!;
     for (const [x, y] of [
       [195, 300],
       [195, 24],
@@ -854,8 +854,8 @@ test.describe('phone', () => {
   test('menu scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 420 });
     await open(page, 'low');
-    const cdp = await page.context().newCDPSession(page),
-      top = () => page.locator('#menu').evaluate((e) => e.scrollTop);
+    const cdp = await page.context().newCDPSession(page);
+    const top = () => page.locator('#menu').evaluate((e) => e.scrollTop);
     expect(await top()).toBe(0);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
       cdp.send('Input.dispatchTouchEvent', {

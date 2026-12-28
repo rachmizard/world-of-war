@@ -20,10 +20,10 @@ const SCENE = {
   beach: { G: state(424242, 345), cam: { x: 4, z: 38, h: 24 } }, // water, reflection, base
 };
 const shot = async (page: Page, name: string) =>
-  expect(await page.screenshot()).toMatchSnapshot(name + '.png');
+  expect(await page.screenshot()).toMatchSnapshot(`${name}.png`);
 // No HUD or icons, so the 3D scene fills the image
-const ONLY3D = '#hud>*{display:none!important}#ov{visibility:hidden}',
-  ONLYUI = '#gl,#ov{visibility:hidden}';
+const ONLY3D = '#hud>*{display:none!important}#ov{visibility:hidden}';
+const ONLYUI = '#gl,#ov{visibility:hidden}';
 async function play(page: Page, gfx: Tier, s: Scene, n = 6, css = '') {
   const err = await open(page, gfx, s);
   if (css) await page.addStyleTag({ content: css });
@@ -79,7 +79,9 @@ test.describe('UI', () => {
   });
   test('grenade aim', async ({ page }) => {
     const G = structuredClone(SCENE.firefight.G);
-    G.units.forEach((u) => (u.gcd = 0));
+    G.units.forEach((u) => {
+      u.gcd = 0;
+    });
     await play(page, 'low', { ...SCENE.firefight, G }, 3);
     await page.click(`#cards [aria-label^="Infanteri"]`);
     await page.click('#gr');

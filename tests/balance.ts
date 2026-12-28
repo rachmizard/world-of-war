@@ -1,8 +1,8 @@
 import { CFG as C, Sim, type Bot, type Diff } from '../src/sim.ts';
 // me: null (idle), or an AI profile {think, skill}
 function play(seed: number, diff: Diff, me: Bot | null) {
-  const G = Sim.newGame(seed, diff, 0),
-    st = { prone: 0, nan: 0 };
+  const G = Sim.newGame(seed, diff, 0);
+  const st = { prone: 0, nan: 0 };
   let n = 0;
   while (!G.over && G.t < 1200) {
     if (me) Sim.ai(G, 0, me);
@@ -11,7 +11,7 @@ function play(seed: number, diff: Diff, me: Bot | null) {
     if (++n % 20 === 0)
       for (const u of G.units) {
         if (u.sup > C.prone) st.prone++;
-        if (!isFinite(u.x + u.z + u.hp + u.a)) st.nan++;
+        if (!Number.isFinite(u.x + u.z + u.hp + u.a)) st.nan++;
         if (Math.abs(u.x) > 30 || Math.abs(u.z) > 44) st.nan++;
       }
   }
@@ -21,12 +21,12 @@ export { play };
 if (import.meta.main) {
   const N = +process.argv[2] || 40;
   const row = (name: string, diff: Diff, me: Bot | null) => {
-    let w = 0,
-      t: number[] = [],
-      k = 0,
-      l = 0,
-      p = 0,
-      bad = 0;
+    let w = 0;
+    const t: number[] = [];
+    let k = 0;
+    let l = 0;
+    let p = 0;
+    let bad = 0;
     for (let s = 1; s <= N; s++) {
       const { G, st } = play(s * 7919, diff, me);
       if (G.over?.win === 0) w++;
@@ -40,7 +40,7 @@ if (import.meta.main) {
     console.log(
       name.padEnd(30),
       'wins',
-      ((100 * w) / N).toFixed(0) + '%',
+      `${((100 * w) / N).toFixed(0)}%`,
       'minutes p10/50/90',
       [0.1, 0.5, 0.9].map((q) => (t[(N * q) | 0] / 60).toFixed(1)).join('/'),
       'kill/lost',

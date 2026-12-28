@@ -14,25 +14,19 @@ const IC = {
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
   sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'),
 };
-const MK = MARK.map((d) => new Path2D(d)),
-  FOE = new Path2D('M-24 0L-15 -11H15L24 0L15 11H-15z'),
-  OWN = new Path2D('M-20 -11H20V11H-20z');
+const MK = MARK.map((d) => new Path2D(d));
+const FOE = new Path2D('M-24 0L-15 -11H15L24 0L15 11H-15z');
+const OWN = new Path2D('M-20 -11H20V11H-20z');
 // What a squad is doing, for its plate and its card
 const busy = (u: Unit) => app.G.t - (u.fire ?? -9) < 3.5 || app.G.t - u.hit < 2;
-const status = (u: Unit): Stat =>
-  u.st === 'retreat'
-    ? 'back'
-    : u.sup >= C.pin
-      ? 'pin'
-      : u.sup >= C.prone
-        ? 'prone'
-        : u.k === 'mg' && u.st === 'idle' && u.set < 1
-          ? 'setup'
-          : busy(u)
-            ? 'fight'
-            : u.st === 'move'
-              ? 'move'
-              : 'ready';
+const status = (u: Unit): Stat => {
+  if (u.st === 'retreat') return 'back';
+  if (u.sup >= C.pin) return 'pin';
+  if (u.sup >= C.prone) return 'prone';
+  if (u.k === 'mg' && u.st === 'idle' && u.set < 1) return 'setup';
+  if (busy(u)) return 'fight';
+  return u.st === 'move' ? 'move' : 'ready';
+};
 const STAT: Record<Stat, string> = {
   back: 'Mundur',
   pin: 'Tertahan',
@@ -73,50 +67,48 @@ const icon = (k: keyof typeof IC, x: number, y: number, s: number, c: string) =>
 const keep = (x: number, half: number) =>
   clamp(x, Math.min(x + half, half), Math.max(x - half, vw - half));
 // Where the letters A, B and C are on screen, for drawing and for a tap on one. null: out of view
-const letters: ([number, number] | null)[] = [],
-  moved: ([number, number] | null)[] = [],
-  SPOTS: [number, number][] = [
-    [0, -34],
-    [0, -56],
-    [-46, 0],
-    [46, 0],
-    [-46, -20],
-    [46, -20],
-  ];
+const letters: ([number, number] | null)[] = [];
+const moved: ([number, number] | null)[] = [];
+const SPOTS: [number, number][] = [
+  [0, -34],
+  [0, -56],
+  [-46, 0],
+  [46, 0],
+  [-46, -20],
+  [46, -20],
+];
 // A letter behind the guide or the alert goes above it, one behind the points or the minimap below them.
 // One that would cover a plate moves up or aside, and stays there until its own place is clearly free
 function place() {
   const [gb, sb, pb, ab] = ['guide', 'side', 'score', 'alert'].map((id) =>
-      document.getElementById(id)?.getBoundingClientRect(),
-    ),
-    under = (b: DOMRect | undefined, x: number, y: number): b is DOMRect =>
-      !!b && x > b.left - 16 && x < b.right + 16 && y > b.top - 18 && y < b.bottom + 18;
+    document.getElementById(id)?.getBoundingClientRect(),
+  );
+  const under = (b: DOMRect | undefined, x: number, y: number): b is DOMRect =>
+    !!b && x > b.left - 16 && x < b.right + 16 && y > b.top - 18 && y < b.bottom + 18;
   const plates = app.G.units.flatMap((u) => {
-      const v = view.get(u.id);
-      return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
-    }),
-    hides = (x: number, y: number, m = 0) =>
-      plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
+    const v = view.get(u.id);
+    return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
+  });
+  const hides = (x: number, y: number, m = 0) =>
+    plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
   C.points.forEach((p, i) => {
     const [x0, y0] = scr(p.x, 8.4, p.z);
     if (y0 < -40 || x0 < -40 || x0 > vw + 40) {
-      letters[i] = moved[i] = null;
+      letters[i] = null;
+      moved[i] = null;
       return;
     }
-    let x = keep(x0, 19),
-      y = Math.max(y0 - 30, Math.min(66, y0));
+    let x = keep(x0, 19);
+    let y = Math.max(y0 - 30, Math.min(66, y0));
     if (under(gb, x, y)) y = gb.top - 20;
     else if (under(pb, x, y)) y = pb.bottom + 22;
     if (under(sb, x, y)) y = sb.bottom + 20;
     if (under(ab, x, y)) y = ab.top - 20;
     const fits = ([dx, dy]: [number, number]) =>
-        !hides(x + dx, y + dy) && ![gb, sb, pb, ab].some((b) => under(b, x + dx, y + dy)),
-      was = moved[i];
-    moved[i] = hides(x, y, was ? 8 : 0)
-      ? was && fits(was)
-        ? was
-        : (SPOTS.find(fits) ?? null)
-      : null;
+      !hides(x + dx, y + dy) && ![gb, sb, pb, ab].some((b) => under(b, x + dx, y + dy));
+    const was = moved[i];
+    if (!hides(x, y, was ? 8 : 0)) moved[i] = null;
+    else if (!was || !fits(was)) moved[i] = SPOTS.find(fits) ?? null;
     const at = moved[i];
     if (at) {
       x += at[0];
@@ -140,11 +132,11 @@ function overlay(now: number, dt: number) {
   ov.style.cursor = app.aim ? 'crosshair' : '';
   if (app.mode === 'menu') return;
   g2.lineJoin = 'round';
-  const my = app.G.units.filter((u) => app.sel.has(u.id)),
-    foot = my.some((u) => u.k !== 'tank');
+  const my = app.G.units.filter((u) => app.sel.has(u.id));
+  const foot = my.some((u) => u.k !== 'tank');
   C.points.forEach((p, i) => {
-    const q = app.G.pt[i],
-      c = q.own < 0 ? '#ffffff' : SC[q.own];
+    const q = app.G.pt[i];
+    const c = q.own < 0 ? '#ffffff' : SC[q.own];
     ring(p.x, p.z, C.capR);
     g2.strokeStyle = c;
     g2.globalAlpha = 0.75;
@@ -215,8 +207,8 @@ function overlay(now: number, dt: number) {
   for (const u of my) {
     const v = view.get(u.id);
     if (!v) continue;
-    const foe = view.get(u.focus),
-      fu = Sim.get(app.G, u.focus);
+    const foe = view.get(u.focus);
+    const fu = Sim.get(app.G, u.focus);
     if (foe && fu && vis(fu)) {
       ring(foe.x, foe.z, U[fu.k].r + 1.4);
       g2.strokeStyle = '#ff8a70';
@@ -262,16 +254,17 @@ function overlay(now: number, dt: number) {
     if (!vis(u)) continue;
     const v = view.get(u.id);
     if (!v) continue;
-    const [x, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z),
-      y = y0 - 8;
-    v.sx = v.sy = undefined;
+    const [x, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z);
+    const y = y0 - 8;
+    v.sx = undefined;
+    v.sy = undefined;
     if (x < -30 || x > vw + 30 || y < -30 || y > vh + 30) continue;
     v.sx = x;
     v.sy = y;
     const h = u.hp / U[u.k].hp;
-    const on = app.sel.has(u.id),
-      P = u.s ? FOE : OWN,
-      w = 38 * h;
+    const on = app.sel.has(u.id);
+    const P = u.s ? FOE : OWN;
+    const w = 38 * h;
     g2.save();
     g2.translate(x, y);
     g2.lineWidth = on ? 6 : 4;
@@ -305,8 +298,8 @@ function overlay(now: number, dt: number) {
   // The letters come last, above the plates
   letters.forEach((l, i) => {
     if (!l) return;
-    const own = app.G.pt[i].own,
-      [x, y] = l;
+    const { own } = app.G.pt[i];
+    const [x, y] = l;
     g2.lineWidth = 2;
     g2.strokeStyle = '#fff';
     g2.save();
@@ -346,11 +339,11 @@ function overlay(now: number, dt: number) {
     g2.strokeStyle = '#ffcf3a';
     g2.lineWidth = 5;
     g2.stroke();
-    const [x, y] = scr(gp.x, 0, gp.z),
-      ex = clamp(x, 34, vw - 34),
-      ey = clamp(y, Math.min(190, vh * 0.3), vh - 90),
-      off = hyp(ex - x, ey - y) > 4,
-      a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2;
+    const [x, y] = scr(gp.x, 0, gp.z);
+    const ex = clamp(x, 34, vw - 34);
+    const ey = clamp(y, Math.min(190, vh * 0.3), vh - 90);
+    const off = hyp(ex - x, ey - y) > 4;
+    const a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2;
     g2.save();
     g2.translate(ex, off ? ey : ey - 52 - k * 10);
     g2.rotate(a);
