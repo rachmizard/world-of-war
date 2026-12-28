@@ -42,6 +42,18 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - `status()` in `overlay.ts` says what a squad is doing, for its plate and its card. `say(…, bad)` marks a loss: red, larger, and shown longer. `letters` is where A, B and C are drawn: they dodge plates and panels, and a tap on one means the point.
 - Short names: `C` = `CFG`, `U` = `CFG.U`, `T` = `THREE`, `q` = active graphics tier, `V` = scratch vector.
 
+### Code style
+
+- Write no code comments, in any file: no `//`, `/* */`, `{/* */}`, `<!-- -->`, JSDoc or section banners. The code explains itself:
+  - Name things in whole words that carry the meaning and the unit (`secondsSinceShot`, not `gk`). The short names listed in this file stay.
+  - Turn a condition or step that needs explaining into a named constant or function.
+  - Give a magic number a name, or put it in `CFG` if it is a balance number.
+- A reason the code cannot show (a browser bug, a pinned version, a trade-off) goes in this file or in `docs/adr/`.
+- ESLint enforces this (`local/no-comments`). Comments older than the rule are counted per file in `eslint-suppressions.json`. When you change a function, move what its comments say into names, delete them, and run `bunx eslint . --prune-suppressions`. Never raise a count.
+- Prettier and ESLint follow the Airbnb style: `.prettierrc.json` (100 columns, single quotes, trailing commas) and `eslint.config.mjs`. Before the build, run `bunx prettier --write <changed files>` and `bunx eslint <changed files>`; both must be clean. `bun run lint` checks everything in about 20 s.
+- Airbnb rules that are off clash with the design here: `.ts` in imports (Node runs the source), exported `let` and changed properties of parameters (shared state in the view), and `++`, `continue`, `for…of` and bitwise operators (hot loops and the random generator). Fix the code before turning off another one.
+- The `typescript` package stays on **6.x**, because `typescript-eslint` cannot use TypeScript 7. `tsc` comes from `@typescript/native`, which is 7.x.
+
 ### Conventions
 
 - Side `0` = player, blue, south (`z+`). Side `1` = AI, red, north (`z-`).
@@ -50,7 +62,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - Three.js is pinned to **0.181.2** (bundled). Do not go to r182 or later without rewriting the soft shadows in `materials.ts`: they patch the shadow shader and read shadow depth packed as RGBA, which r182 changed.
 - Colour management is off. Light and shader colours are linear; hex colours are converted by hand (`convertSRGBToLinear`). The last pass writes to the canvas and must output alpha 1.
 - Reflection strength per material needs `envMap` set on the material: `envMapIntensity` does nothing for `scene.environment`.
-- Code is in English: names, data keys, comments, test names and output. Text that players see and the READMEs are in Indonesian. Keep the existing dense style.
+- Code is in English: names, data keys, test names and output. Text that players see and the READMEs are in Indonesian.
 
 ## Verify
 

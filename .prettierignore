@@ -1,0 +1,11 @@
+/index.html
+/src/index.html
+/dist/
+/test-results/
+/.wrangler/
+/.claude/
+/docs/
+/tests/baseline/*.json
+bun.lock
+*.md
+eslint-suppressions.json
