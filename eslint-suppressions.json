@@ -1,0 +1,162 @@
+{
+  "src/game/audio.ts": {
+    "local/no-comments": {
+      "count": 18
+    }
+  },
+  "src/game/camera.ts": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/game/core.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/game/fx.ts": {
+    "local/no-comments": {
+      "count": 17
+    }
+  },
+  "src/game/hud.ts": {
+    "local/no-comments": {
+      "count": 17
+    }
+  },
+  "src/game/input.ts": {
+    "local/no-comments": {
+      "count": 23
+    }
+  },
+  "src/game/loop.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/game/main.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/game/materials.ts": {
+    "local/no-comments": {
+      "count": 17
+    }
+  },
+  "src/game/menu.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/game/overlay.ts": {
+    "local/no-comments": {
+      "count": 9
+    }
+  },
+  "src/game/pipeline.ts": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/game/soldier.ts": {
+    "local/no-comments": {
+      "count": 35
+    }
+  },
+  "src/game/state.ts": {
+    "local/no-comments": {
+      "count": 16
+    }
+  },
+  "src/game/steps.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/game/tank.ts": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/game/tutorial.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/game/world.ts": {
+    "local/no-comments": {
+      "count": 67
+    }
+  },
+  "src/scene/Scene.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/sim.ts": {
+    "local/no-comments": {
+      "count": 22
+    }
+  },
+  "src/ui/Cap.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/ui/Hud.tsx": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/ui/Icon.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/ui/Menu.tsx": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "tests/balance.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "tests/baseline/sim.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "tests/visual/controls.spec.ts": {
+    "local/no-comments": {
+      "count": 30
+    }
+  },
+  "tests/visual/harness.ts": {
+    "local/no-comments": {
+      "count": 12
+    }
+  },
+  "tests/visual/perf.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "tests/visual/playwright.config.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "tests/visual/scenes.spec.ts": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "vite.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  }
+}

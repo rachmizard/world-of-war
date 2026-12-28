@@ -5,12 +5,11 @@ import type { Txt } from './state.ts';
 import type { Kind, Pos, Unit } from '../sim.ts';
 
 // --- guide and tips ---
-const mine = (k?: Kind) => app.G.units.filter((u) => !u.s && (!k || u.k === k)),
-  nearP = (u: Unit, i: number, r = 7) => Sim.D(u, C.points[i]) < r,
-  toP = (u: Unit, i: number) =>
-    nearP(u, i) ||
-    (u.path.length &&
-      hyp(u.path.at(-1)![0] - C.points[i].x, u.path.at(-1)![1] - C.points[i].z) < 7);
+const mine = (k?: Kind) => app.G.units.filter((u) => !u.s && (!k || u.k === k));
+const nearP = (u: Unit, i: number, r = 7) => Sim.D(u, C.points[i]) < r;
+const toP = (u: Unit, i: number) =>
+  nearP(u, i) ||
+  (u.path.length && hyp(u.path.at(-1)![0] - C.points[i].x, u.path.at(-1)![1] - C.points[i].z) < 7);
 // at: the place the arrow points to, el: the buy button that blinks, ok: condition to continue, time: continue after this many seconds
 interface Step {
   t: Txt;

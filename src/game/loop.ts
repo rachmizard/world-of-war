@@ -13,9 +13,9 @@ import { edge, keys } from './input.ts';
 import { demo, finish } from './menu.ts';
 
 // --- main loop ---
-let ht = 0,
-  ft = 0,
-  ft2 = 0;
+let ht = 0;
+let ft = 0;
+let ft2 = 0;
 function frame(dt: number, now: number) {
   if (app.mode === 'play' || app.mode === 'menu') {
     app.acc += dt;
@@ -39,36 +39,40 @@ function frame(dt: number, now: number) {
     }
   }
   if (app.mode === 'play') {
-    const s = cam.h * dt * 0.9,
-      on = (k: string, w: string) => +(keys.has('arrow' + k) || keys.has(w));
+    const s = cam.h * dt * 0.9;
+    const on = (k: string, w: string) => +(keys.has(`arrow${k}`) || keys.has(w));
     cam.x += s * clamp(on('right', 'd') - on('left', 'a') + edge.x, -1, 1);
     cam.z += s * clamp(on('down', 's') - on('up', 'w') + edge.z, -1, 1);
   }
   app.shake = calm.matches ? 0 : Math.max(0, app.shake - dt * 2.5);
   look();
   world(app.mode === 'pause' ? 0 : dt, Math.min(1, app.acc / C.dt), now);
-  if ((ft -= dt) < 0) {
+  ft -= dt;
+  if (ft < 0) {
     ft = 0.2;
     fogPaint();
   }
   draw(now);
   overlay(now, dt);
   mix(dt);
-  if ((ht -= dt) < 0) {
+  ht -= dt;
+  if (ht < 0) {
     ht = 0.15;
     if (app.mode === 'play') hud();
   }
 }
 // Auto: drop a tier when frames stutter. Counted in seconds, so a struggling phone drops quickly
 function tick(now: number) {
-  const raw = (now - app.last) / 1000,
-    dt = Math.min(0.1, raw || 0);
+  const raw = (now - app.last) / 1000;
+  const dt = Math.min(0.1, raw || 0);
   app.last = now;
   frame(dt, now);
   if (!(raw > 0 && raw < 1.5)) return;
-  if ((app.warm += raw) < 0.8) return;
+  app.warm += raw;
+  if (app.warm < 0.8) return;
   app.slow += (raw - app.slow) * Math.min(0.5, raw * 1.6);
-  if ((ft2 -= raw) < 0) {
+  ft2 -= raw;
+  if (ft2 < 0) {
     ft2 = 0.7;
     app.fps = Math.round(1 / app.slow);
   }

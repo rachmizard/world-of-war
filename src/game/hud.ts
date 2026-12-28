@@ -13,12 +13,13 @@ import { status } from './overlay.ts';
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
 const picked = () => mine().filter((u) => app.sel.has(u.id));
 const throws = (u: Unit) => u.k === 'inf' && u.st !== 'retreat'; // can be told to throw a grenade
-const able = () => picked().filter((u) => u.st !== 'retreat'),
-  KEYS = [1, 2, 3, 4, 5, 6];
+const able = () => picked().filter((u) => u.st !== 'retreat');
+const KEYS = [1, 2, 3, 4, 5, 6];
 const group = (n: number) => (app.groups[n] ?? []).filter((id) => Sim.get(app.G, id)); // an empty group counts as not saved
 // A squad keeps its card, and so its number key, until it is lost
 function seat(a: Unit[]) {
-  const s = (app.slots = app.slots.map((id) => (a.some((u) => u.id === id) ? id : 0)));
+  const s = app.slots.map((id) => (a.some((u) => u.id === id) ? id : 0));
+  app.slots = s;
   for (const { id } of a)
     if (!s.includes(id)) {
       const i = s.indexOf(0);
@@ -27,28 +28,31 @@ function seat(a: Unit[]) {
     }
 }
 // The squad hit last while it is out of view. It keeps the tag until it is safe or in view, and Space goes there
-let hurt = 0,
-  hurtT = 0;
+let hurt = 0;
+let hurtT = 0;
 function danger(a: Unit[]): Danger | null {
   const { t } = app.G;
-  if (t < hurtT) hurt = hurtT = 0; // a new match
+  if (t < hurtT) {
+    hurt = 0;
+    hurtT = 0;
+  } // a new match
   const away = (u: Unit) => {
     const [x, y] = scr(u.x, 0, u.z);
     return x < 0 || x > vw || y < 0 || y > vh || u.z > cam3.position.z - 2;
   };
   const u = a
-    .filter((u) => u.st !== 'retreat' && t - u.hit < 3 && away(u))
+    .filter((o) => o.st !== 'retreat' && t - o.hit < 3 && away(o))
     .sort((i, j) => +(j.id === hurt) - +(i.id === hurt) || j.hit - i.hit)[0];
   if (!u) return null;
   if (u.id !== hurt || t - hurtT > 6) tone([330, 330], 0.05);
   hurt = u.id;
   hurtT = t;
   app.alert = { x: u.x, z: u.z };
-  const dx = u.x - cam.x,
-    dz = u.z - cam.z,
-    w = vw / 2,
-    h = vh / 2,
-    n = app.slots.indexOf(u.id) + 1;
+  const dx = u.x - cam.x;
+  const dz = u.z - cam.z;
+  const w = vw / 2;
+  const h = vh / 2;
+  const n = app.slots.indexOf(u.id) + 1;
   return Math.abs(dx) * h >= Math.abs(dz) * w
     ? { k: u.k, n, edge: dx < 0 ? 'l' : 'r', at: h + (dz / Math.abs(dx)) * w }
     : { k: u.k, n, edge: dz < 0 ? 't' : 'b', at: w + (dx / Math.abs(dz)) * h };
@@ -62,24 +66,24 @@ function threat() {
   pt.forEach((p, i) => {
     if (p.own !== 0 || p.by !== 1 || !p.p || t - (warnT[i] ?? -99) < 20) return;
     warnT[i] = t;
-    say('Musuh mulai merebut titik ' + C.points[i].n, C.points[i]);
+    say(`Musuh mulai merebut titik ${C.points[i].n}`, C.points[i]);
     tone([330, 294], 0.04);
   });
 }
 // Copy match state to the store. Called about 7 times a second and after every order
 function hud() {
   if (!app.G || app.mode === 'menu') return;
-  const { G } = app,
-    sd = G.sd[0],
-    a = mine(),
-    s = picked(),
-    inf = s.filter(throws),
-    g = KEYS.map(group);
+  const { G } = app;
+  const sd = G.sd[0];
+  const a = mine();
+  const s = picked();
+  const inf = s.filter(throws);
+  const g = KEYS.map(group);
   seat(a);
   if (app.aim && !(app.aim === 'gren' ? inf : able()).length) app.aim = '';
-  const held = [0, 1].map((s) => G.pt.filter((p) => p.own === s).length),
-    loss = held.map((n, s) => (G.hold ? 0 : Math.max(0, held[1 - s] - n) * C.bleed)),
-    low = G.tick[0] <= LOW;
+  const held = [0, 1].map((side) => G.pt.filter((p) => p.own === side).length);
+  const loss = held.map((own, side) => (G.hold ? 0 : Math.max(0, held[1 - side] - own) * C.bleed));
+  const low = G.tick[0] <= LOW;
   if (low && loss[0] && !app.tips.has('low')) {
     app.tips.add('low');
     say('Poinmu menipis. Rebut titik lagi.', undefined, true);
@@ -92,8 +96,8 @@ function hud() {
   }
   if (app.mode === 'play') threat();
   // Squads being built wait in the free places, in the order they will arrive
-  let n = 0,
-    left = 0;
+  let n = 0;
+  let left = 0;
   const wait = (): Queued | null => {
     const o = sd.q[n];
     if (!o) return null;
@@ -109,7 +113,7 @@ function hud() {
       sup: Math.floor(sd.sup),
       inc: C.income + held[0] * C.perPoint,
       cards: Array.from({ length: C.popMax }, (_, i) => {
-        const u = a.find((u) => u.id === app.slots[i]);
+        const u = a.find((o) => o.id === app.slots[i]);
         return u
           ? {
               id: u.id,
@@ -117,7 +121,9 @@ function hud() {
               hp: u.hp / U[u.k].hp,
               on: app.sel.has(u.id),
               st: status(u),
-              keys: KEYS.filter((n, j) => (g[j].length ? g[j].includes(u.id) : j === i)).join(' '),
+              keys: KEYS.filter((_key, j) => (g[j].length ? g[j].includes(u.id) : j === i)).join(
+                ' ',
+              ),
             }
           : wait();
       }),
@@ -136,9 +142,9 @@ function hud() {
 }
 const MINI = MARK.map((d) => new Path2D(d));
 function drawMini(cv: HTMLCanvasElement) {
-  const m = cv.getContext('2d')!,
-    X = (x: number) => (x + 30) * 2,
-    Z = (z: number) => (z + 44) * 2;
+  const m = cv.getContext('2d')!;
+  const X = (x: number) => (x + 30) * 2;
+  const Z = (z: number) => (z + 44) * 2;
   m.fillStyle = '#566a35';
   m.fillRect(0, 0, 120, 176);
   m.fillStyle = '#d2ba80';
@@ -153,7 +159,7 @@ function drawMini(cv: HTMLCanvasElement) {
     m.restore();
   };
   C.points.forEach((p, i) => {
-    const own = app.G.pt[i].own;
+    const { own } = app.G.pt[i];
     m.fillStyle = own < 0 ? '#e8e5d6' : SC[own];
     m.globalAlpha = 0.5;
     shape(own, p.x, p.z, own ? 15 : 18);
@@ -164,7 +170,8 @@ function drawMini(cv: HTMLCanvasElement) {
       const r = (u.k === 'tank' ? 7 : 5.5) * (u.s ? 1.25 : 1.35);
       m.fillStyle = '#141a0e';
       shape(u.s, u.x, u.z, r + 2);
-      m.fillStyle = app.sel.has(u.id) ? '#ffcf3a' : u.s ? '#ff7a5c' : '#8fcaff';
+      const sideColour = u.s ? '#ff7a5c' : '#8fcaff';
+      m.fillStyle = app.sel.has(u.id) ? '#ffcf3a' : sideColour;
       shape(u.s, u.x, u.z, r);
     }
   if (ui.getState().hud?.danger && app.alert) {
@@ -199,7 +206,8 @@ function pick(id: number, more = false) {
     app.sel = s;
     app.aim = '';
     tone([880], 0.03);
-    return hud();
+    hud();
+    return;
   }
   if (app.sel.size === 1 && app.sel.has(id)) {
     cam.x = u.x;
@@ -250,8 +258,8 @@ function order(p: Pos, foe?: Unit | null, go = false) {
       ),
     );
     const c =
-        a.every((u) => u.k === 'tank') && C.points.find((c) => hyp(c.x - p.x, c.z - p.z) < C.capR),
-      stuck = a.every((u) => u.sup >= C.pin);
+      a.every((u) => u.k === 'tank') && C.points.find((o) => hyp(o.x - p.x, o.z - p.z) < C.capR);
+    const stuck = a.every((u) => u.sup >= C.pin);
     if (stuck) float('Tertahan. Tekan Mundur', a[0].x, a[0].z);
     else if (c) float('Tank tidak bisa merebut titik', p.x, p.z);
     else if (go) float('Serbu', p.x, p.z);
@@ -261,7 +269,7 @@ function order(p: Pos, foe?: Unit | null, go = false) {
 }
 function toss(p: Pos) {
   const u = picked()
-    .filter((u) => throws(u) && u.gcd <= 0)
+    .filter((o) => throws(o) && o.gcd <= 0)
     .sort((i, j) => Sim.D(i, p) - Sim.D(j, p))[0];
   if (u) {
     Sim.grenade(app.G, u, p.x, p.z);
@@ -271,10 +279,13 @@ function toss(p: Pos) {
   hud();
 }
 function aimGren() {
-  if (!able().length) return refuse();
-  const a = picked().filter(throws),
-    u = able()[0],
-    left = Math.min(...a.map((u) => u.gcd));
+  if (!able().length) {
+    refuse();
+    return;
+  }
+  const a = picked().filter(throws);
+  const u = able()[0];
+  const left = Math.min(...a.map((o) => o.gcd));
   if (left > 0) {
     float(
       a.length
@@ -283,19 +294,26 @@ function aimGren() {
       u.x,
       u.z,
     );
-    return tone([262], 0.04);
+    tone([262], 0.04);
+    return;
   }
   app.aim = app.aim === 'gren' ? '' : 'gren';
   hud();
 }
 function aimGo() {
-  if (!able().length) return refuse();
+  if (!able().length) {
+    refuse();
+    return;
+  }
   app.aim = app.aim === 'go' ? '' : 'go';
   hud();
 }
 function stop() {
   const a = able();
-  if (!a.length) return refuse();
+  if (!a.length) {
+    refuse();
+    return;
+  }
   a.forEach((u) => Sim.stop(u));
   app.aim = '';
   tone([392], 0.04);
@@ -303,7 +321,10 @@ function stop() {
 }
 function retreat() {
   const a = picked();
-  if (!a.length) return refuse();
+  if (!a.length) {
+    refuse();
+    return;
+  }
   a.forEach((u) => Sim.retreat(app.G, u));
   app.aim = '';
   tone([330, 262], 0.05);
@@ -326,16 +347,19 @@ function back() {
   } else unpick();
 }
 function save(n: number) {
-  if (!app.sel.size) return refuse();
+  if (!app.sel.size) {
+    refuse();
+    return;
+  }
   app.groups[n] = [...app.sel];
-  say('Grup ' + n + ' disimpan');
+  say(`Grup ${n} disimpan`);
   tone([880], 0.03);
   hud();
 }
 // The group under a number key, or the card with that number. A second press moves the camera there
 function recall(n: number) {
-  const g = group(n),
-    a = g.length ? g : [app.slots[n - 1]].filter(Boolean);
+  const g = group(n);
+  const a = g.length ? g : [app.slots[n - 1]].filter(Boolean);
   if (!a.length) return;
   if (a.length === app.sel.size && a.every((id) => app.sel.has(id))) {
     const m = picked();

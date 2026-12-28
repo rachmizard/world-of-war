@@ -17,10 +17,10 @@ import {
 
 // --- tank motion ---
 // g follows the ground. body sits on springs in it (yaw, pitch, roll) and holds hull, turret and barrel; tracks and wheels stay on the ground
-const SZ = 1.12,
-  HALF = 1.32,
-  STIFF = 58,
-  DAMP = 6.5; // spring: about 1.2 swings per second, settles after two
+const SZ = 1.12;
+const HALF = 1.32;
+const STIFF = 58;
+const DAMP = 6.5; // spring: about 1.2 swings per second, settles after two
 // sp: speed along the hull in m/s. pi, ro: pitch and roll with speeds vp, vr. tl, tr: metres run by each track (+x and -x side). shot: seconds since the cannon fired
 interface Tank {
   s: Side;
@@ -46,22 +46,23 @@ interface Tank {
   spin: number;
 }
 
-const O = new T.Object3D(),
-  UP = new T.Vector3(0, 1, 0),
-  NM = new T.Vector3(),
-  M = new T.Matrix4(),
-  HULL = new T.Matrix4(),
-  LIVE = new T.Color(1, 1, 1);
+const O = new T.Object3D();
+const UP = new T.Vector3(0, 1, 0);
+const NM = new T.Vector3();
+const M = new T.Matrix4();
+const HULL = new T.Matrix4();
+const LIVE = new T.Color(1, 1, 1);
 function build(s: Side, x: number, z: number, a: number, ta: number): Tank {
-  const g = new T.Group(),
-    body = new T.Group(),
-    tur = new T.Group(),
-    mesh = (k: T.BufferGeometry) => {
-      const m = new T.Mesh(k, VT);
-      m.castShadow = m.receiveShadow = true;
-      return m;
-    },
-    bar = mesh(barG[s]);
+  const g = new T.Group();
+  const body = new T.Group();
+  const tur = new T.Group();
+  const mesh = (k: T.BufferGeometry) => {
+    const m = new T.Mesh(k, VT);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  };
+  const bar = mesh(barG[s]);
   body.rotation.order = 'YXZ';
   tur.add(mesh(turG[s]), bar);
   body.add(mesh(hullG[s]), tur);
@@ -98,25 +99,25 @@ function shove(t: Tank, dir: number, k: number) {
   t.vr += 0.5 * k * Math.sin(r);
 }
 function drive(t: Tank, x: number, z: number, a: number, ta: number, dt: number) {
-  const s = Math.sin(t.a),
-    c = Math.cos(t.a),
-    hf = hAt(x + s * 2, z + c * 2),
-    hb = hAt(x - s * 2, z - c * 2),
-    hl = hAt(x + c * 1.3, z - s * 1.3),
-    hr = hAt(x - c * 1.3, z + s * 1.3),
-    fx = (hf - hb) / 4,
-    rx = (hl - hr) / 2.6;
+  const s = Math.sin(t.a);
+  const c = Math.cos(t.a);
+  const hf = hAt(x + s * 2, z + c * 2);
+  const hb = hAt(x - s * 2, z - c * 2);
+  const hl = hAt(x + c * 1.3, z - s * 1.3);
+  const hr = hAt(x - c * 1.3, z + s * 1.3);
+  const fx = (hf - hb) / 4;
+  const rx = (hl - hr) / 2.6;
   NM.set(-(fx * s + rx * c), 1, -(fx * c - rx * s)).normalize();
   O.quaternion.setFromUnitVectors(UP, NM);
-  const kq = Math.min(1, dt * 8),
-    far = hyp(x - t.x, z - t.z) > 6;
+  const kq = Math.min(1, dt * 8);
+  const far = hyp(x - t.x, z - t.z) > 6;
   t.y = t.y === undefined ? (hf + hb) / 2 : lerp(t.y, (hf + hb) / 2, kq);
   t.g.quaternion.slerp(O.quaternion, kq);
   if (dt) {
     // The sim turns 20 times a second in steps, so headings are eased
-    const turn = wrap(a - t.a) * (1 - Math.exp(-13 * dt)),
-      go = far ? 0 : (x - t.x) * s + (z - t.z) * c,
-      was = t.sp;
+    const turn = wrap(a - t.a) * (1 - Math.exp(-13 * dt));
+    const go = far ? 0 : (x - t.x) * s + (z - t.z) * c;
+    const was = t.sp;
     t.a = wrap(t.a + turn);
     t.ta = wrap(t.ta + wrap(ta - t.ta) * (1 - Math.exp(-14 * dt)));
     t.sp += (clamp(go / dt, -9, 9) - t.sp) * (1 - Math.exp(-6 * dt));
@@ -157,11 +158,11 @@ function wreck(t: Tank) {
 }
 function smoulder(t: Tank, dt: number) {
   t.dead += dt;
-  const T0 = 1.05,
-    q = Math.min(1, t.dead / T0),
-    late = Math.max(0, t.dead - T0),
-    hop = late < 0.3 ? Math.sin((late / 0.3) * Math.PI) * 0.12 : 0,
-    e = t.spin;
+  const T0 = 1.05;
+  const q = Math.min(1, t.dead / T0);
+  const late = Math.max(0, t.dead - T0);
+  const hop = late < 0.3 ? Math.sin((late / 0.3) * Math.PI) * 0.12 : 0;
+  const e = t.spin;
   t.tur.position.set(
     e * 0.55 * q,
     (9.8 / 2) * T0 * T0 * 4 * q * (1 - q) * 0.55 - 0.12 * q + hop,
@@ -178,24 +179,24 @@ function smoulder(t: Tank, dt: number) {
 }
 
 // --- tracks and wheels ---
-const LINKS = 38,
-  STEPS = 456,
-  LEN = (() => {
-    let l = 0,
-      p = trackPath(0);
-    for (let i = 1; i <= STEPS; i++) {
-      const k = trackPath(i / STEPS);
-      l += hyp(k[0] - p[0], k[1] - p[1]);
-      p = k;
-    }
-    return l;
-  })();
+const LINKS = 38;
+const STEPS = 456;
+const LEN = (() => {
+  let l = 0;
+  let p = trackPath(0);
+  for (let i = 1; i <= STEPS; i++) {
+    const k = trackPath(i / STEPS);
+    l += hyp(k[0] - p[0], k[1] - p[1]);
+    p = k;
+  }
+  return l;
+})();
 // Link places along the loop. The angle comes from the points on either side, so links bend around the wheels
 const LOOP = Array.from({ length: STEPS }, (_, i) => {
-  const [z, y] = trackPath(i / STEPS),
-    d = 0.011,
-    a = trackPath((i / STEPS + 1 - d) % 1),
-    b = trackPath((i / STEPS + d) % 1);
+  const [z, y] = trackPath(i / STEPS);
+  const d = 0.011;
+  const a = trackPath((i / STEPS + 1 - d) % 1);
+  const b = trackPath((i / STEPS + d) % 1);
   return new T.Matrix4().makeRotationX(-Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(0, y, z);
 });
 // Road wheels, sprocket, idler: z, y, radius
@@ -217,8 +218,8 @@ function tracks(list: Tank[]) {
     HULL.makeRotationY(t.a).premultiply(t.g.matrix);
     const col = t.dead < 0 ? LIVE : WRECK.color;
     for (const e of [-1, 1]) {
-      const run = (e > 0 ? t.tl : t.tr) / SZ,
-        o = (((run / LEN) % 1) + 1) % 1;
+      const run = (e > 0 ? t.tl : t.tr) / SZ;
+      const o = (((run / LEN) % 1) + 1) % 1;
       for (let i = 0; i < LINKS; i++) {
         M.copy(LOOP[Math.floor((i / LINKS + o) * STEPS) % STEPS]);
         M.elements[12] = e * 1.18;

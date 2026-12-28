@@ -4,14 +4,14 @@ import type { Diff, Kind, Match, Pos } from '../sim.ts';
 const store = {
   get<V>(k: string): V | null {
     try {
-      return JSON.parse(localStorage.getItem('wow.' + k)!);
+      return JSON.parse(localStorage.getItem(`wow.${k}`)!);
     } catch {
       return null;
     }
   },
   set(k: string, v: unknown) {
     try {
-      localStorage.setItem('wow.' + k, JSON.stringify(v));
+      localStorage.setItem(`wow.${k}`, JSON.stringify(v));
     } catch {}
   },
 };
@@ -94,9 +94,14 @@ interface Ui {
   end: End | null;
 }
 const savedDiff = store.get<Diff | 'mudah' | 'sulit'>('diff'); // older versions stored Indonesian keys
+const startDiff = (): Diff => {
+  if (savedDiff === 'mudah') return 'easy';
+  if (savedDiff === 'sulit') return 'hard';
+  return savedDiff || 'easy';
+};
 const ui = createStore<Ui>(() => ({
   mode: 'menu',
-  diff: savedDiff === 'mudah' ? 'easy' : savedDiff === 'sulit' ? 'hard' : savedDiff || 'easy',
+  diff: startDiff(),
   muted: !!store.get('mute'),
   sfx: store.get('sfx') ?? true,
   amb: store.get('amb') ?? true,

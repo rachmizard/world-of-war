@@ -1,4 +1,3 @@
-/// <reference types="vite/client" />
 import { cam, clamp, hyp } from './core.ts';
 import { app } from './state.ts';
 import { UU } from './materials.ts';
@@ -13,7 +12,10 @@ const FILES = import.meta.glob<string>('../audio/*.mp3', {
 });
 const LOOP: Record<string, number> = { tank: 7, waves: 20, fire: 8 }; // loop length in seconds. The files carry .15 s of padding on both sides, so MP3 encoder delay makes no gap
 let seed = (Date.now() % 2147483646) + 1;
-const Rn = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // not Math.random: the visual tests seed that, and sound must not shift the view's sequence
+const Rn = () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}; // not Math.random: the visual tests seed that, and sound must not shift the view's sequence
 type Out = Record<'all' | 'sfx' | 'amb' | 'mus', GainNode>;
 interface Loop {
   s: AudioBufferSourceNode;
@@ -21,31 +23,31 @@ interface Loop {
   g: GainNode;
   p: StereoPannerNode;
 }
-let ac: AudioContext | null = null,
-  nb: AudioBuffer,
-  out: Out,
-  voices = 0,
-  heat = 0,
-  mt = 0,
-  farT = 6;
-const takes: Record<string, AudioBuffer[]> = {},
-  lastS: Record<string, number> = {},
-  loops = new Map<string, Loop>(),
-  tanks = new Map<number, { x: number; z: number; mv: boolean; t: number }>(),
-  burning = { x: 0, z: 0, v: 0 };
+let ac: AudioContext | null = null;
+let nb: AudioBuffer;
+let out: Out;
+let voices = 0;
+let heat = 0;
+let mt = 0;
+let farT = 6;
+const takes: Record<string, AudioBuffer[]> = {};
+const lastS: Record<string, number> = {};
+const loops = new Map<string, Loop>();
+const tanks = new Map<number, { x: number; z: number; mv: boolean; t: number }>();
+const burning = { x: 0, z: 0, v: 0 };
 
 // --- music: streamed by an <audio> element, because decoded tracks would take about 80 MB ---
-const el = new Audio(),
-  songs: string[] = [];
+const el = new Audio();
+const songs: string[] = [];
 let song = 0;
 const next = () => {
-    if (songs.length) {
-      el.src = songs[++song % songs.length];
-      if (musicOn()) void el.play().catch(() => {});
-    }
-  },
-  musicOn = () =>
-    !!songs.length && app.mus && !app.muted && app.mode !== 'menu' && !document.hidden;
+  if (songs.length) {
+    el.src = songs[++song % songs.length];
+    if (musicOn()) void el.play().catch(() => {});
+  }
+};
+const musicOn = () =>
+  !!songs.length && app.mus && !app.muted && app.mode !== 'menu' && !document.hidden;
 el.addEventListener('ended', next);
 el.addEventListener('error', () => {
   songs.splice(song % songs.length, 1);
@@ -61,13 +63,14 @@ function wake() {
     return;
   }
   try {
-    const a = (ac = new AudioContext()),
-      gain = (to: AudioNode) => {
-        const g = a.createGain();
-        g.connect(to);
-        return g;
-      },
-      lim = a.createDynamicsCompressor();
+    const a = new AudioContext();
+    ac = a;
+    const gain = (to: AudioNode) => {
+      const g = a.createGain();
+      g.connect(to);
+      return g;
+    };
+    const lim = a.createDynamicsCompressor();
     lim.threshold.value = -14;
     lim.ratio.value = 8;
     lim.attack.value = 0.002;
@@ -75,12 +78,13 @@ function wake() {
     lim.connect(a.destination);
     const all = gain(lim);
     out = { all, sfx: gain(all), amb: gain(all), mus: gain(all) };
-    out.amb.gain.value = out.mus.gain.value = 0;
+    out.amb.gain.value = 0;
+    out.mus.gain.value = 0;
     a.createMediaElementSource(el).connect(out.mus);
     nb = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Rn() * 2 - 1;
-    if (location.protocol === 'file:') return; // browsers do not let a page opened from disk read other files
+    if (window.location.protocol === 'file:') return; // browsers do not let a page opened from disk read other files
     for (const [f, u] of Object.entries(FILES)) {
       const k = f.slice(f.lastIndexOf('/') + 1, -4).split('-')[0];
       if (k === 'music') songs.push(u);
@@ -89,7 +93,9 @@ function wake() {
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
           .then((b) => a.decodeAudioData(b))
           .then(
-            (b) => (takes[k] ??= []).push(b),
+            (b) => {
+              (takes[k] ??= []).push(b);
+            },
             () => {},
           );
     }
@@ -102,8 +108,8 @@ function wake() {
 
 // What the camera hears from a spot on the map: quieter and duller with distance, panned by screen side
 const hear = (x: number, z: number) => {
-  const d = hyp(x - cam.x, z - cam.z),
-    h = cam.h;
+  const d = hyp(x - cam.x, z - cam.z);
+  const { h } = cam;
   return {
     v: clamp(38 / h, 0.6, 1.4) / (1 + (d / 20) ** 2),
     f: Math.max(700, 17000 * Math.exp(-(d + h * 0.3) / 30)),
@@ -111,10 +117,10 @@ const hear = (x: number, z: number) => {
   };
 };
 function chain(b: AudioBuffer, to: AudioNode) {
-  const s = ac!.createBufferSource(),
-    l = ac!.createBiquadFilter(),
-    g = ac!.createGain(),
-    p = ac!.createStereoPanner();
+  const s = ac!.createBufferSource();
+  const l = ac!.createBiquadFilter();
+  const g = ac!.createGain();
+  const p = ac!.createStereoPanner();
   s.buffer = b;
   l.type = 'lowpass';
   s.connect(l).connect(g).connect(p).connect(to);
@@ -130,13 +136,13 @@ const SYN: Record<string, [number, number, number, number]> = {
 function noise(k: string, x: number, z: number) {
   const n = SYN[k.replace(/\d$/, '')];
   if (!n) return;
-  const [vol, f, dur, gap] = n,
-    t = ac!.currentTime,
-    id = 'syn' + k;
+  const [vol, f, dur, gap] = n;
+  const t = ac!.currentTime;
+  const id = `syn${k}`;
   if (t - (lastS[id] ?? -9) < gap) return;
   lastS[id] = t;
-  const { s, l, g, p } = chain(nb, out.sfx),
-    e = hear(x, z);
+  const { s, l, g, p } = chain(nb, out.sfx);
+  const e = hear(x, z);
   s.playbackRate.value = 0.8 + Rn() * 0.4;
   p.pan.value = e.p;
   l.frequency.setValueAtTime(f, t);
@@ -160,11 +166,14 @@ function play(
   { gap = 0.05, key = k, rate = 0.95 + Rn() * 0.1, late = 0 }: Opt = {},
 ) {
   if (!ac || app.muted || !app.sfx || app.mode === 'menu') return;
-  if (!takes[k]) return noise(k, x, z);
+  if (!takes[k]) {
+    noise(k, x, z);
+    return;
+  }
   const t = ac.currentTime;
   if (t - (lastS[key] ?? -9) < gap) return;
-  const e = hear(x, z),
-    v = vol * e.v;
+  const e = hear(x, z);
+  const v = vol * e.v;
   if (v < 0.006 || voices > 44) return;
   lastS[key] = t;
   const c = chain(takes[k][(Rn() * takes[k].length) | 0], out.sfx);
@@ -182,13 +191,13 @@ function play(
 const rifle = (s: number, x: number, z: number) => {
   heat = Math.min(1, heat + 0.05);
   for (let i = Rn() < 0.6 ? 2 : 1; i--;)
-    play('rifle' + s, x, z, 0.5, { gap: 0, rate: 0.92 + Rn() * 0.14, late: Rn() * 0.3 });
+    play(`rifle${s}`, x, z, 0.5, { gap: 0, rate: 0.92 + Rn() * 0.14, late: Rn() * 0.3 });
 };
 // The sim reports a machine gun a few times a second. Two rounds per report give a real rate of fire, about 600 a minute
 const burst = (s: number, x: number, z: number, key: string, every: number) => {
   heat = Math.min(1, heat + 0.05);
   for (const i of [0, 1])
-    play('mg' + s, x, z, 0.42, {
+    play(`mg${s}`, x, z, 0.42, {
       gap: 0,
       key,
       rate: (s ? 0.9 : 1) + Rn() * 0.04,
@@ -222,8 +231,8 @@ function loop(id: string, k: string, to: AudioNode, vol: number, x: number, z: n
     c.s.start(0, 0.1 + Rn() * LOOP[k] * 0.9);
     loops.set(id, c);
   }
-  const t = ac!.currentTime,
-    e = hear(x, z);
+  const t = ac!.currentTime;
+  const e = hear(x, z);
   c.g.gain.setTargetAtTime(vol, t, 0.25);
   c.l.frequency.setTargetAtTime(e.f, t, 0.2);
   c.p.pan.setTargetAtTime(e.p, t, 0.2);
@@ -231,11 +240,13 @@ function loop(id: string, k: string, to: AudioNode, vol: number, x: number, z: n
 }
 // Levels, loops and music, 10 times a second
 function mix(dt: number) {
-  if (!ac || (mt += dt) < 0.1) return;
-  const d = mt,
-    t = ac.currentTime,
-    on = app.mode === 'play',
-    set = (g: GainNode, v: number, s = 0.3) => g.gain.setTargetAtTime(v, t, s);
+  if (!ac) return;
+  mt += dt;
+  if (mt < 0.1) return;
+  const d = mt;
+  const t = ac.currentTime;
+  const on = app.mode === 'play';
+  const set = (g: GainNode, v: number, s = 0.3) => g.gain.setTargetAtTime(v, t, s);
   mt = 0;
   heat *= Math.exp(-d / 2.5);
   if (app.muted) {
@@ -245,7 +256,10 @@ function mix(dt: number) {
   }
   set(out.sfx, app.sfx && app.mode !== 'pause' ? 1 : 0, 0.08);
   set(out.amb, app.amb && on ? 1 : 0);
-  set(out.mus, !app.mus ? 0 : on ? 0.34 - 0.16 * heat : app.mode === 'menu' ? 0 : 0.16, 0.5); // music gives way to gunfire
+  let musicLevel = 0;
+  if (app.mus && on) musicLevel = 0.34 - 0.16 * heat;
+  else if (app.mus && app.mode !== 'menu') musicLevel = 0.16;
+  set(out.mus, musicLevel, 0.5); // music gives way to gunfire
   if (musicOn()) {
     if (el.paused && ac.state === 'running') void el.play().catch(() => {});
   } else if (!el.paused && out.mus.gain.value < 0.01) el.pause();
@@ -257,7 +271,7 @@ function mix(dt: number) {
     k.t += d;
     const gone = k.t > 0.4;
     loop(
-      'tank' + id,
+      `tank${id}`,
       'tank',
       out.sfx,
       gone ? 0 : (k.mv ? 0.1 : 0.045) * hear(k.x, k.z).v,
@@ -266,10 +280,10 @@ function mix(dt: number) {
       k.mv ? 1 : 0.72,
     );
     if (k.t > 2) {
-      const c = loops.get('tank' + id);
+      const c = loops.get(`tank${id}`);
       c?.s.stop();
       c?.p.disconnect();
-      loops.delete('tank' + id);
+      loops.delete(`tank${id}`);
       tanks.delete(id);
     }
   }
@@ -283,7 +297,8 @@ function mix(dt: number) {
     cam.x,
     cam.z,
   ); // the sea is south, or north when the scenery is turned
-  if ((farT -= d) < 0 && takes.far && app.amb) {
+  farT -= d;
+  if (farT < 0 && takes.far && app.amb) {
     farT = 5 + Rn() * 10;
     const c = chain(takes.far[(Rn() * takes.far.length) | 0], out.amb);
     c.s.playbackRate.value = 0.8 + Rn() * 0.3;
@@ -305,9 +320,9 @@ document.addEventListener('visibilitychange', () => {
 function tone(fs: number[], v = 0.08) {
   if (!ac || app.muted || !app.sfx) return;
   fs.forEach((f, i) => {
-    const t = ac!.currentTime + i * 0.11,
-      o = ac!.createOscillator(),
-      g = ac!.createGain();
+    const t = ac!.currentTime + i * 0.11;
+    const o = ac!.createOscillator();
+    const g = ac!.createGain();
     o.type = 'triangle';
     o.frequency.value = f;
     g.gain.setValueAtTime(v, t);

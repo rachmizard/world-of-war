@@ -6,20 +6,42 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { Sim, type Match } from '../../src/sim.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
-export type Cam = { x: number; z: number; h: number };
+export interface Cam {
+  x: number;
+  z: number;
+  h: number;
+}
 export type Team = 'america' | 'germany';
 // team: the player's team. Without it the game takes the localStorage key wow.team, and without that America
-export type Scene = { G: Match; cam: Cam; step?: number; tips?: string[]; team?: Team };
-export type Snap = { G: Match; cam: Cam; team: Team };
-type Face = { family: string; weight: string; data: string };
-type Fake = { gfx: Tier; hot: object | null; faces: Face[] };
-type Rig = {
+export interface Scene {
+  G: Match;
+  cam: Cam;
+  step?: number;
+  tips?: string[];
+  team?: Team;
+}
+export interface Snap {
+  G: Match;
+  cam: Cam;
+  team: Team;
+}
+interface Face {
+  family: string;
+  weight: string;
+  data: string;
+}
+interface Fake {
+  gfx: Tier;
+  hot: object | null;
+  faces: Face[];
+}
+interface Rig {
   gpu: { calls: number; tris: number };
   seed(n: number): void;
   run(n: number, ms: number): Promise<void>;
   settle(): Promise<void>;
   snap?: () => Snap;
-};
+}
 declare global {
   interface Window {
     rig: Rig;
@@ -50,8 +72,8 @@ export function state(seed: number, t: number) {
   return G;
 }
 // What must happen in the browser once the player stays idle until second t
-export function advance(G: Match, t: number) {
-  G = structuredClone(G);
+export function advance(from: Match, t: number) {
+  const G = structuredClone(from);
   while (!G.over && G.t < t - 1e-6) {
     Sim.step(G);
     G.ev.length = 0;
@@ -79,18 +101,20 @@ async function grab(ctx: APIRequestContext, url: string, headers?: Record<string
     } catch (x) {
       e = x;
     }
-    await new Promise((z) => setTimeout(z, 500 * 2 ** i));
+    await new Promise((z) => {
+      setTimeout(z, 500 * 2 ** i);
+    });
   }
   throw e;
 }
 // Headless Chromium marks some CSS fonts as failed although they downloaded fully, so fonts are registered straight from their data
 const FONTS =
-    'https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap',
-  UA =
-    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+  'https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap';
+const UA =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 async function fonts(ctx: APIRequestContext): Promise<Face[]> {
-  const css = (await grab(ctx, FONTS, { 'user-agent': UA })).toString(),
-    latin = css.split('/* ').filter((x) => x.startsWith('latin */'));
+  const css = (await grab(ctx, FONTS, { 'user-agent': UA })).toString();
+  const latin = css.split('/* ').filter((x) => x.startsWith('latin */'));
   return Promise.all(
     latin.map(async (x) => ({
       family: x.match(/family: '([^']+)'/)![1],
@@ -112,20 +136,21 @@ function fake({ gfx, hot, faces }: Fake) {
   localStorage.setItem('wow.gfx', JSON.stringify(gfx));
   localStorage.setItem('wow.mute', 'true');
   localStorage.setItem('wow.diff', '"normal"');
-  let now = 1000,
-    seq = 0,
-    rs = 1,
-    frame = 0;
-  const queue = new Map<number, FrameRequestCallback>(),
-    timers = new Map<number, { at: number; f: () => void }>(),
-    st = setTimeout,
-    ct = clearTimeout,
-    raf = requestAnimationFrame.bind(window);
+  let now = 1000;
+  let seq = 0;
+  let rs = 1;
+  let frame = 0;
+  const queue = new Map<number, FrameRequestCallback>();
+  const timers = new Map<number, { at: number; f: () => void }>();
+  const st = setTimeout;
+  const ct = clearTimeout;
+  const raf = requestAnimationFrame.bind(window);
   const seed = (n: number) => {
     rs = Math.imul(n + 1, 0x9e3779b1) | 0;
   };
   Math.random = () => {
-    let t = (rs = (rs + 0x6d2b79f5) | 0);
+    rs = (rs + 0x6d2b79f5) | 0;
+    let t = rs;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -147,8 +172,8 @@ function fake({ gfx, hot, faces }: Fake) {
     if (!timers.delete(id as number)) ct(id);
   };
   // Count GPU work. These numbers do not depend on machine speed
-  const gpu = { calls: 0, tris: 0 },
-    P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: number[]) => void>;
+  const gpu = { calls: 0, tris: 0 };
+  const P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: number[]) => void>;
   for (const [k, n, i] of [
     ['drawArrays', 2, -1],
     ['drawElements', 1, -1],
@@ -156,7 +181,7 @@ function fake({ gfx, hot, faces }: Fake) {
     ['drawElementsInstanced', 1, 4],
   ] as const) {
     const o = P[k];
-    P[k] = function (...a: number[]) {
+    P[k] = function counted(...a: number[]) {
       gpu.calls++;
       if (a[0] === 4) gpu.tris += (a[n] / 3) * (i < 0 ? 1 : a[i]);
       return o.apply(this, a);
@@ -167,7 +192,10 @@ function fake({ gfx, hot, faces }: Fake) {
     seed,
     // Real frames without a game frame. The dock mounts, then the canvas resizes, and a resize after the last game frame would leave it blank
     async settle() {
-      for (let i = 0; i < 6; i++) await new Promise((r) => raf(r));
+      for (let i = 0; i < 6; i++)
+        await new Promise((r) => {
+          raf(r);
+        });
     },
     async run(n: number, ms: number) {
       for (let i = 0; i < n; i++) {
@@ -180,8 +208,10 @@ function fake({ gfx, hot, faces }: Fake) {
           }
         const q = [...queue.values()];
         queue.clear();
-        q.forEach((f) => f(now));
-        await new Promise((r) => raf(() => raf(r)));
+        for (const f of q) f(now);
+        await new Promise((r) => {
+          raf(() => raf(r));
+        });
       }
     },
   };
@@ -220,9 +250,9 @@ export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
     await document.fonts.ready;
     return [...document.fonts]
       .filter((f) => f.status !== 'loaded')
-      .map((f) => f.family + ' ' + f.weight);
+      .map((f) => `${f.family} ${f.weight}`);
   });
-  if (bad.length) throw new Error('Fonts failed to load: ' + bad);
+  if (bad.length) throw new Error(`Fonts failed to load: ${bad}`);
   await page.evaluate(async (ms) => {
     await window.rig.settle();
     await window.rig.run(2, ms);
@@ -230,6 +260,6 @@ export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
   return errors;
 }
 export const run = (page: Page, n: number) =>
-  page.evaluate(([n, ms]) => window.rig.run(n, ms), [n, FRAME]);
+  page.evaluate(([frames, ms]) => window.rig.run(frames, ms), [n, FRAME]);
 export const snap = (page: Page): Promise<Snap> =>
   page.evaluate(() => JSON.parse(JSON.stringify(window.rig.snap!())));

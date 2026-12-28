@@ -13,11 +13,13 @@ type Glyph =
   | 'i-pause'
   | 'i-snd'
   | 'i-mute';
-const Icon = ({ k, className = 'size-[26px]' }: { k: Kind | Glyph; className?: string }) => (
-  <svg className={'flex-none fill-current ' + className} aria-hidden="true">
-    <use href={'#' + k} />
-  </svg>
-);
+function Icon({ k, className = 'size-[26px]' }: { k: Kind | Glyph; className?: string }) {
+  return (
+    <svg className={`flex-none fill-current ${className}`} aria-hidden="true">
+      <use href={`#${k}`} />
+    </svg>
+  );
+}
 
 export { Icon };
 export type { Glyph };

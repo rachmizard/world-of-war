@@ -6,13 +6,13 @@ import { LIMB, MEN, foot, hAt, manI, mgI, rifleI, triI } from './world.ts';
 // --- soldier rig ---
 // Every soldier is posed from code each frame: feet and hands get targets, two-bone IK finds the knees and elbows.
 // Poses live in root space: origin at the feet, z+ where the body faces, before the model scale SZ.
-const SZ = 1.24,
-  HIP = 0.82,
-  NECK = 1.5;
+const SZ = 1.24;
+const HIP = 0.82;
+const NECK = 1.5;
 // Seconds: SHOT ends the rifle bolt cycle, THROW the grenade throw, FALL a fall without a blast
-const SHOT = 0.75,
-  THROW = 0.75,
-  FALL = 0.62;
+const SHOT = 0.75;
+const THROW = 0.75;
+const FALL = 0.62;
 
 // x, z, a: place and heading. vx, vz: speed in m/s. ph: step phase in cycles, moved by distance so that feet do not slide.
 // Weights 0-1: rn running, am aiming, cr kneeling, hk head down behind cover, pr prone, dk ducking from a blast.
@@ -102,17 +102,17 @@ const recruit = (i: number, x: number, z: number, a: number): Soldier => ({
   mz: z,
 });
 const ease = (t: number) => {
-    t = clamp(t, 0, 1);
-    return t * t * (3 - 2 * t);
-  },
-  near = (v: number, to: number, rate: number, dt: number) =>
-    v + (to - v) * (1 - Math.exp(-rate * dt));
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+const near = (v: number, to: number, rate: number, dt: number) =>
+  v + (to - v) * (1 - Math.exp(-rate * dt));
 
 // Walk to the place in the squad with real acceleration, then move the pose weights
 function march(m: Soldier, w: Want, dt: number) {
   if (!dt) return;
-  const ex = w.tx - m.x,
-    ez = w.tz - m.z;
+  const ex = w.tx - m.x;
+  const ez = w.tz - m.z;
   if (hyp(ex, ez) > 9) {
     m.x = w.tx;
     m.z = w.tz;
@@ -120,28 +120,31 @@ function march(m: Soldier, w: Want, dt: number) {
     m.vz = w.uz;
   } else {
     const k = 3.2 + m.sd * 1.4;
-    let gx = w.ux + ex * k,
-      gz = w.uz + ez * k;
+    let gx = w.ux + ex * k;
+    let gz = w.uz + ez * k;
     const g = hyp(gx, gz);
     if (g > w.max) {
       gx *= w.max / g;
       gz *= w.max / g;
     }
-    const dx = gx - m.vx,
-      dz = gz - m.vz,
-      d = hyp(dx, dz),
-      q = d ? Math.min(1, ((18 + m.sd * 10) * dt) / d) : 0;
+    const dx = gx - m.vx;
+    const dz = gz - m.vz;
+    const d = hyp(dx, dz);
+    const q = d ? Math.min(1, ((18 + m.sd * 10) * dt) / d) : 0;
     m.vx += dx * q;
     m.vz += dz * q;
-    if (hyp(m.vx, m.vz) < 0.12 && g < 0.12) m.vx = m.vz = 0;
+    if (hyp(m.vx, m.vz) < 0.12 && g < 0.12) {
+      m.vx = 0;
+      m.vz = 0;
+    }
     m.x += m.vx * dt;
     m.z += m.vz * dt;
-    const s = Math.sin(m.a),
-      c = Math.cos(m.a);
+    const s = Math.sin(m.a);
+    const c = Math.cos(m.a);
     m.lean = near(m.lean, clamp(((dx * q) / dt) * s + ((dz * q) / dt) * c, -20, 20) * 0.011, 7, dt);
   }
-  const v = hyp(m.vx, m.vz),
-    run = v > 1.4;
+  const v = hyp(m.vx, m.vz);
+  const run = v > 1.4;
   m.ph = (m.ph + (v * dt) / cycle(v)) % 1;
   m.idle = v > 0.5 ? 0 : m.idle + dt;
   m.ft += dt;
@@ -151,8 +154,9 @@ function march(m: Soldier, w: Want, dt: number) {
   m.a = wrap(m.a + turn);
   m.bank = near(m.bank, clamp((turn / dt) * v * -0.006, -0.22, 0.22), 6, dt);
   // Shooting on the run: the rifle comes up only around a shot
-  const off = w.aim === null ? 0 : wrap(w.aim - m.a),
-    can = w.aim !== null && !w.hide && Math.abs(off) < 1.5 && (!v || !run || (w.hip && m.ft < 0.6));
+  const off = w.aim === null ? 0 : wrap(w.aim - m.a);
+  const can =
+    w.aim !== null && !w.hide && Math.abs(off) < 1.5 && (!v || !run || (w.hip && m.ft < 0.6));
   m.am = near(m.am, can ? 1 : 0, 8, dt);
   m.ay = near(m.ay, can ? off : 0, 10, dt);
   m.rn = near(m.rn, clamp((v - 0.15) / 1.1, 0, 1), 11, dt);
@@ -166,39 +170,39 @@ const cycle = (v: number) => 0.75 + 0.41 * v;
 
 // --- instances ---
 type P3 = T.Vector3;
-const v3 = () => new T.Vector3(),
-  R = new T.Matrix4(),
-  TM = new T.Matrix4(),
-  L = new T.Matrix4(),
-  W = new T.Matrix4(),
-  EU = new T.Euler(0, 0, 0, 'YXZ'),
-  Q = new T.Quaternion(),
-  Q2 = new T.Quaternion(),
-  ONE = new T.Vector3(1, 1, 1),
-  UP = new T.Vector3(0, 1, 0);
-const X = v3(),
-  Y = v3(),
-  Z = v3(),
-  N = v3(),
-  B = v3(),
-  K = v3(),
-  E = v3(),
-  S0 = v3(),
-  H0 = v3(),
-  PO = v3(),
-  PV = v3(),
-  CH = v3(),
-  G = v3(),
-  D = v3(),
-  RH = v3(),
-  LH = v3(),
-  FT = [v3(), v3()],
-  TMP = v3(),
-  NM = v3();
+const v3 = () => new T.Vector3();
+const R = new T.Matrix4();
+const TM = new T.Matrix4();
+const L = new T.Matrix4();
+const W = new T.Matrix4();
+const EU = new T.Euler(0, 0, 0, 'YXZ');
+const Q = new T.Quaternion();
+const Q2 = new T.Quaternion();
+const ONE = new T.Vector3(1, 1, 1);
+const UP = new T.Vector3(0, 1, 0);
+const X = v3();
+const Y = v3();
+const Z = v3();
+const N = v3();
+const B = v3();
+const K = v3();
+const E = v3();
+const S0 = v3();
+const H0 = v3();
+const PO = v3();
+const PV = v3();
+const CH = v3();
+const G = v3();
+const D = v3();
+const RH = v3();
+const LH = v3();
+const FT = [v3(), v3()];
+const TMP = v3();
+const NM = v3();
 const n = [0, 0];
-let nr = 0,
-  nm = 0,
-  nt = 0;
+let nr = 0;
+let nm = 0;
+let nt = 0;
 const put = (k: T.InstancedMesh, i: number) => k.setMatrixAt(i, W.multiplyMatrices(R, L));
 // Bone from a to b: the mesh hangs down -y, X is the hinge axis
 function bone(k: T.InstancedMesh, i: number, a: P3, b: P3) {
@@ -219,11 +223,11 @@ function limb2(
   pole: P3,
 ) {
   N.subVectors(b, a);
-  const far = N.length() || 1e-4,
-    d = clamp(far, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+  const far = N.length() || 1e-4;
+  const d = clamp(far, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
   N.divideScalar(far);
-  const u = (l1 * l1 - l2 * l2 + d * d) / (2 * d),
-    h = Math.sqrt(Math.max(0, l1 * l1 - u * u));
+  const u = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - u * u));
   B.copy(pole).addScaledVector(N, -pole.dot(N));
   if (B.lengthSq() < 1e-6) B.set(0, 0, 1).addScaledVector(N, -N.z);
   B.normalize();
@@ -277,11 +281,11 @@ function body(
   onTorso(H0, 0, NECK - 0.02, 0.01);
   L.compose(H0, Q.setFromEuler(EU.set(hp, hy, hr)), ONE);
   put(manI.head[s], i);
-  const c = Math.cos(hipYaw),
-    q = Math.sin(hipYaw);
+  const c = Math.cos(hipYaw);
+  const q = Math.sin(hipYaw);
   for (const k of [0, 1]) {
-    const e = k ? 1 : -1,
-      j = i * 2 + k;
+    const e = k ? 1 : -1;
+    const j = i * 2 + k;
     S0.set(PV.x + e * 0.115 * c, PV.y, PV.z - e * 0.115 * q);
     legPole(e);
     limb2(manI.thigh[s], manI.shin[s], j, S0, FT[k], LIMB.thigh, LIMB.shin, PO);
@@ -294,44 +298,44 @@ function body(
 // --- the living ---
 const mix3 = (o: P3, x: number, y: number, z: number, t: number) =>
   o.set(lerp(o.x, x, t), lerp(o.y, y, t), lerp(o.z, z, t));
-const gunC = new T.Matrix4(),
-  triC = new T.Matrix4(); // carried gun and tripod, set by pose() for those roles. The tripod folds flat on the back
+const gunC = new T.Matrix4();
+const triC = new T.Matrix4(); // carried gun and tripod, set by pose() for those roles. The tripod folds flat on the back
 const GUNL = new T.Matrix4().compose(
-    new T.Vector3(-0.2, 1.53, 0.08),
-    new T.Quaternion().setFromEuler(new T.Euler(-0.12, 0, 0)),
-    new T.Vector3(1, 1, 1),
-  ),
-  TRIL = new T.Matrix4().compose(
-    new T.Vector3(0, 0.98, -0.4),
-    new T.Quaternion().setFromEuler(new T.Euler(0, 0, 0.14)),
-    new T.Vector3(0.6, 1.3, 0.16),
-  );
+  new T.Vector3(-0.2, 1.53, 0.08),
+  new T.Quaternion().setFromEuler(new T.Euler(-0.12, 0, 0)),
+  new T.Vector3(1, 1, 1),
+);
+const TRIL = new T.Matrix4().compose(
+  new T.Vector3(0, 0.98, -0.4),
+  new T.Quaternion().setFromEuler(new T.Euler(0, 0, 0.14)),
+  new T.Vector3(0.6, 1.3, 0.16),
+);
 // grip: world place of the gun handles for a crew man. pitch: up to the target
 function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip: P3 | null) {
   if (n[s] >= MEN) return;
-  const v = hyp(m.vx, m.vz),
-    y0 = foot(m.x, m.z),
-    sa = Math.sin(m.a),
-    ca = Math.cos(m.a),
-    t = now / 1000 + m.sd * 40,
-    carry = role === 'gun' || role === 'tri';
-  const pr = m.pr,
-    hk = m.hk * (1 - pr),
-    cr = Math.max(m.cr, m.hk) * (1 - pr),
-    rn = m.rn * (1 - cr * 0.6),
-    am = m.am * (1 - m.dk * 0.7),
-    fast = clamp((v - 1.5) / 3.5, 0, 1) * rn;
+  const v = hyp(m.vx, m.vz);
+  const y0 = foot(m.x, m.z);
+  const sa = Math.sin(m.a);
+  const ca = Math.cos(m.a);
+  const t = now / 1000 + m.sd * 40;
+  const carry = role === 'gun' || role === 'tri';
+  const { pr } = m;
+  const hk = m.hk * (1 - pr);
+  const cr = Math.max(m.cr, m.hk) * (1 - pr);
+  const rn = m.rn * (1 - cr * 0.6);
+  const am = m.am * (1 - m.dk * 0.7);
+  const fast = clamp((v - 1.5) / 3.5, 0, 1) * rn;
   root(m.x, y0, m.z, m.a, pr);
-  const cyc = m.ph * TAU,
-    L0 = cycle(v),
-    sw = Math.min(0.62, (L0 / SZ) * 0.56),
-    duty = clamp((sw * SZ) / L0, 0.15, 0.6);
+  const cyc = m.ph * TAU;
+  const L0 = cycle(v);
+  const sw = Math.min(0.62, (L0 / SZ) * 0.56);
+  const duty = clamp((sw * SZ) / L0, 0.15, 0.6);
   // Movement direction seen from the body, so side steps and backing off look right
-  const mvx = v > 0.1 ? (m.vx * ca - m.vz * sa) / v : 0,
-    mvz = v > 0.1 ? (m.vx * sa + m.vz * ca) / v : 1;
-  const bob = -Math.cos((m.ph - duty / 2) * 2 * TAU) * lerp(0.016, 0.042, fast) * rn,
-    breathe = Math.sin(t * 1.7) * 0.006,
-    shift = Math.sin(t * 0.37) * 0.025 * (1 - rn) * (1 - cr);
+  const mvx = v > 0.1 ? (m.vx * ca - m.vz * sa) / v : 0;
+  const mvz = v > 0.1 ? (m.vx * sa + m.vz * ca) / v : 1;
+  const bob = -Math.cos((m.ph - duty / 2) * 2 * TAU) * lerp(0.016, 0.042, fast) * rn;
+  const breathe = Math.sin(t * 1.7) * 0.006;
+  const shift = Math.sin(t * 0.37) * 0.025 * (1 - rn) * (1 - cr);
 
   // hips
   PV.set(shift, 0.795 - 0.045 * fast + bob + breathe * 0.5 - m.dk * 0.2 * (1 - cr) - am * 0.025, 0);
@@ -339,33 +343,34 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
   mix3(PV, Math.sin(cyc) * 0.03 * rn, 0.17, -0.38, pr);
   // feet: k 0 right, 1 left
   for (const k of [0, 1]) {
-    const e = k ? 1 : -1,
-      p = (m.ph + (k ? 0.5 : 0)) % 1,
-      f = FT[k];
-    let along: number,
-      lift = 0;
+    const e = k ? 1 : -1;
+    const p = (m.ph + (k ? 0.5 : 0)) % 1;
+    const f = FT[k];
+    let along: number;
+    let lift = 0;
     if (p < duty) along = sw * (0.5 - p / duty);
     else {
       const u = (p - duty) / (1 - duty);
       along = sw * (ease(u) - 0.5);
-      lift = Math.sin(Math.PI * Math.pow(u, 0.8)) * lerp(0.1, 0.36, fast);
+      lift = Math.sin(Math.PI * u ** 0.8) * lerp(0.1, 0.36, fast);
     }
     f.set(e * (0.13 + 0.03 * am), LIMB.ankle, e * 0.1 * am + (k ? 0.03 : -0.02));
     mix3(f, e * 0.085 + mvx * along, LIMB.ankle + lift, mvz * along, rn);
     const st = Math.max(cr - rn, 0);
-    if (st) k ? mix3(f, 0.15, LIMB.ankle, 0.3, st) : mix3(f, -0.13, LIMB.ankle + 0.02, -0.42, st);
+    if (st && k) mix3(f, 0.15, LIMB.ankle, 0.3, st);
+    else if (st) mix3(f, -0.13, LIMB.ankle + 0.02, -0.42, st);
     const crawl = Math.max(0, Math.sin(cyc + (k ? Math.PI : 0))) * rn;
     if (pr) mix3(f, e * (0.2 + crawl * 0.12), 0.07, -1.05 + crawl * 0.26, pr);
     if (pr < 0.5) {
-      const wx = m.x + (f.x * ca + f.z * sa) * SZ,
-        wz = m.z + (f.z * ca - f.x * sa) * SZ;
+      const wx = m.x + (f.x * ca + f.z * sa) * SZ;
+      const wz = m.z + (f.z * ca - f.x * sa) * SZ;
       f.y += ((foot(wx, wz) - y0) / SZ) * (1 - pr);
     }
   }
   // torso: pumps against the legs, blades towards the target, works the bolt, winds up for a throw
-  const kick = m.ft < 0.3 && !carry ? Math.exp(-m.ft * 16) * am : 0,
-    th = m.th / THROW,
-    tw = th < 1 ? Math.sin(Math.PI * Math.min(1, th * 1.15)) : 0;
+  const kick = m.ft < 0.3 && !carry ? Math.exp(-m.ft * 16) * am : 0;
+  const th = m.th / THROW;
+  const tw = th < 1 ? Math.sin(Math.PI * Math.min(1, th * 1.15)) : 0;
   const yaw =
     lerp(Math.sin(cyc) * -0.14 * rn + Math.sin(t * 0.53) * 0.06 * (1 - rn), m.ay - 0.5, am) *
       (1 - pr * 0.45) *
@@ -383,9 +388,9 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
   onTorso(CH, 0, 1.36, 0);
 
   // rifle: low ready, across the chest on the run, upright in cover, at the shoulder when aiming
-  const sy = Math.sin(m.ay),
-    cy = Math.cos(m.ay),
-    pump = Math.sin(cyc * 2) * 0.02 * rn;
+  const sy = Math.sin(m.ay);
+  const cy = Math.cos(m.ay);
+  const pump = Math.sin(cyc * 2) * 0.02 * rn;
   let fh = 0.24;
   G.set(-0.12, -0.25, 0.17);
   D.set(0.32, -0.32, 0.86);
@@ -399,8 +404,8 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
     mix3(G, -0.07, -0.24, 0.2, hk);
     mix3(D, 0.22, 0.95, 0.12, hk);
   }
-  const rx = -0.11,
-    rz = 0.32 - kick * 0.07;
+  const rx = -0.11;
+  const rz = 0.32 - kick * 0.07;
   mix3(G, rx * cy + rz * sy, 0.01 + kick * 0.015, rz * cy - rx * sy, am);
   mix3(D, sy, pitch + kick * 0.16, cy, am);
   if (pr) {
@@ -416,8 +421,8 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
   LH.y -= 0.035;
   // bolt: the right hand leaves the grip, pulls back and returns
   if (role === 'rifle' && am > 0.5 && m.ft > 0.14 && m.ft < SHOT) {
-    const b = (m.ft - 0.14) / (SHOT - 0.14),
-      q = Math.sin(Math.PI * b);
+    const b = (m.ft - 0.14) / (SHOT - 0.14);
+    const q = Math.sin(Math.PI * b);
     RH.addScaledVector(D, (0.1 - ease(b * 1.6) * 0.2) * q);
     RH.y += 0.1 * q;
     RH.x -= 0.05 * q;
@@ -425,14 +430,14 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
   const slung = role !== 'rifle';
   if (th < 1) {
     // the rifle hangs in the left hand while the right arm throws
-    const q = ease(th * 3.2),
-      o = ease((1 - th) * 4),
-      h = onTorso(
-        H0,
-        -0.34,
-        1.36 + 0.42 * Math.sin(Math.PI * clamp(0.25 + q * 0.6, 0, 1)),
-        lerp(-0.34, 0.48, q),
-      );
+    const q = ease(th * 3.2);
+    const o = ease((1 - th) * 4);
+    const h = onTorso(
+      H0,
+      -0.34,
+      1.36 + 0.42 * Math.sin(Math.PI * clamp(0.25 + q * 0.6, 0, 1)),
+      lerp(-0.34, 0.48, q),
+    );
     if (th > 0.32) h.y -= ease((th - 0.32) * 2.4) * 0.5;
     RH.lerp(h, o);
     mix3(G, CH.x + 0.26, CH.y - 0.42, CH.z + 0.16, o * (1 - pr));
@@ -496,25 +501,25 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
 const RIFLED = new T.Vector3();
 function fall(c: Corpse) {
   if (n[c.s] >= MEN) return;
-  const span = Math.max(FALL, (c.vy / 9.8) * 1.5),
-    q = c.t / span,
-    e0 = clamp(q, 0, 1),
-    lying = c.pr > 0.5,
-    e = lying ? 1 : e0 * e0 * (1.6 - 0.6 * e0),
-    after = Math.max(0, c.t - span),
-    jolt = after < 0.3 ? Math.sin((after / 0.3) * Math.PI) * 0.045 * (1 - after / 0.3) : 0,
-    sink = Math.max(0, c.t - 14) * 0.35;
+  const span = Math.max(FALL, (c.vy / 9.8) * 1.5);
+  const q = c.t / span;
+  const e0 = clamp(q, 0, 1);
+  const lying = c.pr > 0.5;
+  const e = lying ? 1 : e0 * e0 * (1.6 - 0.6 * e0);
+  const after = Math.max(0, c.t - span);
+  const jolt = after < 0.3 ? Math.sin((after / 0.3) * Math.PI) * 0.045 * (1 - after / 0.3) : 0;
+  const sink = Math.max(0, c.t - 14) * 0.35;
   root(c.x, foot(c.x, c.z) + c.h - sink, c.z, c.a, e);
-  const buckle = ease(q * 2.4),
-    stand = lerp(0.79, 0.47, c.cr),
-    k = c.kind,
-    side = k === 3 ? -1 : 1,
-    up = (1 - e) * Math.sin(Math.PI * e0);
+  const buckle = ease(q * 2.4);
+  const stand = lerp(0.79, 0.47, c.cr);
+  const k = c.kind;
+  const side = k === 3 ? -1 : 1;
+  const up = (1 - e) * Math.sin(Math.PI * e0);
   PV.set(0, lerp(lerp(stand, stand * 0.62, buckle), 0.15, lying ? 1 : ease(e * 1.15)) + jolt, 0);
-  let tp = 0,
-    ro = 0,
-    hp = 0,
-    hy = (c.sd - 0.5) * 1.4 * e;
+  let tp = 0;
+  let ro = 0;
+  let hp = 0;
+  const hy = (c.sd - 0.5) * 1.4 * e;
   const sp = 0.1 + c.sd * 0.12;
   if (k === 0) {
     PV.z = -0.3 * e;
@@ -559,17 +564,16 @@ function fall(c: Corpse) {
     hp,
     hy,
     ro * 0.9,
-    (j) =>
-      k === 1
-        ? PO.set(j * 0.7, -0.2 * e, lerp(1, 0.2, e))
-        : k === 0
-          ? PO.set(j * 0.55, 0.5 * e, 1 - 0.3 * e)
-          : PO.set(side * 0.2 * e, 0.1, 1),
+    (j) => {
+      if (k === 1) return PO.set(j * 0.7, -0.2 * e, lerp(1, 0.2, e));
+      if (k === 0) return PO.set(j * 0.55, 0.5 * e, 1 - 0.3 * e);
+      return PO.set(side * 0.2 * e, 0.1, 1);
+    },
     (j) => PO.set(j * 0.8, -0.3, -0.2),
   );
   if (c.rifle) {
-    const f = clamp(c.t / 0.5, 0, 1),
-      x = (c.sd > 0.5 ? 1 : -1) * 0.72;
+    const f = clamp(c.t / 0.5, 0, 1);
+    const x = (c.sd > 0.5 ? 1 : -1) * 0.72;
     RIFLED.set(
       lerp(-0.1, x, f),
       lerp(1.1, 0.05, f * f) + Math.sin(Math.PI * f) * 0.12,
@@ -585,28 +589,18 @@ function kill(
   s: Side,
   from: { x: number; z: number } | null,
   power: number,
-  rifle: boolean,
+  dropsRifle: boolean,
 ): Corpse {
-  const a = from ? Math.atan2(m.x - from.x, m.z - from.z) : m.a + Math.PI,
-    sd = Math.random(),
-    rel = Math.abs(wrap(a - m.a)),
-    sp = power * (0.7 + sd * 0.6),
-    roll = Math.random();
+  const a = from ? Math.atan2(m.x - from.x, m.z - from.z) : m.a + Math.PI;
+  const sd = Math.random();
+  const rel = Math.abs(wrap(a - m.a));
+  const sp = power * (0.7 + sd * 0.6);
+  const roll = Math.random();
   // thrown men land the way they fly; a bullet from the front mostly knocks a man back, a running man falls forward
-  const kind =
-    m.pr > 0.5
-      ? 1
-      : hyp(m.vx, m.vz) > 2.5 && !power
-        ? roll < 0.7
-          ? 1
-          : 2 + ((sd * 2) | 0)
-        : roll < 0.55
-          ? rel > 1.57
-            ? 0
-            : 1
-          : roll < 0.7
-            ? 1
-            : 2 + ((sd * 2) | 0);
+  const running = hyp(m.vx, m.vz) > 2.5 && !power;
+  let kind = roll < 0.7 ? 1 : 2 + ((sd * 2) | 0);
+  if (m.pr > 0.5) kind = 1;
+  else if (!running && roll < 0.55) kind = rel > 1.57 ? 0 : 1;
   return {
     x: m.x,
     z: m.z,
@@ -621,7 +615,7 @@ function kill(
     vy: sp * 4.1,
     vz: m.vz * 0.55 + Math.cos(a) * sp * 4.5,
     h: 0,
-    rifle,
+    rifle: dropsRifle,
   };
 }
 // Returns false once the body has sunk into the ground
@@ -639,26 +633,30 @@ function decay(c: Corpse, dt: number) {
 }
 
 // --- machine gun: moves between the carried and the deployed place ---
-const pa = v3(),
-  pb = v3(),
-  qa = new T.Quaternion(),
-  qb = new T.Quaternion(),
-  sa3 = v3(),
-  sb3 = v3();
+const pa = v3();
+const pb = v3();
+const qa = new T.Quaternion();
+const qb = new T.Quaternion();
+const sa3 = v3();
+const sb3 = v3();
 const blend = (a: T.Matrix4, b: T.Matrix4, t: number) => {
   a.decompose(pa, qa, sa3);
   b.decompose(pb, qb, sb3);
   return W.compose(pa.lerp(pb, t), qa.slerp(qb, t), sa3.lerp(sb3, t));
 };
 const gun = (from: T.Matrix4, to: T.Matrix4, t: number) => {
-    if (nm < 12) mgI.setMatrixAt(nm++, blend(from, to, t));
-  },
-  tripod = (from: T.Matrix4, to: T.Matrix4, t: number) => {
-    if (nt < 12) triI.setMatrixAt(nt++, blend(from, to, t));
-  };
+  if (nm < 12) mgI.setMatrixAt(nm++, blend(from, to, t));
+};
+const tripod = (from: T.Matrix4, to: T.Matrix4, t: number) => {
+  if (nt < 12) triI.setMatrixAt(nt++, blend(from, to, t));
+};
 
 const muster = () => {
-  n[0] = n[1] = nr = nm = nt = 0;
+  n[0] = 0;
+  n[1] = 0;
+  nr = 0;
+  nm = 0;
+  nt = 0;
 };
 function dismiss() {
   for (const s of [0, 1])

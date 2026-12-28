@@ -4,25 +4,25 @@ import { CFG, Sim } from '../sim.ts';
 import type { Kind } from '../sim.ts';
 import type { Tier } from './state.ts';
 
-const $ = <E extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as E,
-  C = CFG,
-  U = C.U,
-  SC = ['#4aa8ff', '#ff5b3a'],
-  SD = ['#1d5fa8', '#b0301a'],
-  KS: Kind[] = ['inf', 'mg', 'tank'];
-const hyp = Math.hypot,
-  TAU = Math.PI * 2,
-  lerp = (a: number, b: number, t: number) => a + (b - a) * t,
-  clamp = Sim.clamp,
-  wrap = Sim.wrap;
+const $ = <E extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as E;
+const C = CFG;
+const { U } = C;
+const SC = ['#4aa8ff', '#ff5b3a'];
+const SD = ['#1d5fa8', '#b0301a'];
+const KS: Kind[] = ['inf', 'mg', 'tank'];
+const hyp = Math.hypot;
+const TAU = Math.PI * 2;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const { clamp } = Sim;
+const { wrap } = Sim;
 // Ownership has a shape as well as a colour, in a 32 px box: mine is a square, the enemy's a diamond, nobody's a circle. SD: side colours dark enough for white letters
 const MARK = [
-    'M4 4H28V28H4z',
-    'M16 0L32 16L16 32L0 16z',
-    'M16 2a14 14 0 1 1 0 28a14 14 0 1 1 0-28z',
-  ],
-  FREE = '#4a4e3c',
-  mark = (own: number) => (own < 0 ? 2 : own);
+  'M4 4H28V28H4z',
+  'M16 0L32 16L16 32L0 16z',
+  'M16 2a14 14 0 1 1 0 28a14 14 0 1 1 0-28z',
+];
+const FREE = '#4a4e3c';
+const mark = (own: number) => (own < 0 ? 2 : own);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let seedR = 7;
 const rr = () => {
@@ -41,9 +41,9 @@ try {
   $('b1').textContent = 'Game ini butuh WebGL 2. Coba browser lain.';
   throw e;
 }
-const scene = new T.Scene(),
-  cam3 = new T.PerspectiveCamera(50, 1, 4, 430),
-  cam = { x: 0, z: 20, h: 44 };
+const scene = new T.Scene();
+const cam3 = new T.PerspectiveCamera(50, 1, 4, 430);
+const cam = { x: 0, z: 20, h: 44 };
 // React Three Fiber root on the existing canvas. `legacy` turns colour management off: colours are written in linear light, or converted by hand where they are hex.
 // The camera and frame loop stay ours: look() moves the camera, src/scene/Scene.tsx advances the loop
 Object.assign(cam3, { manual: true });
@@ -66,7 +66,8 @@ sun.castShadow = true;
 sun.shadow.bias = -0.0004;
 Object.assign(sun.shadow.camera, { near: 10, far: 170 });
 const AUTO =
-  matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700
+  matchMedia('(pointer:coarse)').matches ||
+  Math.min(window.screen.width, window.screen.height) < 700
     ? 'mid'
     : ('high' as Tier);
 const V = new T.Vector3(); // scratch vector, overwritten by every use

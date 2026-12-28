@@ -248,21 +248,26 @@ const CFG: Config = {
 
 // ===== SIM: pure logic, no DOM. State G is plain JSON =====
 const Sim = (() => {
-  const C = CFG,
-    U = C.U,
-    HW = C.W / 2,
-    HH = C.H / 2,
-    hyp = Math.hypot;
-  const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
-    wrap = (a: number) => {
-      while (a > Math.PI) a -= 2 * Math.PI;
-      while (a < -Math.PI) a += 2 * Math.PI;
-      return a;
-    };
-  const D = (a: Pos, b: Pos) => hyp(a.x - b.x, a.z - b.z),
-    ang = (a: Pos, b: Pos) => Math.atan2(b.x - a.x, b.z - a.z);
+  const C = CFG;
+  const { U } = C;
+  const HW = C.W / 2;
+  const HH = C.H / 2;
+  const hyp = Math.hypot;
+  const clamp = (v: number, a: number, b: number) => {
+    if (v < a) return a;
+    return v > b ? b : v;
+  };
+  const wrap = (a: number) => {
+    let wrapped = a;
+    while (wrapped > Math.PI) wrapped -= 2 * Math.PI;
+    while (wrapped < -Math.PI) wrapped += 2 * Math.PI;
+    return wrapped;
+  };
+  const D = (a: Pos, b: Pos) => hyp(a.x - b.x, a.z - b.z);
+  const ang = (a: Pos, b: Pos) => Math.atan2(b.x - a.x, b.z - a.z);
   const rnd = (G: Match) => {
-    let t = (G.rng = (G.rng + 0x6d2b79f5) | 0);
+    G.rng = (G.rng + 0x6d2b79f5) | 0;
+    let t = G.rng;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -271,8 +276,8 @@ const Sim = (() => {
   // --- cover slots: each wall has two sides ---
   const SLOT = C.cover.flatMap(([x, z, a], i): Slot[] =>
     [1, -1].map((s) => {
-      const nx = -Math.sin(a) * s,
-        nz = Math.cos(a) * s;
+      const nx = -Math.sin(a) * s;
+      const nz = Math.cos(a) * s;
       return { id: i * 2 + (s < 0 ? 1 : 0), x: x + nx * 1.25, z: z + nz * 1.25, nx, nz, a };
     }),
   );
@@ -284,8 +289,8 @@ const Sim = (() => {
     const g = new Uint8Array(C.W * C.H);
     for (let j = 0; j < C.H; j++)
       for (let i = 0; i < C.W; i++) {
-        const x = i + 0.5 - HW,
-          z = j + 0.5 - HH;
+        const x = i + 0.5 - HW;
+        const z = j + 0.5 - HH;
         if (
           Math.abs(x) > HW - 1.5 ||
           Math.abs(z) > HH - 2 ||
@@ -304,32 +309,32 @@ const Sim = (() => {
       if (!free(g, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
     return true;
   }
-  function nearFree(g: Uint8Array, x: number, z: number): XZ {
-    x = clamp(x, -HW + 2, HW - 2);
-    z = clamp(z, -HH + 3, HH - 3);
+  function nearFree(g: Uint8Array, wantedX: number, wantedZ: number): XZ {
+    const x = clamp(wantedX, -HW + 2, HW - 2);
+    const z = clamp(wantedZ, -HH + 3, HH - 3);
     if (free(g, x, z)) return [x, z];
     for (let r = 1; r < 9; r += 0.7)
       for (let k = 0; k < 12; k++) {
-        const a = k * 0.5236,
-          u = x + Math.sin(a) * r,
-          v = z + Math.cos(a) * r;
+        const a = k * 0.5236;
+        const u = x + Math.sin(a) * r;
+        const v = z + Math.cos(a) * r;
         if (Math.abs(u) < HW - 1.6 && Math.abs(v) < HH - 2.1 && free(g, u, v)) return [u, v];
       }
     return [x, z];
   }
-  function path(kind: Kind, x0: number, z0: number, x1: number, z1: number): XZ[] {
-    const g = GRID[kind],
-      W = C.W,
-      N = W * C.H;
-    [x1, z1] = nearFree(g, x1, z1);
+  function path(kind: Kind, x0: number, z0: number, wantedX: number, wantedZ: number): XZ[] {
+    const g = GRID[kind];
+    const { W } = C;
+    const N = W * C.H;
+    const [x1, z1] = nearFree(g, wantedX, wantedZ);
     if (clear(g, x0, z0, x1, z1)) return [[x1, z1]];
-    const s = gi(...nearFree(g, x0, z0)),
-      e = gi(x1, z1),
-      ex = e % W,
-      ez = (e / W) | 0,
-      cost = new Float32Array(N).fill(1e9),
-      from = new Int32Array(N).fill(-1),
-      heap: [cost: number, cell: number][] = [[0, s]];
+    const s = gi(...nearFree(g, x0, z0));
+    const e = gi(x1, z1);
+    const ex = e % W;
+    const ez = (e / W) | 0;
+    const cost = new Float32Array(N).fill(1e9);
+    const from = new Int32Array(N).fill(-1);
+    const heap: [cost: number, cell: number][] = [[0, s]];
     cost[s] = 0;
     const push = (v: [number, number]) => {
       let i = heap.push(v) - 1;
@@ -341,8 +346,8 @@ const Sim = (() => {
       }
     };
     const pop = () => {
-      const t = heap[0],
-        l = heap.pop()!;
+      const t = heap[0];
+      const l = heap.pop()!;
       if (heap.length) {
         heap[0] = l;
         let i = 0;
@@ -360,13 +365,13 @@ const Sim = (() => {
     while (heap.length) {
       const [, c] = pop();
       if (c === e) break;
-      const cx = c % W,
-        cz = (c / W) | 0;
+      const cx = c % W;
+      const cz = (c / W) | 0;
       for (let dz = -1; dz < 2; dz++)
         for (let dx = -1; dx < 2; dx++) {
-          const nx = cx + dx,
-            nz = cz + dz,
-            n = nx + nz * W;
+          const nx = cx + dx;
+          const nz = cz + dz;
+          const n = nx + nz * W;
           if (
             (!dx && !dz) ||
             nx < 0 ||
@@ -391,8 +396,8 @@ const Sim = (() => {
       pts.push([(c % W) + 0.5 - HW, ((c / W) | 0) + 0.5 - HH]);
     pts.reverse();
     const out: XZ[] = [];
-    let px = x0,
-      pz = z0;
+    let px = x0;
+    let pz = z0;
     for (let i = 0; i < pts.length;) {
       let j = pts.length - 1;
       while (j > i && !clear(g, px, pz, ...pts[j])) j--;
@@ -405,9 +410,9 @@ const Sim = (() => {
   function los(a: Pos, b: Pos) {
     for (const o of C.obst) {
       if (o.k === 'wreck') continue;
-      let t0 = 0,
-        t1 = 1,
-        ok = true;
+      let t0 = 0;
+      let t1 = 1;
+      let ok = true;
       for (const [p, q, c, h] of [
         [a.x, b.x, o.x, o.w - 0.2],
         [a.z, b.z, o.z, o.d - 0.2],
@@ -420,8 +425,8 @@ const Sim = (() => {
           }
           continue;
         }
-        let u = (c - h - p) / d,
-          v = (c + h - p) / d;
+        let u = (c - h - p) / d;
+        let v = (c + h - p) / d;
         if (u > v) [u, v] = [v, u];
         t0 = Math.max(t0, u);
         t1 = Math.min(t1, v);
@@ -456,9 +461,9 @@ const Sim = (() => {
     return G;
   }
   function spawn(G: Match, s: Side, k: Kind, dx = 0) {
-    const b = C.base[s],
-      z = b.z + (s ? 5 : -5),
-      a = s ? 0 : Math.PI;
+    const b = C.base[s];
+    const z = b.z + (s ? 5 : -5);
+    const a = s ? 0 : Math.PI;
     G.units.push({
       id: G.ids++,
       s,
@@ -490,11 +495,13 @@ const Sim = (() => {
       pt: -1,
     });
   }
-  const men = (u: Unit) => Math.max(0, Math.ceil((u.hp / U[u.k].hp) * U[u.k].men - 0.001)),
-    get = (G: Match, id: number) => G.units.find((u) => u.id === id);
+  const men = (u: Unit) => Math.max(0, Math.ceil((u.hp / U[u.k].hp) * U[u.k].men - 0.001));
+  const get = (G: Match, id: number) => G.units.find((u) => u.id === id);
   const count = (G: Match, s: Side) => G.units.filter((u) => u.s === s).length + G.sd[s].q.length;
-  const can = (G: Match, s: Side, k: Kind) =>
-    count(G, s) >= C.popMax ? 'full' : G.sd[s].sup < U[k].cost ? 'poor' : '';
+  const can = (G: Match, s: Side, k: Kind) => {
+    if (count(G, s) >= C.popMax) return 'full';
+    return G.sd[s].sup < U[k].cost ? 'poor' : '';
+  };
   function buy(G: Match, s: Side, k: Kind) {
     if (can(G, s, k)) return false;
     G.sd[s].sup -= U[k].cost;
@@ -512,8 +519,8 @@ const Sim = (() => {
 
   // nearest free cover slot to the target point
   function slotNear(G: Match, u: Unit, x: number, z: number, r: number, facing?: number) {
-    let best: Slot | null = null,
-      m = r;
+    let best: Slot | null = null;
+    let m = r;
     for (const q of SLOT) {
       if (
         G.units.some((o) => o.id !== u.id && (o.cov === q.id || o.goal === q.id)) ||
@@ -533,6 +540,8 @@ const Sim = (() => {
   const homeFace = (s: Side) => (s ? 0 : Math.PI);
   function move(G: Match, u: Unit, x: number, z: number, snap = true) {
     if (u.st === 'retreat') return false;
+    let goalX = x;
+    let goalZ = z;
     u.focus = 0;
     u.want = null;
     u.goal = -1;
@@ -540,12 +549,12 @@ const Sim = (() => {
     if (snap && u.k !== 'tank') {
       const q = slotNear(G, u, x, z, 5, homeFace(u.s));
       if (q) {
-        x = q.x;
-        z = q.z;
+        goalX = q.x;
+        goalZ = q.z;
         u.goal = q.id;
       }
     }
-    u.path = path(u.k, u.x, u.z, x, z);
+    u.path = path(u.k, u.x, u.z, goalX, goalZ);
     u.st = 'move';
     u.cov = -1;
     u.set = 0;
@@ -596,28 +605,31 @@ const Sim = (() => {
 
   const armor = (t: Unit, f: Pos) => {
     const d = Math.abs(wrap(ang(t, f) - t.a));
-    return d < 1.05 ? 0 : d < 2.1 ? 1 : 2;
+    if (d < 1.05) return 0;
+    return d < 2.1 ? 1 : 2;
   };
   const covered = (u: Unit, f: Pos) => {
     if (u.cov < 0) return false;
-    const q = SLOT[u.cov],
-      d = D(u, f) || 1;
+    const q = SLOT[u.cov];
+    const d = D(u, f) || 1;
     return ((f.x - u.x) * -q.nx + (f.z - u.z) * -q.nz) / d > 0.35;
   };
   function hurt(G: Match, u: Unit, dmg: number, f: Pos, sup = 0, pierce = 0) {
     if (u.hp <= 0) return;
-    const was = men(u),
-      cv = covered(u, f);
+    let damage = dmg;
+    let stress = sup;
+    const was = men(u);
+    const cv = covered(u, f);
     if (u.k !== 'tank') {
-      if (cv) dmg *= pierce || 0.4;
+      if (cv) damage *= pierce || 0.4;
       if (u.st === 'retreat') {
-        dmg *= 0.35;
-        sup = 0;
-      } else if (u.sup >= C.prone) dmg *= 0.65;
-      u.sup = Math.min(110, u.sup + sup * (cv ? 0.5 : 1));
-      if (sup > 0.5) u.sh = G.t;
+        damage *= 0.35;
+        stress = 0;
+      } else if (u.sup >= C.prone) damage *= 0.65;
+      u.sup = Math.min(110, u.sup + stress * (cv ? 0.5 : 1));
+      if (stress > 0.5) u.sh = G.t;
     }
-    u.hp -= dmg;
+    u.hp -= damage;
     u.hit = G.t;
     if (men(u) < was && u.k !== 'tank')
       G.ev.push({ k: 'die', id: u.id, s: u.s, x: u.x, z: u.z, n: was - men(u) });
@@ -652,19 +664,21 @@ const Sim = (() => {
   // --- one simulation step ---
   function step(G: Match) {
     if (G.over) return;
-    const dt = C.dt;
+    const { dt } = C;
     G.t += dt;
     const tk = Math.round(G.t / dt);
     for (const s of [0, 1]) {
-      const sd = G.sd[s],
-        n = G.pt.filter((p) => p.own === s).length;
+      const sd = G.sd[s];
+      const n = G.pt.filter((p) => p.own === s).length;
       if (!(s && G.hold))
         sd.sup = Math.min(
           600,
           sd.sup + (C.income + n * C.perPoint) * (s ? C.diff[G.diff].inc : 1) * dt,
         );
-      if (sd.q.length && (sd.q[0].t -= dt) <= 0) {
-        const q = sd.q.shift()!;
+      const [q] = sd.q;
+      if (q) q.t -= dt;
+      if (q && q.t <= 0) {
+        sd.q.shift();
         spawn(G, s, q.k, ((G.ids % 3) - 1) * 3.5);
         G.ev.push({ k: 'spawn', s, u: q.k });
       }
@@ -675,8 +689,9 @@ const Sim = (() => {
       u.pz = u.z;
     }
     for (const u of G.units) if (u.hp > 0) unit(G, u, dt, tk);
-    for (const p of G.proj)
-      if ((p.t -= dt) <= 0) {
+    for (const p of G.proj) {
+      p.t -= dt;
+      if (p.t <= 0) {
         if (p.k === 'at') {
           const u = get(G, p.id);
           if (u) {
@@ -686,25 +701,26 @@ const Sim = (() => {
           }
         } else blast(G, p.s, p.x, p.z, C.gren.r, C.gren.dmg, 30, 70, 1);
       }
+    }
     G.proj = G.proj.filter((p) => p.t > 0);
     G.units = G.units.filter((u) => u.hp > 0);
     // the base shoots attackers
     if (tk % 5 === 0)
       for (const s of [0, 1]) {
-        const b = C.base[s],
-          e = G.units.filter((u) => u.s !== s && D(u, b) < 17).sort((a, c) => D(a, b) - D(c, b))[0];
+        const b = C.base[s];
+        const e = G.units
+          .filter((u) => u.s !== s && D(u, b) < 17)
+          .sort((a, c) => D(a, b) - D(c, b))[0];
         if (e) {
           hurt(G, e, e.k === 'tank' ? 9 : 6, b, 6);
           G.ev.push({ k: 'shot', s, w: 'mg', x: b.x, z: b.z, X: e.x, Z: e.z, h: 4 });
         }
       }
     G.pt.forEach((p, i) => {
-      const c = C.points[i],
-        on = [0, 1].map((s) =>
-          G.units.some(
-            (u) => u.s === s && u.k !== 'tank' && u.st !== 'retreat' && D(u, c) < C.capR,
-          ),
-        );
+      const c = C.points[i];
+      const on = [0, 1].map((s) =>
+        G.units.some((u) => u.s === s && u.k !== 'tank' && u.st !== 'retreat' && D(u, c) < C.capR),
+      );
       p.con = on[0] && on[1];
       if (on[0] !== on[1]) {
         const s = on[0] ? 0 : 1;
@@ -752,17 +768,18 @@ const Sim = (() => {
   }
 
   function pick(G: Match, u: Unit) {
-    const S = U[u.k],
-      f = u.focus && get(G, u.focus);
-    let best: Unit | null = null,
-      m = 1e9;
+    const S = U[u.k];
+    const f = u.focus && get(G, u.focus);
+    let best: Unit | null = null;
+    let m = 1e9;
     for (const e of G.units) {
       if (e.s === u.s || !e.vis || e.hp <= 0) continue;
       const d = D(u, e);
       if (d > S.rng || !los(u, e)) continue;
+      const tankBias = u.k === 'tank' ? -8 : 25;
       let w =
         d +
-        (e.k === 'tank' ? (u.k === 'tank' ? -8 : 25) : 0) +
+        (e.k === 'tank' ? tankBias : 0) +
         (e.st === 'retreat' ? 6 : 0) +
         (covered(e, u) ? 4 : 0);
       if (u.k === 'mg' && Math.abs(wrap(ang(u, e) - u.a)) > S.arc!) w += 40;
@@ -779,13 +796,17 @@ const Sim = (() => {
     G.ev.push({ k: 'shot', s: u.s, id: u.id, to: e.id, w, x: u.x, z: u.z, X: e.x, Z: e.z });
   };
 
+  const repathDue = (u: Unit, dt: number) => {
+    u.rp = (u.rp || 0) - dt;
+    return u.rp <= 0;
+  };
   function unit(G: Match, u: Unit, dt: number, tk: number) {
-    const S = U[u.k],
-      b = C.base[u.s];
+    const S = U[u.k];
+    const b = C.base[u.s];
     for (const k of ['cd', 'cx', 'gcd', 'acd'] as const) if (u[k] > 0) u[k] -= dt;
     if (G.t - u.sh > 1.2) u.sup = Math.max(0, u.sup - 17 * dt);
-    const pinned = u.sup >= C.pin && u.st !== 'retreat',
-      prone = u.sup >= C.prone && u.st !== 'retreat';
+    const pinned = u.sup >= C.pin && u.st !== 'retreat';
+    const prone = u.sup >= C.prone && u.st !== 'retreat';
     if (D(u, b) < 10 && G.t - u.hit > 2.5 && u.hp < S.hp && G.sd[u.s].sup > 1) {
       const h = (u.k === 'tank' ? 16 : 9) * dt;
       u.hp = Math.min(S.hp, u.hp + h);
@@ -794,8 +815,8 @@ const Sim = (() => {
     // attack and grenade orders: get in range first
     if (u.focus && !get(G, u.focus)) u.focus = 0;
     if (u.want) {
-      const [x, z] = u.want,
-        q = { x, z };
+      const [x, z] = u.want;
+      const q = { x, z };
       if (D(u, q) <= C.gren.rng) {
         if (!pinned) {
           G.proj.push({ k: 'gren', s: u.s, t: C.gren.fly, T: C.gren.fly, x, z, fx: u.x, fz: u.z });
@@ -808,18 +829,19 @@ const Sim = (() => {
             u.st = 'idle';
           }
         }
-      } else if ((u.rp = (u.rp || 0) - dt) <= 0) {
+      } else if (repathDue(u, dt)) {
         u.rp = 1;
         u.path = path(u.k, u.x, u.z, x, z);
         u.st = 'move';
         u.cov = -1;
         u.goal = -1;
       }
-    } else if (u.focus && (u.rp = (u.rp || 0) - dt) <= 0) {
+    } else if (u.focus && repathDue(u, dt)) {
       u.rp = 0.6;
-      const e = get(G, u.focus)!,
-        near = u.k === 'inf' ? (e.k === 'inf' ? 13 : 8) : S.rng * 0.8,
-        seen = e.vis && D(u, e) < near && los(u, e);
+      const e = get(G, u.focus)!;
+      const infantryReach = e.k === 'inf' ? 13 : 8;
+      const near = u.k === 'inf' ? infantryReach : S.rng * 0.8;
+      const seen = e.vis && D(u, e) < near && los(u, e);
       if (seen) {
         if (u.st === 'move') {
           u.st = 'idle';
@@ -848,14 +870,15 @@ const Sim = (() => {
           u.goal = -1;
           u.st = 'idle';
         }
-      } else if (u.st === 'idle' && (u.rp = (u.rp || 0) - dt) <= 0) attackMove(G, u, ...u.am);
+      } else if (u.st === 'idle' && repathDue(u, dt)) attackMove(G, u, ...u.am);
     }
     // movement
     if (u.path.length && !pinned) {
-      const [x, z] = u.path[0],
-        d = hyp(x - u.x, z - u.z),
-        h = Math.atan2(x - u.x, z - u.z);
-      let sp = S.sp * (u.st === 'retreat' ? 1.55 : prone ? 0.35 : 1);
+      const [x, z] = u.path[0];
+      const d = hyp(x - u.x, z - u.z);
+      const h = Math.atan2(x - u.x, z - u.z);
+      const pace = prone ? 0.35 : 1;
+      let sp = S.sp * (u.st === 'retreat' ? 1.55 : pace);
       if (u.k === 'tank') {
         let q = wrap(h - u.a);
         const rev = Math.abs(q) > 2 && d < 14 && u.path.length === 1;
@@ -899,12 +922,12 @@ const Sim = (() => {
     if (u.cov < 0 || u.st === 'move')
       for (const o of G.units)
         if (o !== u && o.hp > 0) {
-          const d = D(u, o),
-            r = (S.r + U[o.k].r) * 0.8;
+          const d = D(u, o);
+          const r = (S.r + U[o.k].r) * 0.8;
           if (d < r && d > 0.01) {
-            const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? 0.3 : 0.12),
-              nx = u.x + ((u.x - o.x) / d) * p,
-              nz = u.z + ((u.z - o.z) / d) * p;
+            const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? 0.3 : 0.12);
+            const nx = u.x + ((u.x - o.x) / d) * p;
+            const nz = u.z + ((u.z - o.z) / d) * p;
             if (free(GRID[u.k], nx, nz)) {
               u.x = nx;
               u.z = nz;
@@ -944,8 +967,8 @@ const Sim = (() => {
       u.turn = 0;
       if (u.cd <= 0) {
         u.cd = 0.2;
-        const d = D(u, e),
-          q = (d < 14 ? 1 : 0.75) * (prone ? 0.5 : 1);
+        const d = D(u, e);
+        const q = (d < 14 ? 1 : 0.75) * (prone ? 0.5 : 1);
         shot(G, u, e, 'mg');
         hurt(G, e, S.dps! * 0.2 * q * (e.k === 'tank' ? 0.05 : 1), u, 8.5 * (prone ? 0.4 : 1));
         for (const o of G.units)
@@ -977,19 +1000,17 @@ const Sim = (() => {
       if (!moving && u.cov < 0) u.a = wrap(u.a + clamp(wrap(ang(u, e) - u.a), -6 * dt, 6 * dt));
       if (u.cd <= 0) {
         u.cd = 0.5;
-        const d = D(u, e),
-          q =
-            (men(u) / S.men) *
-            (d < 8 ? 1.25 : d < 14 ? 1 : 0.65) *
-            (moving ? 0.35 : 1) *
-            (prone ? 0.4 : 1);
+        const d = D(u, e);
+        const beyondClose = d < 14 ? 1 : 0.65;
+        const q =
+          (men(u) / S.men) * (d < 8 ? 1.25 : beyondClose) * (moving ? 0.35 : 1) * (prone ? 0.4 : 1);
         const fl = e.k === 'mg' && Math.abs(wrap(ang(e, u) - e.a)) > U.mg.arc! ? 2.2 : 1;
         shot(G, u, e, 'inf');
         hurt(G, e, S.dps! * 0.5 * q * fl * (e.k === 'tank' ? 0.03 : 1), u, 1.5);
       }
     } else {
-      const w = e ? ang(u, e) : u.a,
-        q = wrap(w - u.ta);
+      const w = e ? ang(u, e) : u.a;
+      const q = wrap(w - u.ta);
       u.ta = wrap(u.ta + clamp(q, -2.2 * dt, 2.2 * dt));
       if (!e || Math.abs(wrap(w - u.ta)) > 0.15) return;
       if (u.cx <= 0 && e.k !== 'tank' && D(u, e) < 17) {
@@ -1005,8 +1026,8 @@ const Sim = (() => {
           hurt(G, e, C.shell.tank[h], u);
           G.ev.push({ k: 'boom', x: e.x, z: e.z, r: 1.6, hit: h });
         } else {
-          const miss = rnd(G) > (moving ? 0.5 : 0.78) ? 2 + rnd(G) * 2 : 0,
-            a = rnd(G) * 6.28;
+          const miss = rnd(G) > (moving ? 0.5 : 0.78) ? 2 + rnd(G) * 2 : 0;
+          const a = rnd(G) * 6.28;
           blast(
             G,
             u.s,
@@ -1025,36 +1046,32 @@ const Sim = (() => {
 
   // --- AI: used by the enemy, and by both sides in automated tests ---
   function ai(G: Match, s: Side, o: Bot) {
-    const sd = G.sd[s],
-      mine = G.units.filter((u) => u.s === s),
-      foe = G.units.filter((u) => u.s !== s && u.vis),
-      nk = (k: Kind) => mine.filter((u) => u.k === k).length + sd.q.filter((q) => q.k === k).length;
+    const sd = G.sd[s];
+    const mine = G.units.filter((u) => u.s === s);
+    const foe = G.units.filter((u) => u.s !== s && u.vis);
+    const nk = (k: Kind) =>
+      mine.filter((u) => u.k === k).length + sd.q.filter((q) => q.k === k).length;
     if (G.t >= sd.ai) {
       sd.ai = G.t + o.think;
       const fk = (k: Kind) => foe.filter((u) => u.k === k).length;
-      let k: Kind =
-        nk('inf') < 2
-          ? 'inf'
-          : !nk('mg')
-            ? 'mg'
-            : fk('tank') > nk('tank') ||
-                (o.skill > 0.4 && fk('mg') > 1) ||
-                (G.t > 150 && !nk('tank'))
-              ? 'tank'
-              : nk('inf') < 3
-                ? 'inf'
-                : nk('tank') < 2
-                  ? 'tank'
-                  : 'mg';
-      if (!sd.q.length) buy(G, s, k);
+      const tankNeeded = () =>
+        fk('tank') > nk('tank') || (o.skill > 0.4 && fk('mg') > 1) || (G.t > 150 && !nk('tank'));
+      const nextKind = (): Kind => {
+        if (nk('inf') < 2) return 'inf';
+        if (!nk('mg')) return 'mg';
+        if (tankNeeded()) return 'tank';
+        if (nk('inf') < 3) return 'inf';
+        return nk('tank') < 2 ? 'tank' : 'mg';
+      };
+      if (!sd.q.length) buy(G, s, nextKind());
     }
     for (const u of mine) {
       if (u.st === 'retreat' || G.t < u.think) continue;
       u.think = G.t + o.think * (0.7 + rnd(G) * 0.6);
-      const S = U[u.k],
-        h = u.hp / S.hp,
-        b = C.base[s],
-        hot = G.t - u.hit < 3;
+      const S = U[u.k];
+      const h = u.hp / S.hp;
+      const b = C.base[s];
+      const hot = G.t - u.hit < 3;
       if (
         hot &&
         h < (u.k === 'tank' ? 0.3 : 0.36) &&
@@ -1085,8 +1102,8 @@ const Sim = (() => {
         }
         const m = seen.find((e) => e.k === 'mg' && e.set >= 1 && D(e, u) < 28);
         if (m && rnd(G) < o.skill * 0.8 && u.sup < C.pin) {
-          const c = wrap(ang(m, u) - m.a) >= 0 ? 1 : -1,
-            a = m.a + c * 1.9;
+          const c = wrap(ang(m, u) - m.a) >= 0 ? 1 : -1;
+          const a = m.a + c * 1.9;
           if (Math.abs(wrap(ang(m, u) - m.a)) < 1.1) {
             move(G, u, clamp(m.x + Math.sin(a) * 11, -27, 27), m.z + Math.cos(a) * 11, false);
             u.pt = -1;
@@ -1118,14 +1135,15 @@ const Sim = (() => {
         }
       }
       if (u.k === 'mg' && u.set > 0 && u.tgt) continue;
-      let best = -1,
-        w = -1e9;
+      let best = -1;
+      let w = -1e9;
       G.pt.forEach((p, i) => {
-        const c = C.points[i],
-          al = mine.filter((q) => q !== u && q.pt === i).length,
-          en = foe.filter((e) => D(e, c) < 14).length;
+        const c = C.points[i];
+        const al = mine.filter((q) => q !== u && q.pt === i).length;
+        const en = foe.filter((e) => D(e, c) < 14).length;
+        const holdValue = u.k === 'mg' ? 2 : -1;
         const v =
-          (p.own === s ? (u.k === 'mg' ? 2 : -1) : 4) +
+          (p.own === s ? holdValue : 4) +
           (p.own === 1 - s ? 1.5 : 0) -
           al * 2.6 +
           (u.k === 'inf' ? -en * 0.4 : en * 1.2) -
@@ -1140,7 +1158,8 @@ const Sim = (() => {
       const c = C.points[best];
       if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue;
       u.pt = best;
-      move(G, u, c.x, c.z + (u.k === 'tank' ? (s ? -8 : 8) : s ? -4 : 4));
+      const standOff = u.k === 'tank' ? 8 : 4;
+      move(G, u, c.x, c.z + (s ? -standOff : standOff));
     }
   }
   return {
