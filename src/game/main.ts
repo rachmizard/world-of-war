@@ -63,7 +63,7 @@ function start(d?: Partial<Save>) {
     play();
     if (app.step >= 0) showGuide();
     pause();
-  } else demo();
+  } else demo('title');
   mountUi();
   mountScene();
 }

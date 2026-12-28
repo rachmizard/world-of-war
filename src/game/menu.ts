@@ -2,15 +2,16 @@ import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
 import { AUTO, cam, ren } from './core.ts';
 import { app, store, ui } from './state.ts';
-import type { Tier } from './state.ts';
+import type { Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
-import { fogPaint, tankG } from './world.ts';
+import { fogPaint, setTeam, tankG } from './world.ts';
 import { setQ } from './pipeline.ts';
 import { tone, wake } from './audio.ts';
 import { corpses, debris, floats, parts, tracers, view, wrecks } from './fx.ts';
 import { size } from './camera.ts';
 import { hud } from './hud.ts';
 import { showGuide } from './tutorial.ts';
+import { stageScene, stopFilm } from './film.ts';
 
 // --- menu actions. src/ui/Menu.tsx shows the menu that fits app.mode ---
 function setDiff(d: Diff) {
@@ -32,13 +33,31 @@ function mute() {
   store.set('mute', app.muted);
   wake();
 }
-// Choosing a sound while everything is muted turns the sound back on
-function setSnd(k: 'sfx' | 'amb' | 'mus') {
-  app[k] = app.muted || !app[k];
-  store.set(k, app[k]);
-  if (app.muted) mute();
+type Channel = 'sfx' | 'amb' | 'mus';
+function setLevel(channel: Channel, level: number) {
+  app[channel] = level;
+  store.set(channel, level);
+  if (app.muted && level) mute();
   else wake();
 }
+function setEdgeScroll(on: boolean) {
+  app.edgeScroll = on;
+  store.set('edgeScroll', on);
+}
+function setCameraSpeed(speed: number) {
+  app.cameraSpeed = speed;
+  store.set('cameraSpeed', speed);
+}
+function setGuided(guided: boolean) {
+  ui.setState({ guided });
+  store.set('guided', guided);
+}
+function open(screen: Screen) {
+  wake();
+  tone(screen === 'root' ? [523, 392] : [392, 523], 0.04);
+  ui.setState({ screen });
+}
+const nudge = () => tone([660], 0.018);
 ren.domElement.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
   store.set('gfx', 'low');
@@ -53,9 +72,18 @@ function clearView() {
 }
 function begin(g: boolean) {
   clearView();
+  stopFilm();
   app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, g);
   app.sel.clear();
-  Object.assign(app, { aim: '', slots: [], groups: [], box: null, alert: null });
+  Object.assign(app, {
+    aim: '',
+    slots: [],
+    groups: [],
+    box: null,
+    alert: null,
+    ahead: 0,
+    behind: 0,
+  });
   app.tips.clear();
   app.tipEnd = 0;
   app.step = g ? 0 : -1;
@@ -70,6 +98,7 @@ function begin(g: boolean) {
 }
 function play() {
   app.mode = 'play';
+  ui.setState({ screen: 'root' });
   hud();
   fogPaint();
 }
@@ -80,13 +109,19 @@ function resume() {
 function pause() {
   app.mode = 'pause';
 }
-// Main menu, with a bot against AI match behind it
-function demo() {
+function demo(screen: Screen = 'root') {
   clearView();
+  app.G = stageScene();
   app.mode = 'menu';
-  app.G = Sim.newGame((Math.random() * 1e9) | 0, 'normal', 0);
-  cam.h = 34;
-  fogPaint();
+  ui.setState({ screen });
+}
+function pickTeam(team: Team) {
+  if (team === app.team) return;
+  clearView();
+  setTeam(team);
+  store.set('team', team);
+  app.G = stageScene();
+  tone([392, 523], 0.04);
 }
 function finish() {
   hud();
@@ -98,7 +133,17 @@ function finish() {
   const win = over!.win === 0;
   ui.setState({
     mode: 'over',
-    end: { win, diff, t: over!.t, kill: s.kill, lost: s.lost, cap: s.cap },
+    screen: 'root',
+    end: {
+      win,
+      diff,
+      t: over!.t,
+      kill: s.kill,
+      lost: s.lost,
+      cap: s.cap,
+      ahead: app.ahead,
+      behind: app.behind,
+    },
   });
   tone(win ? [392, 523, 659, 784] : [392, 330, 262]);
 }
@@ -106,4 +151,22 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && app.mode === 'play') pause();
 });
 
-export { begin, demo, finish, mute, pause, play, resume, setDiff, setGfx, setSnd };
+export {
+  begin,
+  demo,
+  finish,
+  mute,
+  nudge,
+  open,
+  pause,
+  pickTeam,
+  play,
+  resume,
+  setCameraSpeed,
+  setDiff,
+  setEdgeScroll,
+  setGfx,
+  setGuided,
+  setLevel,
+};
+export type { Channel };

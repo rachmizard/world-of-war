@@ -24,6 +24,44 @@
   --breakpoint-row: 38.75rem; /* 620px: the bottom strip fits on one row */
   --breakpoint-full: 68.75rem; /* 1100px: squads, buying and orders fit side by side */
   --animate-beckon: beckon 1s infinite alternate;
+  --animate-deal: deal 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-rise: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+  --animate-unveil: unveil 1.1s ease-out backwards;
+  --animate-breathe: breathe 1.4s ease-in-out infinite alternate;
+  --animate-sweep: sweep 1.3s ease-in-out infinite alternate;
+  @keyframes deal {
+    from {
+      opacity: 0;
+      transform: translate(-28px, 34px) rotate(-3deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      clip-path: inset(0 100% 0 -16px);
+    }
+    to {
+      clip-path: inset(0 0 0 -16px);
+    }
+  }
+  @keyframes unveil {
+    from {
+      opacity: 1;
+    }
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.55;
+    }
+  }
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
   @keyframes beckon {
     to {
       box-shadow: 0 0 0 4px var(--color-go);
@@ -70,6 +108,48 @@
   button:disabled {
     opacity: 0.55;
     cursor: default;
+  }
+  input[type='range'] {
+    appearance: none;
+    width: 100%;
+    height: 32px;
+    background: none;
+    cursor: pointer;
+    touch-action: none;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 1px;
+    background: linear-gradient(
+      90deg,
+      var(--color-paper) var(--fill),
+      var(--color-line) var(--fill)
+    );
+  }
+  input[type='range']::-moz-range-track {
+    height: 6px;
+    border-radius: 1px;
+    background: linear-gradient(
+      90deg,
+      var(--color-paper) var(--fill),
+      var(--color-line) var(--fill)
+    );
+  }
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 26px;
+    margin-top: -10px;
+    border: 1px solid var(--color-board);
+    border-radius: 2px;
+    background: var(--color-paper);
+  }
+  input[type='range']::-moz-range-thumb {
+    width: 14px;
+    height: 24px;
+    border: 1px solid var(--color-board);
+    border-radius: 2px;
+    background: var(--color-paper);
   }
   :focus-visible {
     outline: 3px solid var(--color-go);

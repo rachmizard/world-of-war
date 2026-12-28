@@ -124,7 +124,7 @@ window.addEventListener(
   true,
 );
 window.addEventListener('pointermove', (e) => {
-  const on = e.pointerType === 'mouse' && !e.buttons;
+  const on = app.edgeScroll && e.pointerType === 'mouse' && !e.buttons;
   const at = (v: number, max: number) => {
     if (!on) return 0;
     if (v < EDGE) return -1;

@@ -5,8 +5,8 @@ Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omah
 ## Main
 
 1. Buka `index.html` di browser yang mendukung WebGL 2.
-2. Pilih tingkat kesulitan.
-3. Tekan **Mulai dengan panduan**.
+2. Tekan di mana saja, lalu pilih **Lawan komputer**.
+3. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Panduan sudah menyala untuk pemain baru.
 
 Internet hanya dipakai untuk memuat font.
 
@@ -48,11 +48,7 @@ Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
 Tim hanya mengubah tampilan. Aturan dan kekuatan keduanya sama. Kamu selalu biru dan mulai di bawah layar. Kalau bermain sebagai Jerman, medannya diputar sehingga musuh datang dari pantai.
 
-Game memakai tim Amerika. Layar pemilihan tim belum ada. Untuk mencoba Jerman saat mengembangkan game, jalankan perintah ini di konsol browser, lalu muat ulang halaman:
-
-```js
-localStorage.setItem('wow.team', '"germany"') // kembali ke Amerika: localStorage.removeItem('wow.team')
-```
+Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
 
 ## Mekanik
 
@@ -77,7 +73,9 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
-| `src/ui/Menu.tsx` | Menu utama, jeda, hasil match, pengaturan grafis |
+| `src/ui/Menu.tsx` | Kerangka menu: latar, papan ketik, dan pilihan layar |
+| `src/ui/menu/` | Satu berkas per layar menu, plus `kit.tsx` untuk bagian yang dipakai bersama |
+| `src/game/film.ts` | Adegan 3D di belakang menu dan gerak kameranya |
 | `src/ui/Cap.tsx` | Label tombol pintas, hanya untuk mouse |
 | `src/ui/style.css` | Tema Tailwind: warna, font, dan tampilan dasar tombol |
 | `src/scene/Scene.tsx` | Adegan 3D dengan React Three Fiber |

@@ -20,7 +20,7 @@ const SCENE = {
   beach: { G: state(424242, 345), cam: { x: 4, z: 38, h: 24 } }, // water, reflection, base
 };
 const shot = async (page: Page, name: string) =>
-  expect(await page.screenshot()).toMatchSnapshot(`${name}.png`);
+  expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot(`${name}.png`);
 // No HUD or icons, so the 3D scene fills the image
 const ONLY3D = '#hud>*{display:none!important}#ov{visibility:hidden}';
 const ONLYUI = '#gl,#ov{visibility:hidden}';
@@ -58,14 +58,23 @@ for (const [gfx, k] of [
     await shot(page, `${k}-germany-${gfx}`);
   });
 
+const MENU_SCREENS: [string, string[]][] = [
+  ['title', []],
+  ['main', ['#b1']],
+  ['setup', ['#b1', '#b1']],
+  ['manual', ['#b1', '#b2']],
+  ['settings', ['#b1', '#b3']],
+  ['credits', ['#b1', '#b4']],
+];
 test.describe('UI', () => {
   test.use({ viewport: { width: 640, height: 600 } });
-  test('main menu', async ({ page }) => {
-    // The 3D view behind the menu runs a random match, so only the UI is compared
-    expect(await open(page, 'low')).toEqual([]);
-    await page.addStyleTag({ content: ONLYUI });
-    await shot(page, 'ui-menu');
-  });
+  for (const [name, clicks] of MENU_SCREENS)
+    test(`menu ${name}`, async ({ page }) => {
+      expect(await open(page, 'low')).toEqual([]);
+      await page.addStyleTag({ content: ONLYUI });
+      for (const id of clicks) await page.click(id);
+      await shot(page, `ui-menu-${name}`);
+    });
   test('pause', async ({ page }) => {
     await open(page, 'low', SCENE.firefight);
     await shot(page, 'ui-pause');
@@ -73,7 +82,7 @@ test.describe('UI', () => {
   test('guide', async ({ page }) => {
     await open(page, 'low');
     await page.evaluate(() => window.rig.seed(77));
-    await page.click('#b1');
+    for (let i = 0; i < 3; i++) await page.click('#b1');
     await run(page, 4);
     await shot(page, 'ui-guide');
   });
@@ -105,6 +114,17 @@ test.describe('UI', () => {
     expect(d.G.t).toBeLessThan(1);
     await expect(page.locator('#mt')).toBeHidden();
   });
+  test('loss', async ({ page }) => {
+    const G = structuredClone(SCENE.firefight.G);
+    G.tick = [0.01, 120];
+    G.pt.forEach((p) => Object.assign(p, { own: 1, by: -1, p: 0 }));
+    await open(page, 'low', { ...SCENE.firefight, G });
+    await page.click('#b1');
+    await run(page, 4);
+    await expect(page.locator('#mt')).toHaveText('Kalah');
+    await expect(page.locator('#ms')).toContainText('lebih banyak titik');
+    await shot(page, 'ui-loss');
+  });
 });
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
@@ -115,7 +135,10 @@ test.describe('phone held sideways', () => {
   test('sideways menu', async ({ page }) => {
     await open(page, 'low');
     await page.addStyleTag({ content: ONLYUI });
+    await page.tap('#b1');
     await shot(page, 'sideways-menu');
+    await page.tap('#b1');
+    await shot(page, 'sideways-setup');
   });
 });
 test.describe('phone', () => {
@@ -127,6 +150,9 @@ test.describe('phone', () => {
   test('menu', async ({ page }) => {
     await open(page, 'low');
     await page.addStyleTag({ content: ONLYUI });
+    await page.tap('#b1');
     await shot(page, 'phone-menu');
+    await page.tap('#b1');
+    await shot(page, 'phone-setup');
   });
 });

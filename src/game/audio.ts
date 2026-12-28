@@ -46,8 +46,7 @@ const next = () => {
     if (musicOn()) void el.play().catch(() => {});
   }
 };
-const musicOn = () =>
-  !!songs.length && app.mus && !app.muted && app.mode !== 'menu' && !document.hidden;
+const musicOn = () => !!songs.length && app.mus && !app.muted && !document.hidden;
 el.addEventListener('ended', next);
 el.addEventListener('error', () => {
   songs.splice(song % songs.length, 1);
@@ -245,7 +244,8 @@ function mix(dt: number) {
   if (mt < 0.1) return;
   const d = mt;
   const t = ac.currentTime;
-  const on = app.mode === 'play';
+  const inMenu = app.mode === 'menu';
+  const on = inMenu || app.mode === 'play';
   const set = (g: GainNode, v: number, s = 0.3) => g.gain.setTargetAtTime(v, t, s);
   mt = 0;
   heat *= Math.exp(-d / 2.5);
@@ -254,12 +254,12 @@ function mix(dt: number) {
     el.pause();
     return;
   }
-  set(out.sfx, app.sfx && app.mode !== 'pause' ? 1 : 0, 0.08);
-  set(out.amb, app.amb && on ? 1 : 0);
-  let musicLevel = 0;
-  if (app.mus && on) musicLevel = 0.34 - 0.16 * heat;
-  else if (app.mus && app.mode !== 'menu') musicLevel = 0.16;
-  set(out.mus, musicLevel, 0.5); // music gives way to gunfire
+  set(out.sfx, app.mode === 'pause' ? 0 : app.sfx, 0.08);
+  set(out.amb, on ? app.amb : 0);
+  let musicLevel = 0.16;
+  if (inMenu) musicLevel = 0.3;
+  else if (on) musicLevel = 0.34 - 0.16 * heat;
+  set(out.mus, app.mus * musicLevel, 0.5);
   if (musicOn()) {
     if (el.paused && ac.state === 'running') void el.play().catch(() => {});
   } else if (!el.paused && out.mus.gain.value < 0.01) el.pause();
@@ -319,13 +319,14 @@ document.addEventListener('visibilitychange', () => {
 });
 function tone(fs: number[], v = 0.08) {
   if (!ac || app.muted || !app.sfx) return;
+  const volume = v * app.sfx;
   fs.forEach((f, i) => {
     const t = ac!.currentTime + i * 0.11;
     const o = ac!.createOscillator();
     const g = ac!.createGain();
     o.type = 'triangle';
     o.frequency.value = f;
-    g.gain.setValueAtTime(v, t);
+    g.gain.setValueAtTime(volume, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     o.connect(g).connect(out.all);
     o.start(t);

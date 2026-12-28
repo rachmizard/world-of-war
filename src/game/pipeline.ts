@@ -192,7 +192,7 @@ const BIAS = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5,
 function mirror() {
   rc.position.set(cam3.position.x, 2 * WY - cam3.position.y, cam3.position.z);
   rc.up.set(0, -1, 0);
-  rc.lookAt(cam3.userData.tx, 2 * WY, cam3.userData.tz);
+  rc.lookAt(cam3.userData.tx, 2 * WY - (cam3.userData.ty ?? 0), cam3.userData.tz);
   rc.updateMatrixWorld();
   rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
   rc.projectionMatrix.copy(cam3.projectionMatrix);
@@ -233,7 +233,7 @@ function draw(now: number) {
       o.visible = v;
     });
   }
-  skyM.visible = false;
+  skyM.visible = app.mode === 'menu';
   ren.setRenderTarget(RT.s);
   ren.setClearColor(0x8c969c, 1);
   ren.render(scene, cam3);
