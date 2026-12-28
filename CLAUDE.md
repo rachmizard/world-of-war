@@ -1,6 +1,6 @@
 # World of War
 
-Browser WW2 RTS prototype (Tarakan beach, 1945). TypeScript, Vite, React 19, Tailwind CSS 4, React Three Fiber, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
+Browser WW2 RTS prototype (Omaha Beach, Normandy, 1944). TypeScript, Vite, React 19, Tailwind CSS 4, React Three Fiber, Zustand, Three.js 0.181. `README.md` has the file map, controls, mechanics and roadmap.
 
 ## Build
 
@@ -44,6 +44,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 ### Conventions
 
 - Side `0` = player, blue, south (`z+`). Side `1` = AI, red, north (`z-`).
+- Team (`app.team`) changes looks only and never reaches the sim or `G`. `setTeam()` in `world.ts` dresses both sides and, for Germany, turns the scenery half around: `UU.uTurn` is `-1`, `hAt()` follows it, and anything placed by hand in the scenery or tied to north and south must too.
 - Units are metres and seconds. Angles are `atan2(dx, dz)`: `0` faces `z+`.
 - Three.js is pinned to **0.181.2** (bundled). Do not go to r182 or later without rewriting the soft shadows in `materials.ts`: they patch the shadow shader and read shadow depth packed as RGBA, which r182 changed.
 - Colour management is off. Light and shader colours are linear; hex colours are converted by hand (`convertSRGBToLinear`). The last pass writes to the canvas and must output alpha 1.

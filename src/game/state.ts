@@ -4,6 +4,7 @@ import type { Diff, Kind, Match, Pos } from '../sim.ts';
 const store = { get<V>(k: string): V | null { try { return JSON.parse(localStorage.getItem('wow.' + k)!); } catch { return null; } }, set(k: string, v: unknown) { try { localStorage.setItem('wow.' + k, JSON.stringify(v)); } catch {} } };
 type Mode = 'menu' | 'play' | 'pause' | 'over';
 type Tier = 'low' | 'mid' | 'high';
+type Team = 'america' | 'germany'; // the army the player fights as: looks only, never rules
 type Aim = '' | 'gren' | 'go'; // the next click throws a grenade, or gives an attack-move
 type Txt = string | [mouse: string, touch: string]; // instructions differ: a mouse clicks, a finger taps
 
@@ -37,15 +38,16 @@ const ui = createStore<Ui>(() => ({
 const LIVE = ['mode', 'diff', 'muted', 'sfx', 'amb', 'mus', 'gset', 'tier', 'fps', 'touch'] as const;
 interface App extends Pick<Ui, typeof LIVE[number]> {
   // slots: squad id per card, 0 when free. groups: squad ids per number key. box: the selection box being drawn. alert: place of the last message. ptr: the mouse over the battlefield
-  G: Match; sel: Set<number>; aim: Aim; slots: number[]; groups: number[][]; box: [number, number, number, number] | null; alert: Pos | null; ptr: [number, number] | null; step: number; stepT: number; tips: Set<string>; tipEnd: number;
+  // team: change it with setTeam() in world.ts, which also dresses both sides and turns the scenery
+  team: Team; G: Match; sel: Set<number>; aim: Aim; slots: number[]; groups: number[][]; box: [number, number, number, number] | null; alert: Pos | null; ptr: [number, number] | null; step: number; stepT: number; tips: Set<string>; tipEnd: number;
   acc: number; last: number; shake: number; qual: number; slow: number; warm: number;
 }
 const app = {
-  G: null!, sel: new Set(), aim: '', slots: [], groups: [], box: null, alert: null, ptr: null,
+  team: store.get('team') === 'germany' ? 'germany' : 'america', G: null!, sel: new Set(), aim: '', slots: [], groups: [], box: null, alert: null, ptr: null,
   step: -1, stepT: 0, tips: new Set(), tipEnd: 0, // guide
   acc: 0, last: 0, shake: 0, qual: 1, slow: 1 / 50, warm: 0, // main loop
 } as unknown as App;
 for (const k of LIVE) Object.defineProperty(app, k, { get: () => ui.getState()[k], set: v => ui.setState({ [k]: v }) });
 
 export { app, store, ui };
-export type { Card, Danger, End, HudView, Mode, Msg, Queued, Stat, Tier, Txt };
+export type { Card, Danger, End, HudView, Mode, Msg, Queued, Stat, Team, Tier, Txt };

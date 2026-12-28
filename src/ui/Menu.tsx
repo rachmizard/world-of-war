@@ -37,7 +37,7 @@ const Fig = ({ n, t }: { n: number; t: string }) => <div className="rounded-lg b
 // ask: a question, so no settings, and the first button is the destructive one. hold: ignore taps for a moment
 interface Page { title: string; sub?: string; body: ReactNode; diff?: boolean; ask?: boolean; hold?: boolean; go: [ReactNode, () => void]; alt: [string, () => void] }
 const MAIN: Page = {
-  title: 'World of War', sub: 'Pantai Tarakan, 1945', diff: true, go: ['Mulai dengan panduan', () => begin(true)], alt: ['Main tanpa panduan', () => begin(false)],
+  title: 'World of War', sub: 'Vierville-sur-Mer, 6 Juni 1944', diff: true, go: ['Mulai dengan panduan', () => begin(true)], alt: ['Main tanpa panduan', () => begin(false)],
   body: <div id="tri" className="grid gap-2"><Goal /><Hint k="mg" t="Senapan mesin menahan infanteri yang maju dari depan." /><Hint k="inf" t="Infanteri merebut titik dan menyerang dari samping." /><Hint k="tank" t="Tank melibas senapan mesin, tapi pelat belakangnya tipis." /></div>,
 };
 const KEYS = [['Klik, tarik', 'Pilih regu'], ['Klik kanan', 'Bergerak, serang'], ['A, lalu klik', 'Serbu'], ['S', 'Berhenti'], ['G, lalu klik', 'Granat'], ['R', 'Mundur'], ['Z X C', 'Kirim ke titik A B C'], ['Q', 'Pilih semua'], ['1–6', 'Regu atau grup'], ['Shift+1–6', 'Simpan grup'], ['Spasi', 'Ke kabar terakhir'], ['Panah, tepi layar', 'Gerakkan kamera']];

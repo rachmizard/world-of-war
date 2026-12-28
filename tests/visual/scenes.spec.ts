@@ -20,6 +20,12 @@ async function play(page: Page, gfx: Tier, s: Scene, n = 6, css = '') {
 }
 
 for (const gfx of ['low', 'mid', 'high'] as const) for (const k of Object.keys(SCENE) as (keyof typeof SCENE)[]) test(`${gfx} ${k}`, async ({ page }) => { await play(page, gfx, SCENE[k], 6, ONLY3D); await shot(page, `${k}-${gfx}`); });
+// Germany: field grey and Panzer IV for the player, and the scenery turned around, so its beach camera sits in the north
+const GERMANY = {
+  tank: { ...SCENE.tank, team: 'germany' },
+  beach: { ...SCENE.beach, cam: { x: -4, z: -38, h: 30 }, team: 'germany' },
+} satisfies Record<string, Scene>;
+for (const [gfx, k] of [['mid', 'tank'], ['mid', 'beach'], ['high', 'beach']] as const) test(`${gfx} germany ${k}`, async ({ page }) => { await play(page, gfx, GERMANY[k], 6, ONLY3D); await shot(page, `${k}-germany-${gfx}`); });
 
 test.describe('UI', () => {
 test.use({ viewport: { width: 640, height: 600 } });

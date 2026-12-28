@@ -3,6 +3,7 @@ import type { Kind, Pos, Unit } from '../sim.ts';
 import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, hyp, mark } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Danger, Queued } from './state.ts';
+import { UU } from './materials.ts';
 import { tone } from './audio.ts';
 import { float, say, vis } from './fx.ts';
 import { ground, scr, vh, vw } from './camera.ts';
@@ -49,7 +50,7 @@ function hud() {
 }
 const MINI = MARK.map(d => new Path2D(d));
 function drawMini(cv: HTMLCanvasElement) {
-  const m = cv.getContext('2d')!, X = (x: number) => (x + 30) * 2, Z = (z: number) => (z + 44) * 2; m.fillStyle = '#566a35'; m.fillRect(0, 0, 120, 176); m.fillStyle = '#d2ba80'; m.fillRect(0, 158, 120, 18); m.fillStyle = '#3c4629'; C.obst.forEach(o => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4)); const shape = (own: number, x: number, z: number, r: number) => { m.save(); m.translate(X(x) - r, Z(z) - r); m.scale(r / 16, r / 16); m.fill(MINI[mark(own)]); m.restore(); };
+  const m = cv.getContext('2d')!, X = (x: number) => (x + 30) * 2, Z = (z: number) => (z + 44) * 2; m.fillStyle = '#566a35'; m.fillRect(0, 0, 120, 176); m.fillStyle = '#d2ba80'; m.fillRect(0, UU.uTurn.value > 0 ? 158 : 0, 120, 18); /* the beach */ m.fillStyle = '#3c4629'; C.obst.forEach(o => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4)); const shape = (own: number, x: number, z: number, r: number) => { m.save(); m.translate(X(x) - r, Z(z) - r); m.scale(r / 16, r / 16); m.fill(MINI[mark(own)]); m.restore(); };
   C.points.forEach((p, i) => { const own = app.G.pt[i].own; m.fillStyle = own < 0 ? '#e8e5d6' : SC[own]; m.globalAlpha = .5; shape(own, p.x, p.z, own ? 15 : 18); m.globalAlpha = 1; });
   for (const u of app.G.units) if (vis(u)) { const r = (u.k === 'tank' ? 7 : 5.5) * (u.s ? 1.25 : 1.35); m.fillStyle = '#141a0e'; shape(u.s, u.x, u.z, r + 2); m.fillStyle = app.sel.has(u.id) ? '#ffcf3a' : u.s ? '#ff7a5c' : '#8fcaff'; shape(u.s, u.x, u.z, r); }
   if (ui.getState().hud?.danger && app.alert) { m.strokeStyle = '#fff'; m.lineWidth = 3; m.beginPath(); m.arc(X(app.alert.x), Z(app.alert.z), 12, 0, TAU); m.stroke(); }

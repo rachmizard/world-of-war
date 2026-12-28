@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { cam, clamp, hyp } from './core.ts';
 import { app } from './state.ts';
+import { UU } from './materials.ts';
 
 // --- sound: CC0 recordings from src/audio (sources in its README) ---
 // They ship as files next to index.html and load after the first tap (docs/adr/0001). Until then, or without them, noise() stands in
@@ -70,7 +71,7 @@ function mix(dt: number) {
   if (!on) { for (const c of loops.values()) set(c.g, 0); return; }
   for (const [id, k] of tanks) { k.t += d; const gone = k.t > .4; loop('tank' + id, 'tank', out.sfx, gone ? 0 : (k.mv ? .1 : .045) * hear(k.x, k.z).v, k.x, k.z, k.mv ? 1 : .72); if (k.t > 2) { const c = loops.get('tank' + id); c?.s.stop(); c?.p.disconnect(); loops.delete('tank' + id); tanks.delete(id); } }
   loop('fire', 'fire', out.amb, burning.v * .2, burning.x, burning.z); burning.v = 0;
-  loop('waves', 'waves', out.amb, .6 + 1.1 * clamp((cam.z + 5) / 40, 0, 1), cam.x, cam.z); // the sea is south
+  loop('waves', 'waves', out.amb, .6 + 1.1 * clamp((cam.z * UU.uTurn.value + 5) / 40, 0, 1), cam.x, cam.z); // the sea is south, or north when the scenery is turned
   if ((farT -= d) < 0 && takes.far && app.amb) { farT = 5 + Rn() * 10; const c = chain(takes.far[Rn() * takes.far.length | 0], out.amb); c.s.playbackRate.value = .8 + Rn() * .3; c.l.frequency.value = 900 + Rn() * 900; c.g.gain.value = .12 + Rn() * .16; c.p.pan.value = Rn() * 1.6 - .8; c.s.onended = () => c.p.disconnect(); c.s.start(); }
 }
 // Frames stop in a hidden tab, so mix() cannot fade the sound there

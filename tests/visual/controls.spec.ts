@@ -191,6 +191,21 @@ test('lost graphics', async ({ page }) => {
   await expect(page.locator('#mt')).toHaveText('Grafis terhenti'); await expect(page.locator('#b1')).toHaveText('Muat ulang'); await expect(page.locator('#dock')).toBeHidden(); expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
 });
 
+// The team changes looks only. The minimap draws the sand on the player's end for America, on the enemy's end for Germany
+// Which end of the minimap is mostly sand: [top, bottom]. Counted over a whole band, because the camera outline crosses the map
+const sand = (page: Page) => page.locator('#mini').evaluate((e: HTMLCanvasElement) => [0, 158].map(y => e.getContext('2d')!.getImageData(0, y, 120, 18).data.filter((v, i) => i % 4 === 0 && v === 0xd2).length > 1000));
+test('dev switch picks the team', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"')); const err = await open(page, 'low');
+  await page.getByRole('button', { name: 'Main tanpa panduan', exact: true }).click(); await run(page, 2); expect((await snap(page)).team).toBe('germany'); expect(await sand(page)).toEqual([true, false]); expect(err).toEqual([]);
+});
+test('a restored match keeps its team', async ({ page }) => {
+  const err = await open(page, 'low', { G: G0, cam: { x: 0, z: 10, h: 40 }, team: 'germany' }); await page.evaluate(() => localStorage.setItem('wow.team', '"america"'));
+  await page.click('#b1'); await run(page, 2); expect((await snap(page)).team).toBe('germany'); expect(await sand(page)).toEqual([true, false]); expect(err).toEqual([]);
+});
+test('America is the default team', async ({ page }) => {
+  await start(page); expect((await snap(page)).team).toBe('america'); expect(await sand(page)).toEqual([false, true]);
+});
+
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('reach', async ({ page }) => {
