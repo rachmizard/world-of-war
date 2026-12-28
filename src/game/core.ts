@@ -17,7 +17,7 @@ const scene = new T.Scene(), cam3 = new T.PerspectiveCamera(50, 1, 4, 430), cam 
 Object.assign(cam3, { manual: true });
 const stage = createRoot(ren.domElement); void stage.configure({ gl: ren, scene, camera: cam3 as T.PerspectiveCamera & { manual?: boolean }, legacy: true, linear: true, flat: true, shadows: 'basic', frameloop: 'never', dpr: 1, size: { width: 1, height: 1, top: 0, left: 0 } });
 const stageState = stage.render(null);
-const sun = new T.DirectionalLight(new T.Color(1, .8, .56), 3.1 * Math.PI); sun.castShadow = true; sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { near: 10, far: 170 });
+const sun = new T.DirectionalLight(new T.Color(1, .9, .77), 3 * Math.PI); sun.castShadow = true; sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { near: 10, far: 170 });
 const AUTO = matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700 ? 'mid' : 'high' as Tier;
 const V = new T.Vector3(); // scratch vector, overwritten by every use
 

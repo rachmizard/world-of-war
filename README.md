@@ -1,6 +1,6 @@
 # World of War
 
-Game strategi real-time 3D di browser, berlatar Pantai Tarakan, 1945. Kamu memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik dari pasukan AI. Kameranya miring dari atas dan makin rendah saat didekatkan. Mekaniknya terinspirasi Company of Heroes. Game ini masih prototipe.
+Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omaha, Normandia, 6 Juni 1944. Kamu memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik dari pasukan AI. Kameranya miring dari atas dan makin rendah saat didekatkan. Mekaniknya terinspirasi Company of Heroes. Game ini masih prototipe.
 
 ## Main
 
@@ -36,6 +36,24 @@ Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, paka
 
 Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
+## Tim
+
+| | Amerika | Jerman |
+|---|---|---|
+| Divisi | Infanteri ke-29 | Infanteri ke-352 |
+| Tank | M4 Sherman | Panzer IV |
+| Tujuan | Mendobrak keluar dari pantai | Mempertahankan desa |
+| Seragam | Hijau zaitun | Abu-abu lapangan |
+| Tanda | Bintang putih | Balkenkreuz |
+
+Tim hanya mengubah tampilan. Aturan dan kekuatan keduanya sama. Kamu selalu biru dan mulai di bawah layar. Kalau bermain sebagai Jerman, medannya diputar sehingga musuh datang dari pantai.
+
+Game memakai tim Amerika. Layar pemilihan tim belum ada. Untuk mencoba Jerman saat mengembangkan game, jalankan perintah ini di konsol browser, lalu muat ulang halaman:
+
+```js
+localStorage.setItem('wow.team', '"germany"') // kembali ke Amerika: localStorage.removeItem('wow.team')
+```
+
 ## Mekanik
 
 - **Serbu:** regu berhenti untuk melawan musuh yang ada dalam jangkauannya, lalu maju lagi ke tujuan. Senapan mesin bersiap dulu sebelum menembak.
@@ -66,7 +84,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/state.ts` | State bersama (`app`) dan store UI (`ui`) |
 | `src/game/core.ts` | Renderer, kamera, matahari |
 | `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |
-| `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank |
+| `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank, dan tampilan tiap tim |
 | `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
 | `src/game/audio.ts` | Suara: efek, suasana, dan musik |
 | `src/audio/` | Rekaman suara CC0. Daftar sumbernya di [README](src/audio/README.md) |

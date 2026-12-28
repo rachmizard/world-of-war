@@ -8,7 +8,7 @@ const QS = {
   mid:  { n: 'Sedang', pr: 1.5,  sh: 1536, sq: 1, tri: 0, msaa: 0, ao: 6,  fog: 7,  refl: .4,  every: 2, bloom: 4, grass: 5000 },
   high: { n: 'Tinggi', pr: 2,    sh: 2048, sq: 2, tri: 1, msaa: 1, ao: 11, fog: 14, refl: .6,  every: 1, bloom: 5, grass: 15000 },
 };
-const WY = -.45, SUN = new T.Vector3(-.62, .6, -.4).normalize(), SUNC = new T.Color(1, .8, .56);
+const WY = -.45, SUN = new T.Vector3(-.62, .6, -.4).normalize(), SUNC = new T.Color(1, .9, .77);
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // --- procedural noise in GLSL ---
@@ -73,7 +73,7 @@ const detail = (() => {
 })();
 
 // shared uniforms
-const UU: Record<string, T.IUniform> = { uT: { value: 0 }, uDet: { value: detail }, uSc: { value: LSC }, uFl: { value: [new T.Vector4(), new T.Vector4()] }, uSunC: { value: SUNC.clone().multiplyScalar(3.1) }, uMask: { value: null }, uStamp: { value: null }, uRefl: { value: null }, uRM: { value: new T.Matrix4() }, uRon: { value: 0 } };
+const UU: Record<string, T.IUniform> = { uT: { value: 0 }, uDet: { value: detail }, uSc: { value: LSC }, uFl: { value: [new T.Vector4(), new T.Vector4()] }, uSunC: { value: SUNC.clone().multiplyScalar(3.1) }, uMask: { value: null }, uStamp: { value: null }, uRefl: { value: null }, uRM: { value: new T.Matrix4() }, uRon: { value: 0 }, uTurn: { value: 1 } };
 type StdMat = T.MeshStandardMaterial & { defines: Record<string, unknown> }; // the typings leave out defines
 const mats: StdMat[] = []; // materials that change with the graphics tier
 const FRAG0 = `
@@ -143,16 +143,17 @@ function groundMat() {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, UU);
     s.vertexShader = 'varying vec3 vWP;varying mat3 vNM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying mat3 vNM;uniform sampler2D uMask,uStamp;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG0 + 'varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;')
       .replace('#include <color_fragment>', `
-      vec2 p=vWP.xz;vec4 mk=texture2D(uMask,vec2((p.x+55.)/110.,(75.-p.y)/150.));vec4 st=vec4(0.);if(abs(p.x)<30.&&abs(p.y)<44.)st=texture2D(uStamp,vec2((p.x+30.)/60.,(44.-p.y)/88.));
+      // p is the place in the scenery, which is turned around for Germany. Stamps stay in the world
+      vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+55.)/110.,(75.-p.y)/150.));vec4 st=vec4(0.);if(abs(sp.x)<30.&&abs(sp.y)<44.)st=texture2D(uStamp,vec2((sp.x+30.)/60.,(44.-sp.y)/88.));
       vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
       float n1=fb(p*.085),n2=fb(p*.37+9.),wd=vWP.y-(${WY.toFixed(2)});
       float sd=sst(27.,35.,p.y+(n2-.5)*9.+(ds.a-.5)*2.);
       float rd=sst(.34,.62,mk.r*(.72+.5*n2)+(dd.a-dg.a)*.24+sst(.66,.8,n1)*.35);
-      vec3 gr=mix(vec3(.062,.088,.020),vec3(.150,.165,.042),n1);gr=mix(gr,vec3(.25,.205,.085),sst(.52,.8,n2)*.65);gr*=mix(.45,1.35,dg.a);
+      vec3 gr=mix(vec3(.052,.088,.024),vec3(.125,.165,.048),n1);gr=mix(gr,vec3(.20,.19,.085),sst(.52,.8,n2)*.6);gr*=mix(.45,1.35,dg.a);
       vec3 di=mix(vec3(.150,.092,.045),vec3(.330,.225,.125),d2.a*.5+n2*.5)*mix(.5,1.3,dd.a);
-      vec3 sn=mix(vec3(.46,.345,.205),vec3(.62,.49,.31),n2)*mix(.75,1.12,ds.a);
+      vec3 sn=mix(vec3(.40,.33,.23),vec3(.54,.46,.33),n2)*mix(.75,1.12,ds.a);
       diffuseColor.rgb=mix(mix(gr,di,rd),sn,sd);vec4 dt=mix(mix(dg,dd,rd),ds,sd);
       float cr=sst(.15,.7,mk.g+(dd.a-.5)*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.056,.032)*mix(.6,1.5,dd.a),cr*.85);dt=mix(dt,dd,cr);
       float tr=st.g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.032,.018),tr*.82);
@@ -160,7 +161,7 @@ function groundMat() {
       float rgh=clamp(.86+(dt.b-.5)*.5,.3,1.),wet=sst(.34,.02,wd+(dt.a-.5)*.14);
       diffuseColor.rgb*=mix(1.,.40,wet);rgh=mix(rgh,.16,wet*wet);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;')
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;dn*=uTurn;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}')
       .replace('#include <aomap_fragment>', LIT + `
       { float oc=(1.-mk.b)*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc;reflectedLight.directDiffuse*=mix(1.,oc,.35);
         if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`);
@@ -170,8 +171,8 @@ function groundMat() {
 
 // --- sky: used for reflections and ambient light ---
 const SKYF = `
-vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(1.05,.74,.46),vec3(.30,.47,.74),pow(sst(0.,.75,h),.55));vec3 s=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float k=max(dot(d,s),0.);
-  c+=vec3(1.,.62,.3)*(pow(k,6.)*.45+pow(k,60.)*1.2);vec2 q=d.xz/(h+.18)*1.4+t*.012;float n=sst(.46,.78,fb(q));c=mix(c,mix(vec3(.62,.60,.62),vec3(1.5,1.2,.92),pow(k,2.)*.7+.3),n*.8*sst(.02,.2,h));return d.y<0.?mix(c,vec3(.16,.15,.09),sst(0.,-.15,d.y)):c;}
+vec3 sky(vec3 d,float t){float h=max(d.y,0.);vec3 c=mix(vec3(.84,.87,.90),vec3(.34,.50,.73),pow(sst(0.,.75,h),.55));vec3 s=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float k=max(dot(d,s),0.);
+  c+=vec3(1.,.84,.62)*(pow(k,6.)*.3+pow(k,60.)*1.1);vec2 q=d.xz/(h+.18)*1.4+t*.012;float n=sst(.46,.78,fb(q));c=mix(c,mix(vec3(.64,.68,.73),vec3(1.34,1.28,1.18),pow(k,2.)*.7+.3),n*.85*sst(.02,.2,h));return d.y<0.?mix(c,vec3(.14,.16,.11),sst(0.,-.15,d.y)):c;}
 `;
 const skyM = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uT: UU.uT }, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vD;uniform float uT;${NOISE}${SKYF}void main(){gl_FragColor=vec4(sky(normalize(vD),uT),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}` }));
 skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = new T.PMREMGenerator(ren); scene.environment = g.fromScene(e, 0, .1, 900).texture; g.dispose(); }
@@ -179,14 +180,14 @@ skyM.frustumCulled = false; { const e = new T.Scene(); e.add(skyM); const g = ne
 // --- water: Fresnel, planar reflection, depth absorption, foam ---
 const waterMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: UU,
   vertexShader: 'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-  fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
-  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz;float sea=sst(36.,42.,p.y);
+  fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon,uTurn;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
+  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz*uTurn;float sea=sst(36.,42.,p.y);
     vec2 a=texture(uDet,vec3(p*.10+vec2(uT*.018,-uT*.03),8.)).rg*2.-1.,b=texture(uDet,vec3(p*.27+vec2(-uT*.035,-uT*.022),8.)).rg*2.-1.,c=texture(uDet,vec3(p*.8+uT*.05,8.)).rg*2.-1.;
-    vec2 w=(a*.55+b*.5+c*.25)*mix(.16,.62,sea);vec3 N=normalize(vec3(w.x,1.,w.y)),V=normalize(cameraPosition-vWP),R=reflect(-V,N);R.y=abs(R.y);
+    vec2 w=(a*.55+b*.5+c*.25)*mix(.16,.62,sea);vec3 N=normalize(vec3(w.x*uTurn,1.,w.y*uTurn)),V=normalize(cameraPosition-vWP),R=reflect(-V,N);R.y=abs(R.y);
     float F=.10+.90*pow(1.-max(dot(N,V),0.),4.);F=mix(max(F,.34),F*.72,sea);
     vec3 rf=sky(R,uT);if(uRon>.5){vec4 r=texture2D(uRefl,clamp(vR.xy/vR.w+w*.045,.002,.998));rf=mix(rf,r.rgb,r.a);}
     vec3 S=vec3(${SUN.x.toFixed(4)},${SUN.y.toFixed(4)},${SUN.z.toFixed(4)});float sp=pow(max(dot(normalize(S+V),N),0.),520.)*5.;
-    float ab=1.-exp(-vD*mix(1.5,1.35,sea));vec3 body=mix(vec3(.050,.040,.022),mix(vec3(.035,.255,.235),vec3(.006,.075,.115),sst(.3,3.,vD)),sea);
+    float ab=1.-exp(-vD*mix(1.5,1.35,sea));vec3 body=mix(vec3(.050,.040,.022),mix(vec3(.055,.16,.165),vec3(.012,.062,.088),sst(.3,3.,vD)),sea);
     float wv=sin(p.y*1.15-uT*.9+fb(p*.16)*7.)*.5+.5,fn=fb(p*2.3+uT*.12),fo=sea*(sst(.20,.0,vD+(fn-.5)*.22-wv*.07)*sst(.34,.56,fn+wv*.2)*.9+sst(.95,1.,wv)*sst(1.5,.35,vD)*sst(.5,.66,fn)*.75);
     float al=clamp(ab+F,0.,1.);vec3 col=body*ab*(1.-F)*1.6+rf*F+uSunC*sp*.7;
     fo=clamp(fo,0.,.92);col=mix(col,vec3(1.15,1.08,.98),fo);al=mix(al,1.,fo);float ed=sst(0.,.035,vD);gl_FragColor=vec4(col*ed,al*ed); }` });
