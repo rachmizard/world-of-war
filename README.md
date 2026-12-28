@@ -66,7 +66,9 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank |
 | `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
 | `src/game/audio.ts` | Suara (sintesis WebAudio) |
-| `src/game/fx.ts` | Ledakan, asap, dan gerak tiap tentara |
+| `src/game/soldier.ts` | Pose tiap tentara: langkah, bidik, tiarap, lempar granat, jatuh |
+| `src/game/tank.ts` | Gerak tank: suspensi, track, roda, hentakan meriam, bangkai |
+| `src/game/fx.ts` | Ledakan, asap, dan formasi regu |
 | `src/game/camera.ts` | Kamera dan bayangan |
 | `src/game/steps.ts` | Isi panduan dan tip |
 | `src/game/overlay.ts` | Ikon regu, HP, dan penanda di atas 3D |
