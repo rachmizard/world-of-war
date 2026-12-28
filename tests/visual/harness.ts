@@ -7,7 +7,7 @@ import { Sim, type Match } from '../../src/sim.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
 export type Cam = { x: number; z: number; h: number };
-export type Scene = { G: Match; cam: Cam; step?: number };
+export type Scene = { G: Match; cam: Cam; step?: number; tips?: string[] };
 export type Snap = { G: Match; cam: Cam };
 type Face = { family: string; weight: string; data: string };
 type Fake = { gfx: Tier; hot: object | null; faces: Face[] };
@@ -71,7 +71,7 @@ function fake({ gfx, hot, faces }: Fake) {
 // Load the game until it is ready. hot: {G, cam, step} to enter a match, or null for the main menu
 export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(fake, { faces: await fonts(page.request), gfx, hot: hot && { step: -1, tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt'], diff: 'normal', ...hot } });
+  await page.addInitScript(fake, { faces: await fonts(page.request), gfx, hot: hot && { step: -1, tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last', 'pin'], diff: 'normal', ...hot } });
   await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
   await page.goto(URL_GAME);
   const bad = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status !== 'loaded').map(f => f.family + ' ' + f.weight); });

@@ -31,7 +31,7 @@ test('pause', async ({ page }) => { await open(page, 'low', SCENE.firefight); aw
 test('guide', async ({ page }) => { await open(page, 'low'); await page.evaluate(() => window.rig.seed(77)); await page.click('#b1'); await run(page, 4); await shot(page, 'ui-guide'); });
 test('grenade aim', async ({ page }) => {
   const G = structuredClone(SCENE.firefight.G); G.units.forEach(u => u.gcd = 0);
-  await play(page, 'low', { ...SCENE.firefight, G }, 3); await page.click(`#cards [aria-label="Infanteri"]`); await page.click('#gr'); await run(page, 3); await shot(page, 'ui-grenade');
+  await play(page, 'low', { ...SCENE.firefight, G }, 3); await page.click(`#cards [aria-label^="Infanteri"]`); await page.click('#gr'); await run(page, 3); await shot(page, 'ui-grenade');
 });
 test('win', async ({ page }) => {
   const G = structuredClone(SCENE.firefight.G); G.tick = [120, .01]; G.pt.forEach(p => Object.assign(p, { own: 0, by: -1, p: 0 }));
