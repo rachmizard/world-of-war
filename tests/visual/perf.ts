@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { FRAME, LAUNCH, open, run, state } from './harness.ts';
 
 // N is even: the Medium tier draws the water reflection every second frame
-const G = state(424242, 345);
+const G = state(5959, 206);
 const out: Record<string, { drawCalls: number; triangles: number; msPerFrame: number }> = {};
 const N = 4;
 const b = await chromium.launch(LAUNCH);

@@ -4,7 +4,7 @@ import type { Road } from '../../maps.ts';
 
 const { width, depth, halfWidth, halfDepth } = field;
 const [mine, enemy] = field.headquarters;
-const BEACH_DEPTH = 9;
+const BEACH_DEPTH = halfDepth - field.sectors[0].north;
 const SEA_DEPTH = 4.5;
 const WAVES = [1.3, 2.9];
 
@@ -13,7 +13,7 @@ const pointNames = new Intl.ListFormat('id').format(field.points.map(({ n }) => 
 
 function Label({ x, y, children }: { x: number; y: number; children: string }) {
   return (
-    <text x={x} y={y} textAnchor="middle" fontSize="3.6" fontWeight="700" fill="#1e2216">
+    <text x={x} y={y} textAnchor="middle" fontSize="5.4" fontWeight="700" fill="#1e2216">
       {children}
     </text>
   );
@@ -50,7 +50,7 @@ function Shore({ atBottom }: { atBottom: boolean }) {
 
 function SectorMap({ team }: { team: Team }) {
   return (
-    <figure className="pointer-events-none fixed right-[4vw] bottom-10 hidden w-[216px] rotate-[2.6deg] animate-deal bg-[#e4deC6] p-2.5 text-print shadow-[0_18px_36px_-6px_#000a] full:block">
+    <figure className="pointer-events-none fixed right-[4vw] bottom-10 hidden w-[min(210px,26vh)] rotate-[2.6deg] animate-deal bg-[#e4deC6] p-2.5 text-print shadow-[0_18px_36px_-6px_#000a] full:block">
       <svg
         viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
         className="block w-full"
@@ -82,30 +82,30 @@ function SectorMap({ team }: { team: Team }) {
           />
         ))}
         <path
-          d="M0 -7V-24M-3.4 -20L0 -24.6L3.4 -20"
+          d="M0 -9V-34M-4.4 -29L0 -34.6L4.4 -29"
           fill="none"
           stroke={SD[0]}
-          strokeWidth="1.8"
+          strokeWidth="2.4"
           transform={`translate(${mine.x} ${mine.z})`}
         />
         {field.points.map(({ n, x, z }) => (
-          <g key={n} transform={`translate(${x - 4} ${z - 4}) scale(.25)`}>
+          <g key={n} transform={`translate(${x - 5} ${z - 5}) scale(.3125)`}>
             <path d={MARK[2]} fill={FREE} stroke="#fff" strokeWidth="2.5" />
             <text x="16" y="22.5" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">
               {n}
             </text>
           </g>
         ))}
-        <g transform={`translate(${mine.x - 2.5} ${mine.z - 5.5}) scale(.156)`}>
+        <g transform={`translate(${mine.x - 3.5} ${mine.z - 6}) scale(.22)`}>
           <path d={MARK[0]} fill={SD[0]} stroke="#fff" strokeWidth="3" />
         </g>
-        <g transform={`translate(${enemy.x - 2.5} ${enemy.z - 1}) scale(.156)`}>
+        <g transform={`translate(${enemy.x - 3.5} ${enemy.z - 1}) scale(.22)`}>
           <path d={MARK[1]} fill={SD[1]} stroke="#fff" strokeWidth="3" />
         </g>
-        <Label x={mine.x + 9} y={mine.z - 1.7}>
+        <Label x={mine.x + 13} y={mine.z - 0.6}>
           Kamu
         </Label>
-        <Label x={enemy.x + 10} y={enemy.z + 2.8}>
+        <Label x={enemy.x + 14} y={enemy.z + 4.4}>
           Musuh
         </Label>
       </svg>

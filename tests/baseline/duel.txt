@@ -2,10 +2,10 @@ infantry in cover vs infantry in the open    blue wins 100% time 26s hp left 97
 1 infantry straight at MG                    blue wins 0% time 24s hp left 0
 2 infantry straight at MG                    blue wins 0% time 35s hp left 0
 1 infantry from the side of MG               blue wins 0% time 23s hp left 0
-1 infantry from behind MG                    blue wins 100% time 6s hp left 103
+1 infantry from behind MG                    blue wins 100% time 6s hp left 109
 tank vs MG                                   blue wins 100% time 6s hp left 418
 tank vs 1 infantry                           blue wins 100% time 13s hp left 419
 3 infantry rush tank                         blue wins 100% time 14s hp left 159
-2 infantry surround tank                     blue wins 23% time 24s hp left 19
+2 infantry surround tank                     blue wins 43% time 21s hp left 53
 1 decoy in cover ahead + 1 from the side     blue wins 100% time 4s hp left 237
-2 infantry surround tank (together)          blue wins 100% time 8s hp left 144
+2 infantry surround tank (together)          blue wins 43% time 21s hp left 54

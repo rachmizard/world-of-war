@@ -50,6 +50,7 @@ const QS = {
 const WY = -0.45;
 const { width, depth, halfWidth, halfDepth } = field;
 const groundReach = { x: halfWidth + 25, z: halfDepth + 31 };
+const sandEdge = field.sectors[0].north;
 const glslFloat = (value: number) => value.toFixed(2);
 const SEA_SHARE = `sst(${glslFloat(halfDepth - 8)},${glslFloat(halfDepth - 2)},p.y)`;
 const SUN = new T.Vector3(-0.62, 0.6, -0.4).normalize();
@@ -411,7 +412,7 @@ function groundMat() {
       vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+${glslFloat(groundReach.x)})/${glslFloat(2 * groundReach.x)},(${glslFloat(groundReach.z)}-p.y)/${glslFloat(2 * groundReach.z)}));vec4 st=vec4(0.);if(abs(sp.x)<${glslFloat(halfWidth)}&&abs(sp.y)<${glslFloat(halfDepth)})st=texture2D(uStamp,vec2((sp.x+${glslFloat(halfWidth)})/${glslFloat(width)},(${glslFloat(halfDepth)}-sp.y)/${glslFloat(depth)}));
       vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
       float n1=fb(p*.085),n2=fb(p*.37+9.),wd=vWP.y-(${WY.toFixed(2)});
-      float sd=sst(${glslFloat(halfDepth - 17)},${glslFloat(halfDepth - 9)},p.y+(n2-.5)*9.+(ds.a-.5)*2.);
+      float sd=sst(${glslFloat(sandEdge)},${glslFloat(sandEdge + 8)},p.y+(n2-.5)*9.+(ds.a-.5)*2.);
       float rd=sst(.34,.62,mk.r*(.72+.5*n2)+(dd.a-dg.a)*.24+sst(.66,.8,n1)*.35);
       vec3 gr=mix(vec3(.052,.088,.024),vec3(.125,.165,.048),n1);gr=mix(gr,vec3(.20,.19,.085),sst(.52,.8,n2)*.6);gr*=mix(.45,1.35,dg.a);
       vec3 di=mix(vec3(.150,.092,.045),vec3(.330,.225,.125),d2.a*.5+n2*.5)*mix(.5,1.3,dd.a);
@@ -597,6 +598,7 @@ function stampRun() {
 export {
   smooth,
   groundReach,
+  sandEdge,
   glslFloat,
   WY,
   UU,

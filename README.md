@@ -34,6 +34,8 @@ Internet hanya dipakai untuk memuat font.
 
 Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`. `Ctrl`+`W` menutup tab, jadi browser bertanya dulu kalau match masih berjalan.
 
+Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Titik A, B, dan C ada di tebing, di tengah medan.
+
 Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
 ## Tim
@@ -70,7 +72,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | Berkas | Isi |
 |---|---|
 | `src/index.html` | Halaman, kanvas, dan ikon |
-| `src/maps.ts` | Data tiap peta: ukuran, markas, titik, rintangan, perlindungan, dan jalan |
+| `src/maps.ts` | Data tiap peta: ukuran, markas, sektor, titik kuat, rintangan, perlindungan, dan jalan |
 | `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
@@ -84,6 +86,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/core.ts` | Renderer, kamera, matahari |
 | `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |
 | `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank, dan tampilan tiap tim |
+| `src/game/scenery/shore.ts` | Pemandangan pantai dan tembok laut |
+| `src/game/scenery/inland.ts` | Pemandangan tebing, desa, dan jalan pedalaman |
 | `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
 | `src/game/audio.ts` | Suara: efek, suasana, dan musik |
 | `src/audio/` | Rekaman suara CC0. Daftar sumbernya di [README](src/audio/README.md) |

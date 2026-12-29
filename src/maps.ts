@@ -11,6 +11,11 @@ export type Cover = [x: number, z: number, wallAngle: number, kind: string];
 export interface MapPoint extends Pos {
   n: string;
 }
+export interface Sector {
+  south: number;
+  north: number;
+  strongpoints: Pos[];
+}
 export type RoadBend = [controlX: number, controlZ: number, x: number, z: number];
 export interface Road {
   relativeWidth: number;
@@ -21,6 +26,7 @@ export interface BattleMap {
   width: number;
   depth: number;
   headquarters: [south: Pos, north: Pos];
+  sectors: Sector[];
   points: MapPoint[];
   obstacles: Obstacle[];
   cover: Cover[];
@@ -28,16 +34,12 @@ export interface BattleMap {
 }
 
 const negate = (value: number) => (value === 0 ? 0 : -value);
-const NORTHERN_KIND: Record<string, string> = { house: 'oiltank' };
+const mirrored = ({ x, z }: Pos): Pos => ({ x: negate(x), z: negate(z) });
+const NORTHERN_KIND: Record<string, string> = { house: 'oiltank', oiltank: 'house' };
 const withMirroredObstacles = (southernHalf: Obstacle[]) =>
   southernHalf.flatMap((obstacle) => [
     obstacle,
-    {
-      ...obstacle,
-      x: negate(obstacle.x),
-      z: negate(obstacle.z),
-      k: NORTHERN_KIND[obstacle.k] ?? obstacle.k,
-    },
+    { ...obstacle, ...mirrored(obstacle), k: NORTHERN_KIND[obstacle.k] ?? obstacle.k },
   ]);
 const withMirroredCover = (southernHalf: Cover[]) =>
   southernHalf.flatMap((cover): Cover[] => {
@@ -45,27 +47,94 @@ const withMirroredCover = (southernHalf: Cover[]) =>
     return [cover, [negate(x), negate(z), wallAngle, kind]];
   });
 
-const omaha: BattleMap = {
-  width: 60,
-  depth: 88,
-  headquarters: [
-    { x: 0, z: 37 },
-    { x: 0, z: -37 },
+const withMirroredSectors = (southernSectors: Sector[], middle: Sector) => [
+  ...southernSectors,
+  middle,
+  ...southernSectors
+    .map(({ south, north, strongpoints }) => ({
+      south: negate(north),
+      north: negate(south),
+      strongpoints: strongpoints.map(mirrored),
+    }))
+    .reverse(),
+];
+
+interface SectorLayout {
+  sector: Sector;
+  obstacles: Obstacle[];
+  cover: Cover[];
+}
+const beachAndInlandRoad: SectorLayout = {
+  sector: {
+    south: 90,
+    north: 54,
+    strongpoints: [
+      { x: -15, z: 62 },
+      { x: 15, z: 62 },
+    ],
+  },
+  obstacles: [
+    { k: 'wreck', x: -23, z: 72, w: 1.6, d: 2.4 },
+    { k: 'wreck', x: 5.5, z: 60, w: 1.6, d: 2.4 },
+    { k: 'rock', x: 24, z: 58, w: 2.2, d: 1.8 },
+    { k: 'rock', x: -25, z: 57, w: 2.2, d: 1.8 },
   ],
-  points: [
-    { n: 'A', x: -18, z: 0 },
-    { n: 'B', x: 0, z: 0 },
-    { n: 'C', x: 18, z: 0 },
+  cover: [
+    [-15, 58.1, 0, 'sandbags'],
+    [-15, 65.9, 0, 'sandbags'],
+    [15, 58.1, 0, 'sandbags'],
+    [15, 65.9, 0, 'sandbags'],
+    [-5, 57, 0, 'sandbags'],
+    [23, 69, 0, 'wall'],
+    [-6, 68, 0, 'wall'],
   ],
-  obstacles: withMirroredObstacles([
+};
+const seaWallAndVillage: SectorLayout = {
+  sector: {
+    south: 54,
+    north: 18,
+    strongpoints: [
+      { x: -16, z: 37 },
+      { x: 13, z: 34 },
+    ],
+  },
+  obstacles: [
+    { k: 'oiltank', x: -24, z: 29, w: 2.6, d: 2.2 },
+    { k: 'oiltank', x: -6.5, z: 44, w: 2.6, d: 2.2 },
+    { k: 'oiltank', x: 23, z: 42, w: 2.6, d: 2.2 },
+    { k: 'wreck', x: 4.5, z: 24, w: 1.6, d: 2.4 },
+  ],
+  cover: [
+    [-16, 33.1, 0, 'sandbags'],
+    [-16, 40.9, 0, 'sandbags'],
+    [13, 30.1, 0, 'sandbags'],
+    [13, 37.9, 0, 'sandbags'],
+    [-22, 50, 0, 'wall'],
+    [-9, 51, 0, 'wall'],
+    [8, 50, 0, 'wall'],
+    [22, 51, 0, 'wall'],
+    [-3, 23, 0, 'sandbags'],
+    [9, 26, 0, 'sandbags'],
+  ],
+};
+const bluff: SectorLayout = {
+  sector: {
+    south: 18,
+    north: -18,
+    strongpoints: [
+      { x: -18, z: 0 },
+      { x: 0, z: 0 },
+      { x: 18, z: 0 },
+    ],
+  },
+  obstacles: [
     { k: 'house', x: -10.5, z: 14, w: 2.6, d: 2.2 },
     { k: 'house', x: 11, z: 17, w: 2.4, d: 2.6 },
     { k: 'rock', x: -23.5, z: 13, w: 2.2, d: 1.8 },
     { k: 'rock', x: 24, z: 9, w: 1.8, d: 2.2 },
     { k: 'derrick', x: -8.8, z: 3.4, w: 2.3, d: 2.3 },
-    { k: 'wreck', x: 4.5, z: 24, w: 1.6, d: 2.4 },
-  ]),
-  cover: withMirroredCover([
+  ],
+  cover: [
     [-18, 3.9, 0, 'sandbags'],
     [0, 3.9, 0, 'sandbags'],
     [18, 3.9, 0, 'sandbags'],
@@ -76,32 +145,54 @@ const omaha: BattleMap = {
     [-18, 17, 0, 'wall'],
     [18, 14, 0, 'wall'],
     [11.8, 6.5, 0.6, 'wall'],
-    [-3, 23, 0, 'sandbags'],
-    [9, 26, 0, 'sandbags'],
-  ]),
+  ],
+};
+const southernLayouts = [beachAndInlandRoad, seaWallAndVillage, bluff];
+
+const omaha: BattleMap = {
+  width: 60,
+  depth: 180,
+  headquarters: [
+    { x: 0, z: 83 },
+    { x: 0, z: -83 },
+  ],
+  sectors: withMirroredSectors([beachAndInlandRoad.sector, seaWallAndVillage.sector], bluff.sector),
+  points: bluff.sector.strongpoints.map((strongpoint, i) => ({ n: 'ABC'[i], ...strongpoint })),
+  obstacles: withMirroredObstacles(southernLayouts.flatMap(({ obstacles }) => obstacles)),
+  cover: withMirroredCover(southernLayouts.flatMap(({ cover }) => cover)),
   roads: [
     {
       relativeWidth: 1,
-      from: [0, 36],
+      from: [0, 82],
       bends: [
-        [-1, 18, 0, 0],
-        [1, -18, 0, -36],
+        [-1, 62, 0, 42],
+        [1, 20, 0, 0],
+        [-1, -20, 0, -42],
+        [1, -62, 0, -82],
       ],
     },
     {
       relativeWidth: 1,
-      from: [0, 30],
+      from: [0, 76],
       bends: [
-        [-16, 24, -18, 0],
-        [-17, -22, 0, -30],
+        [-14, 74, -15, 62],
+        [-17, 50, -16, 37],
+        [-17, 18, -18, 0],
+        [-18, -18, -13, -34],
+        [-11, -48, -15, -62],
+        [-14, -74, 0, -76],
       ],
     },
     {
       relativeWidth: 1,
-      from: [0, 30],
+      from: [0, 76],
       bends: [
-        [17, 22, 18, 0],
-        [16, -24, 0, -30],
+        [14, 74, 15, 62],
+        [11, 48, 13, 34],
+        [18, 18, 18, 0],
+        [17, -18, 16, -37],
+        [17, -50, 15, -62],
+        [14, -74, 0, -76],
       ],
     },
     {

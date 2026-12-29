@@ -3,11 +3,27 @@ import { AUTO, SC, TAU, U, clamp, field, hyp, lerp, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
 import type { Road } from '../maps.ts';
-import { QS, UU, WY, groundMat, groundReach, smooth, uber, waterMat } from './materials.ts';
+import {
+  QS,
+  UU,
+  WY,
+  groundMat,
+  groundReach,
+  sandEdge,
+  smooth,
+  uber,
+  waterMat,
+} from './materials.ts';
+import { inland } from './scenery/inland.ts';
+import { shore } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
 const { width, depth, halfWidth, halfDepth } = field;
 const [southHq, northHq] = field.headquarters;
+const strongpoints = field.sectors.flatMap((sector) => sector.strongpoints);
+const METRES_PER_SCENERY_SET = 88;
+const scenerySets = depth / METRES_PER_SCENERY_SET;
+const thinnedScenerySets = Math.sqrt(scenerySets);
 // small screens use lighter models
 const HD = (store.get('gfx') || 'auto') === 'auto' ? AUTO === 'high' : store.get('gfx') === 'high';
 // src/scene/Scene.tsx puts these groups in the scene
@@ -36,13 +52,13 @@ const CR: [x: number, z: number, r: number, d: number][] = [];
 {
   // craters: deep ones hold water
   const ok = (x: number, z: number, r: number) =>
-    field.points.every((p) => hyp(p.x - x, p.z - z) > r + 2) &&
+    strongpoints.every((p) => hyp(p.x - x, p.z - z) > r + 2) &&
     field.cover.every((c) => hyp(c[0] - x, c[1] - z) > r + 2.4) &&
     field.obstacles.every((o) => hyp(o.x - x, o.z - z) > r + 3) &&
     field.headquarters.every((b) => hyp(b.x - x, b.z - z) > 9) &&
     z < halfDepth - 15;
-  for (let i = 0, t = 0; i < 40 && t < 900; t++) {
-    const wet = i < 11;
+  for (let i = 0, t = 0; i < 40 * scenerySets && t < 900 * scenerySets; t++) {
+    const wet = i < 11 * scenerySets;
     const r = wet ? 1.9 + rr() * 1.1 : 0.7 + rr() * 1.3;
     const x = (rr() - 0.5) * (width - 6);
     const z = (rr() - 0.5) * (depth - 20);
@@ -58,7 +74,7 @@ function hill(x: number, z: number) {
   const v =
     (e * 0.2 + e * e * 0.006 + f * 0.16 + f * f * 0.005) *
     (0.55 + 0.9 * nf(x * 0.06, z * 0.06)) *
-    (1 - smooth(halfDepth - 28, halfDepth - 4, z));
+    (1 - smooth(sandEdge - 11, sandEdge + 13, z));
   return 11 * (1 - Math.exp(-v / 11));
 }
 const waterline = halfDepth - 11;
@@ -66,8 +82,8 @@ function height(x: number, z: number) {
   let h =
     (nf(x * 0.13 + 3, z * 0.13) - 0.5) *
     0.75 *
-    (1 - smooth(halfDepth - 20, halfDepth - 10, z) * 0.8) *
-    (0.35 + 0.65 * smooth(4, 10, Math.min(...field.points.map((p) => hyp(p.x - x, p.z - z)))));
+    (1 - smooth(sandEdge - 3, sandEdge + 7, z) * 0.8) *
+    (0.35 + 0.65 * smooth(4, 10, Math.min(...strongpoints.map((p) => hyp(p.x - x, p.z - z)))));
   if (z > waterline) h -= ((z - waterline) / 8.5) ** 1.5 * 0.46;
   h = Math.max(h, -5);
   for (const [a, b, r, d] of CR) {
@@ -148,7 +164,7 @@ let roadAt: (x: number, z: number) => number;
     g.fill();
     g.restore();
   };
-  for (const p of field.points) blob(p.x, p.z, 7.5, 7, 0, '#c00000');
+  for (const p of strongpoints) blob(p.x, p.z, 7.5, 7, 0, '#c00000');
   for (const b of field.headquarters) blob(b.x, b.z, 11, 8, 0, '#900000');
   for (const [x, z, r] of CR) blob(x, z, r * 1.45, r * 1.45, 0, '#00d800');
   for (const o of field.obstacles) {
@@ -957,6 +973,8 @@ const M: Record<string, () => Part[]> = {
     return o;
   },
 };
+const sceneryKit = { P, at, box, cyl, rock, hAt, rr };
+type SceneryKit = typeof sceneryKit;
 const burningBunkers = [
   { sceneryX: 13, sceneryZ: northHq.z - 4, size: 1.2 },
   { sceneryX: -14, sceneryZ: northHq.z - 5, size: 1.1 },
@@ -1177,31 +1195,8 @@ const ALLOBJ: Part[] = [];
       at(M.oiltank(), sceneryX, G0(sceneryX, sceneryZ), sceneryZ, Math.PI, size),
     ),
   );
-  const powerPoles = [
-    [3 - halfWidth, halfDepth - 24, 0.05],
-    [2.5 - halfWidth, halfDepth - 42, -0.08],
-    [3.5 - halfWidth, 26 - halfDepth, 0.12],
-    [halfWidth - 2.5, halfDepth - 22, -0.05],
-    [halfWidth - 3, 42 - halfDepth, 0.1],
-    [halfWidth - 2, 22 - halfDepth, -0.22],
-  ];
-  for (const [x, z, r] of powerPoles)
-    all.push(
-      ...at(
-        [
-          P(cyl(0.11, 0.15, 7, 8), '#5b4a37', 'wood', 0, 3.4, 0, 0, 0, r),
-          P(box(1.9, 0.12, 0.12), '#4f3f2e', 'wood', -r * 6.2, 6.3, 0, 0, 0, r),
-          ...[-0.8, 0, 0.8].map((k) =>
-            P(cyl(0.06, 0.08, 0.2, 6), '#cfd4cf', 'glass', -r * 6.4 + k, 6.48 + k * r, 0),
-          ),
-        ],
-        x,
-        G0(x, z),
-        z,
-        0.4,
-      ),
-    );
-  for (let i = 0; i < 46; i++) {
+  all.push(...shore(sceneryKit), ...inland(sceneryKit));
+  for (let i = 0; i < 46 * scenerySets; i++) {
     const x = (rr() - 0.5) * (width - 4);
     const z = (rr() - 0.5) * (depth - 24);
     if (roadAt(x, z) < 0.75)
@@ -1352,41 +1347,42 @@ let grassI: T.Group;
   const apple: P2[] = [];
   const hedge: [x: number, z: number, a: number][] = [];
   const near = (x: number, z: number, r: number) =>
-    field.points.every((p) => hyp(p.x - x, p.z - z) > 8.5) &&
+    strongpoints.every((p) => hyp(p.x - x, p.z - z) > 8.5) &&
     field.cover.every((c) => hyp(c[0] - x, c[1] - z) > r) &&
     field.obstacles.every((o) => hyp(o.x - x, o.z - z) > r + 1.5) &&
     CR.every((c) => hyp(c[0] - x, c[1] - z) > c[2] + 1) &&
     roadAt(x, z) < 0.3;
   const outOfViewWhenTurned = -halfDepth - 14;
-  for (let i = 0; i < 92; i++) {
-    const n = i % 3 === 0;
+  const treesBeyondTheNorthernEdge = 31;
+  const treesBesideTheField = 61 * thinnedScenerySets;
+  for (let i = 0; i < treesBeyondTheNorthernEdge + treesBesideTheField; i++) {
+    const n = i < treesBeyondTheNorthernEdge;
     const s = rr() < 0.5 ? -1 : 1;
     tree.push(
       n
         ? [(rr() - 0.5) * (width + 30), outOfViewWhenTurned - rr() * 18]
-        : [s * (halfWidth + 3 + rr() * 26), -halfDepth - 18 + rr() * (depth - 4)],
+        : [s * (halfWidth + 3 + rr() * 26), -halfDepth - 18 + rr() * (sandEdge + halfDepth + 13)],
     );
   }
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 110 * thinnedScenerySets; i++) {
     const x = (rr() - 0.5) * (width - 6);
-    const z = 12 - halfDepth + rr() * (depth - 28);
+    const z = 12 - halfDepth + rr() * (sandEdge + halfDepth - 11);
     if (near(x, z, 3)) bush.push([x, z]);
   }
-  for (let i = 0; i < 170; i++)
+  for (let i = 0; i < 170 * thinnedScenerySets; i++)
     bush.push([
       (rr() < 0.5 ? -1 : 1) * (halfWidth - 3.2 + rr() * 16),
-      -halfDepth - 14 + rr() * depth,
+      -halfDepth - 14 + rr() * (sandEdge + halfDepth + 17),
     ]);
   const hedgerowsLeavingTheField: number[] = [];
-  for (let z = 14 - halfDepth; z < halfDepth - 28; z += 20) hedgerowsLeavingTheField.push(z);
+  for (let z = 14 - halfDepth; z < sandEdge - 11; z += 20) hedgerowsLeavingTheField.push(z);
   for (const s of [-1, 1]) {
-    for (let z = -halfDepth; z < halfDepth - 22; z += 3.5)
-      hedge.push([s * (halfWidth + 0.4), z, 0]);
+    for (let z = -halfDepth; z < sandEdge - 5; z += 3.5) hedge.push([s * (halfWidth + 0.4), z, 0]);
     for (const z of hedgerowsLeavingTheField)
       for (let x = halfWidth + 3.5; x < halfWidth + 22; x += 3.5)
         hedge.push([s * x, z, Math.PI / 2]);
     for (let x = halfWidth + 4; x < halfWidth + 20; x += 5)
-      for (let z = 3 - halfDepth; z < halfDepth - 25; z += 5)
+      for (let z = 3 - halfDepth; z < sandEdge - 8; z += 5)
         if (hedgerowsLeavingTheField.every((c) => Math.abs(c - z) > 2.4))
           apple.push([s * (x + rr() * 1.4), z + rr() * 1.4]);
   }
@@ -1486,15 +1482,15 @@ let grassI: T.Group;
       [0.5, 0.5, 1.35],
     );
   }
-  const N = HD ? QS.high.grass : (QS.mid.grass * 1.6) | 0;
+  const N = Math.round((HD ? QS.high.grass : QS.mid.grass * 1.6) * scenerySets);
   const gl: Plant[] = [];
   for (let t = 0; gl.length < N && t < N * 5; t++) {
     const x = (rr() - 0.5) * (width + 16);
-    const z = -halfDepth - 8 + rr() * (depth - 6);
+    const z = -halfDepth - 8 + rr() * (sandEdge + halfDepth + 11);
     if (
       roadAt(x, z) > 0.22 ||
       rr() > 0.25 + 1.1 * nf(x * 0.2, z * 0.2) ||
-      z > halfDepth - 19 + nh(x, 1) * 5 ||
+      z > sandEdge - 2 + nh(x, 1) * 5 ||
       CR.some((c) => hyp(c[0] - x, c[1] - z) < c[2] * 1.1) ||
       field.obstacles.some((o) => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d)
     )
@@ -2222,3 +2218,4 @@ export {
   flags,
   fogPaint,
 };
+export type { SceneryKit };

@@ -148,7 +148,9 @@ function look() {
   sun.updateMatrixWorld();
 }
 const scr = (x: number, y: number, z: number): [number, number] => {
-  V.set(x, y + hAt(x, z), z).project(cam3);
+  V.set(x, y + hAt(x, z), z).applyMatrix4(cam3.matrixWorldInverse);
+  V.z = Math.min(V.z, -cam3.near);
+  V.applyMatrix4(cam3.projectionMatrix);
   return [((V.x + 1) / 2) * vw, ((1 - V.y) / 2) * vh];
 };
 const ground = (x: number, y: number) => {
