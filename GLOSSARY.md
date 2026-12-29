@@ -1,6 +1,6 @@
 # World of War
 
-A browser real-time strategy game about one beach battle in Normandy, June 1944.
+A browser real-time strategy game about battles between America and Germany in Western Europe, 1944–45, seen from the commander's point of view. The first is Omaha Beach.
 
 ## Language
 
@@ -11,7 +11,7 @@ One of the two opponents in a match: the player, or the AI enemy.
 _Avoid_: Team, player number
 
 **Team**:
-The army a side fights as, Germany or America. It sets looks, voices, music and story, never rules or strength.
+The army a side fights as, Germany or America. It sets looks, voices, music and story, never strength. In Offensive and Defence the map's history decides which team attacks.
 _Avoid_: Side, faction, nation
 
 **Squad**:
@@ -30,9 +30,77 @@ _Avoid_: Attack (which names one enemy as its target)
 
 **Stop**:
 An order to drop the current order and hold the present position.
-_Avoid_: Retreat (which sends the squad back to base)
+_Avoid_: Retreat (which sends the squad back to recover)
+
+### Battlefield
+
+**Map**:
+One battlefield, named after a real battle between America and Germany.
+_Avoid_: Level, scene, arena
+
+**Sector**:
+One of the strips a map is divided into, in a row from one headquarters to the other. A side takes sectors in that order.
+_Avoid_: Zone, territory, area
+
+**Strongpoint**:
+A place inside a sector that a side captures by keeping squads there. A sector has two or more, and falls when the attacker holds them all.
+_Avoid_: Point, flag, objective
+
+**Front line**:
+The border between the sectors of the two sides. Only the sectors that touch it can be taken.
+_Avoid_: Border, active zone
+
+**Headquarters**:
+The place at a side's own end of the map where its squads can arrive until its last sector falls. Machine-gun nests guard it.
+_Avoid_: Base, spawn, garrison
+
+**Nest**:
+A fixed machine-gun position that guards a headquarters and can be destroyed for good.
+_Avoid_: Bunker, turret, base defence
+
+### Logistics
+
+**Supplies**:
+The one currency of a side, spent on squads and on building at the front.
+_Avoid_: Resources, money, manpower
+
+**Garrison**:
+A forward place, built during a match, where new squads arrive and retreating squads recover. It is locked while enemies are near and can be destroyed.
+_Avoid_: Outpost, spawn point, or a group of guards (a garrison holds no soldiers of its own)
+
+**Rally point**:
+The headquarters or garrison the commander has chosen for new squads to arrive at.
+_Avoid_: Spawn, waypoint
+
+**Crate**:
+Supplies standing on the ground at the front, ready for infantry to build a garrison from. Either side can take it.
+_Avoid_: Supplies (the currency), cargo
+
+**Supply truck**:
+The vehicle that carries a crate from headquarters to the front, and can be ambushed on the way. It is not a squad.
+_Avoid_: Transport, convoy
+
+**Supply drop**:
+A crate parachuted from an aircraft to a place the commander chooses. Faster than the truck, but it costs supplies.
+_Avoid_: Airdrop, airstrike
 
 ### Game flow
+
+**Mode**:
+The rule that decides what each side must do to win a match: Territory, Offensive or Defence.
+_Avoid_: Game type, scenario, difficulty
+
+**Territory**:
+The mode where both sides start equal and push the front line. Holding every sector wins, or the most sectors when time runs out.
+_Avoid_: Conquest, Warfare, domination
+
+**Offensive**:
+The mode where the player must take every sector up to the enemy headquarters before time runs out. Each sector taken adds time.
+_Avoid_: Attack (an order), Assault
+
+**Defence**:
+The same battle as Offensive, with the player on the holding side.
+_Avoid_: Survival, waves, horde
 
 **Title**:
 The first screen, showing the logo while loading starts.
@@ -53,6 +121,10 @@ _Avoid_: Tutorial, introduction
 **Match**:
 One battle, from the first squad to a win or loss.
 _Avoid_: Game, round, session
+
+**Command map**:
+The full-screen paper map of the real battlefield, where the commander gives supply orders while the match goes on.
+_Avoid_: Minimap (the small one in a corner), menu
 
 ### Sound
 
