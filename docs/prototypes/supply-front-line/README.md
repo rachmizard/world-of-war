@@ -31,4 +31,15 @@ Buka `index.html` di browser. Tidak perlu server.
 
 ## Putusan
 
-Belum ada. Menunggu 2 sampai 3 match dari pemain.
+29 Desember 2026, dimainkan di iPhone 17 Pro dengan angka awal: **pasokan dipertahankan, lanjut dibangun.**
+
+| Pertanyaan | Jawaban pemain |
+|---|---|
+| Truk: keputusan atau pekerjaan tambahan? | Aman. Truk dipahami sebagai fondasi garnisun dan pasokan |
+| Sadar garnisun terkunci, dan tahu harus apa? | Ya. Panggil regu untuk menyerang musuh yang mengincarnya |
+| Garnisun mengubah tempat bertempur? | Ya. Seperti cekpoin tempat regu muncul |
+| Garis depan bergerak? | Ya |
+| 8 regu terlalu banyak di HP? | Tidak, asalkan UI-nya muat, misalnya lewat modal |
+| Angka yang diubah | Tidak ada |
+
+Belum terjawab: apakah truk juga membawa pasokan (mata uang). Di purwarupa, truk hanya membawa peti untuk garnisun.
