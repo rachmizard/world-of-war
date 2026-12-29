@@ -1,17 +1,15 @@
-import { C, FREE, MARK, SD } from '../../game/core.ts';
+import { FREE, MARK, SD, field } from '../../game/core.ts';
 import type { Team } from '../../game/state.ts';
+import type { Road } from '../../maps.ts';
 
-const HALF_WIDTH = C.W / 2;
-const HALF_HEIGHT = C.H / 2;
+const { width, depth, halfWidth, halfDepth } = field;
+const [mine, enemy] = field.headquarters;
 const BEACH_DEPTH = 9;
 const SEA_DEPTH = 4.5;
-const ROADS = [
-  'M0 36Q-1 18 0 0Q1 -18 0 -36',
-  'M0 30Q-16 24 -18 0Q-17 -22 0 -30',
-  'M0 30Q17 22 18 0Q16 -24 0 -30',
-  'M-18 0Q-9 -2 0 0Q9 2 18 0',
-];
 const WAVES = [1.3, 2.9];
+
+const outline = ({ from, bends }: Road) => `M${from}${bends.map((bend) => `Q${bend}`).join('')}`;
+const pointNames = new Intl.ListFormat('id').format(field.points.map(({ n }) => n));
 
 function Label({ x, y, children }: { x: number; y: number; children: string }) {
   return (
@@ -24,23 +22,23 @@ function Shore({ atBottom }: { atBottom: boolean }) {
   return (
     <g transform={atBottom ? undefined : 'scale(1 -1)'}>
       <rect
-        x={-HALF_WIDTH}
-        y={HALF_HEIGHT - BEACH_DEPTH}
-        width={C.W}
+        x={-halfWidth}
+        y={halfDepth - BEACH_DEPTH}
+        width={width}
         height={BEACH_DEPTH}
         fill="#dcc48c"
       />
       <rect
-        x={-HALF_WIDTH}
-        y={HALF_HEIGHT - SEA_DEPTH}
-        width={C.W}
+        x={-halfWidth}
+        y={halfDepth - SEA_DEPTH}
+        width={width}
         height={SEA_DEPTH}
         fill="#8fa9ad"
       />
-      {WAVES.map((depth) => (
+      {WAVES.map((offshore) => (
         <path
-          key={depth}
-          d={`M${-HALF_WIDTH} ${HALF_HEIGHT - depth}${'q2.5 -1.6 5 0t5 0'.repeat(C.W / 10)}`}
+          key={offshore}
+          d={`M${-halfWidth} ${halfDepth - offshore}${'q2.5 -1.6 5 0t5 0'.repeat(width / 10)}`}
           fill="none"
           stroke="#5f7d82"
           strokeWidth=".35"
@@ -54,27 +52,27 @@ function SectorMap({ team }: { team: Team }) {
   return (
     <figure className="pointer-events-none fixed right-[4vw] bottom-10 hidden w-[216px] rotate-[2.6deg] animate-deal bg-[#e4deC6] p-2.5 text-print shadow-[0_18px_36px_-6px_#000a] full:block">
       <svg
-        viewBox="-30 -44 60 88"
+        viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
         className="block w-full"
         role="img"
-        aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Titik A, B, dan C berjajar di tengah."
+        aria-label={`Peta medan. Kamu mulai di bawah, musuh di atas. Titik ${pointNames} berjajar di tengah.`}
       >
-        <rect x={-HALF_WIDTH} y={-HALF_HEIGHT} width={C.W} height={C.H} fill="#a9ab7c" />
+        <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
         <g
           transform={team === 'america' ? undefined : 'rotate(180)'}
           fill="none"
           stroke="#cbb98a"
           strokeWidth="3.6"
         >
-          {ROADS.map((road) => (
+          {field.roads.map(outline).map((road) => (
             <path key={road} d={road} />
           ))}
         </g>
         <Shore atBottom={team === 'america'} />
-        {C.obst.map(({ x, z, w, d }) => (
+        {field.obstacles.map(({ x, z, w, d }) => (
           <rect key={`${x},${z}`} x={x - w} y={z - d} width={w * 2} height={d * 2} fill="#4b4f38" />
         ))}
-        {C.cover.map(([x, z, angle]) => (
+        {field.cover.map(([x, z, angle]) => (
           <path
             key={`${x},${z}`}
             d="M-2.6 0H2.6"
@@ -83,8 +81,14 @@ function SectorMap({ team }: { team: Team }) {
             transform={`translate(${x} ${z}) rotate(${(angle * 180) / Math.PI})`}
           />
         ))}
-        <path d="M0 30V13M-3.4 17L0 12.4L3.4 17" fill="none" stroke={SD[0]} strokeWidth="1.8" />
-        {C.points.map(({ n, x, z }) => (
+        <path
+          d="M0 -7V-24M-3.4 -20L0 -24.6L3.4 -20"
+          fill="none"
+          stroke={SD[0]}
+          strokeWidth="1.8"
+          transform={`translate(${mine.x} ${mine.z})`}
+        />
+        {field.points.map(({ n, x, z }) => (
           <g key={n} transform={`translate(${x - 4} ${z - 4}) scale(.25)`}>
             <path d={MARK[2]} fill={FREE} stroke="#fff" strokeWidth="2.5" />
             <text x="16" y="22.5" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">
@@ -92,16 +96,16 @@ function SectorMap({ team }: { team: Team }) {
             </text>
           </g>
         ))}
-        <g transform="translate(-2.5 31.5) scale(.156)">
+        <g transform={`translate(${mine.x - 2.5} ${mine.z - 5.5}) scale(.156)`}>
           <path d={MARK[0]} fill={SD[0]} stroke="#fff" strokeWidth="3" />
         </g>
-        <g transform="translate(-2.5 -38) scale(.156)">
+        <g transform={`translate(${enemy.x - 2.5} ${enemy.z - 1}) scale(.156)`}>
           <path d={MARK[1]} fill={SD[1]} stroke="#fff" strokeWidth="3" />
         </g>
-        <Label x={9} y={35.3}>
+        <Label x={mine.x + 9} y={mine.z - 1.7}>
           Kamu
         </Label>
-        <Label x={10} y={-34.2}>
+        <Label x={enemy.x + 10} y={enemy.z + 2.8}>
           Musuh
         </Label>
       </svg>

@@ -1,4 +1,4 @@
-import { cam, clamp, hyp } from './core.ts';
+import { cam, clamp, field, hyp } from './core.ts';
 import { app } from './state.ts';
 import { UU } from './materials.ts';
 
@@ -289,14 +289,16 @@ function mix(dt: number) {
   }
   loop('fire', 'fire', out.amb, burning.v * 0.2, burning.x, burning.z);
   burning.v = 0;
+  const metresTowardsSea = cam.z * UU.uTurn.value;
+  const wavesFadeInFrom = field.halfDepth - 49;
   loop(
     'waves',
     'waves',
     out.amb,
-    0.6 + 1.1 * clamp((cam.z * UU.uTurn.value + 5) / 40, 0, 1),
+    0.6 + 1.1 * clamp((metresTowardsSea - wavesFadeInFrom) / 40, 0, 1),
     cam.x,
     cam.z,
-  ); // the sea is south, or north when the scenery is turned
+  );
   farT -= d;
   if (farT < 0 && takes.far && app.amb) {
     farT = 5 + Rn() * 10;

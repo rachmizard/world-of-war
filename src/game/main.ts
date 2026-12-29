@@ -1,5 +1,5 @@
 import type { Diff, Match } from '../sim.ts';
-import { AUTO, cam } from './core.ts';
+import { AUTO, cam, field } from './core.ts';
 import { setTeam } from './world.ts';
 import { app, store } from './state.ts';
 import type { Team, Tier } from './state.ts';
@@ -51,7 +51,7 @@ hot?.snapshot?.(() =>
       },
 );
 function start(d?: Partial<Save>) {
-  if (d?.G?.v === 2 && !d.G.over) {
+  if (d?.G?.v === 3 && d.G.map === field.id && !d.G.over) {
     app.G = d.G;
     if (d.team) setTeam(d.team);
     app.step = d.step ?? -1;

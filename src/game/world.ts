@@ -1,10 +1,13 @@
 import * as T from 'three';
-import { AUTO, C, SC, TAU, U, clamp, hyp, lerp, rr } from './core.ts';
+import { AUTO, SC, TAU, U, clamp, field, hyp, lerp, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
-import { QS, UU, WY, groundMat, smooth, uber, waterMat } from './materials.ts';
+import type { Road } from '../maps.ts';
+import { QS, UU, WY, groundMat, groundReach, smooth, uber, waterMat } from './materials.ts';
 
 // ===== WORLD: contoured terrain and models =====
+const { width, depth, halfWidth, halfDepth } = field;
+const [southHq, northHq] = field.headquarters;
 // small screens use lighter models
 const HD = (store.get('gfx') || 'auto') === 'auto' ? AUTO === 'high' : store.get('gfx') === 'high';
 // src/scene/Scene.tsx puts these groups in the scene
@@ -33,16 +36,16 @@ const CR: [x: number, z: number, r: number, d: number][] = [];
 {
   // craters: deep ones hold water
   const ok = (x: number, z: number, r: number) =>
-    C.points.every((p) => hyp(p.x - x, p.z - z) > r + 2) &&
-    C.cover.every((c) => hyp(c[0] - x, c[1] - z) > r + 2.4) &&
-    C.obst.every((o) => hyp(o.x - x, o.z - z) > r + 3) &&
-    C.base.every((b) => hyp(b.x - x, b.z - z) > 9) &&
-    z < 29;
+    field.points.every((p) => hyp(p.x - x, p.z - z) > r + 2) &&
+    field.cover.every((c) => hyp(c[0] - x, c[1] - z) > r + 2.4) &&
+    field.obstacles.every((o) => hyp(o.x - x, o.z - z) > r + 3) &&
+    field.headquarters.every((b) => hyp(b.x - x, b.z - z) > 9) &&
+    z < halfDepth - 15;
   for (let i = 0, t = 0; i < 40 && t < 900; t++) {
     const wet = i < 11;
     const r = wet ? 1.9 + rr() * 1.1 : 0.7 + rr() * 1.3;
-    const x = (rr() - 0.5) * 54;
-    const z = (rr() - 0.5) * 68;
+    const x = (rr() - 0.5) * (width - 6);
+    const z = (rr() - 0.5) * (depth - 20);
     if (ok(x, z, r) && CR.every((c) => hyp(c[0] - x, c[1] - z) > (c[2] + r) * 1.15)) {
       CR.push([x, z, r, wet ? 0.78 + rr() * 0.3 : r * 0.3]);
       i++;
@@ -50,21 +53,22 @@ const CR: [x: number, z: number, r: number, d: number][] = [];
   }
 }
 function hill(x: number, z: number) {
-  const e = Math.max(Math.abs(x) - 31, 0);
-  const f = Math.max(-z - 46, 0);
+  const e = Math.max(Math.abs(x) - (halfWidth + 1), 0);
+  const f = Math.max(-z - (halfDepth + 2), 0);
   const v =
     (e * 0.2 + e * e * 0.006 + f * 0.16 + f * f * 0.005) *
     (0.55 + 0.9 * nf(x * 0.06, z * 0.06)) *
-    (1 - smooth(16, 40, z));
+    (1 - smooth(halfDepth - 28, halfDepth - 4, z));
   return 11 * (1 - Math.exp(-v / 11));
 }
+const waterline = halfDepth - 11;
 function height(x: number, z: number) {
   let h =
     (nf(x * 0.13 + 3, z * 0.13) - 0.5) *
     0.75 *
-    (1 - smooth(24, 34, z) * 0.8) *
-    (0.35 + 0.65 * smooth(4, 10, Math.min(...C.points.map((p) => hyp(p.x - x, p.z - z)))));
-  if (z > 33) h -= ((z - 33) / 8.5) ** 1.5 * 0.46;
+    (1 - smooth(halfDepth - 20, halfDepth - 10, z) * 0.8) *
+    (0.35 + 0.65 * smooth(4, 10, Math.min(...field.points.map((p) => hyp(p.x - x, p.z - z)))));
+  if (z > waterline) h -= ((z - waterline) / 8.5) ** 1.5 * 0.46;
   h = Math.max(h, -5);
   for (const [a, b, r, d] of CR) {
     const q = hyp(x - a, z - b) / r;
@@ -76,15 +80,17 @@ function height(x: number, z: number) {
   }
   return h + hill(x, z);
 }
-const HX = 221;
-const HZ = 301;
+const HX = groundReach.x * 4 + 1;
+const HZ = groundReach.z * 4 + 1;
 const HG = new Float32Array(HX * HZ);
 for (let j = 0; j < HZ; j++)
-  for (let i = 0; i < HX; i++) HG[i + j * HX] = height(i * 0.5 - 55, j * 0.5 - 75);
-// Height in the world. The height field is in scenery coordinates, which setTeam() turns around
+  for (let i = 0; i < HX; i++)
+    HG[i + j * HX] = height(i * 0.5 - groundReach.x, j * 0.5 - groundReach.z);
 function hAt(x: number, z: number) {
-  const u = clamp((x * UU.uTurn.value + 55) * 2, 0, HX - 1.01);
-  const v = clamp((z * UU.uTurn.value + 75) * 2, 0, HZ - 1.01);
+  const sceneryX = x * UU.uTurn.value;
+  const sceneryZ = z * UU.uTurn.value;
+  const u = clamp((sceneryX + groundReach.x) * 2, 0, HX - 1.01);
+  const v = clamp((sceneryZ + groundReach.z) * 2, 0, HZ - 1.01);
   const i = u | 0;
   const j = v | 0;
   const f = u - i;
@@ -97,27 +103,27 @@ const foot = (x: number, z: number) => Math.max(hAt(x, z), WY - 0.3); // foot he
 // ground mix map: R road, G crater, B baked contact shadow
 let roadAt: (x: number, z: number) => number;
 {
-  const W = 880;
-  const H = 1200;
+  const S = 8;
+  const W = groundReach.x * 2 * S;
+  const H = groundReach.z * 2 * S;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
   const g = cv.getContext('2d', { willReadFrequently: true })!;
-  const X = (x: number) => ((x + 55) / 110) * W;
-  const Z = (z: number) => ((z + 75) / 150) * H;
-  const S = W / 110;
+  const X = (x: number) => ((x + groundReach.x) / (groundReach.x * 2)) * W;
+  const Z = (z: number) => ((z + groundReach.z) / (groundReach.z * 2)) * H;
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'lighter';
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  const road = (w: number, c: string, ...p: number[]) => {
+  const road = (w: number, c: string, { from, bends }: Road) => {
     g.strokeStyle = c;
     g.lineWidth = w * S;
     g.beginPath();
-    g.moveTo(X(p[0]), Z(p[1]));
-    for (let i = 2; i < p.length; i += 4)
-      g.quadraticCurveTo(X(p[i]), Z(p[i + 1]), X(p[i + 2]), Z(p[i + 3]));
+    g.moveTo(X(from[0]), Z(from[1]));
+    for (const [controlX, controlZ, x, z] of bends)
+      g.quadraticCurveTo(X(controlX), Z(controlZ), X(x), Z(z));
     g.stroke();
   };
   for (const [w, c] of [
@@ -125,12 +131,8 @@ let roadAt: (x: number, z: number) => number;
     [4.4, '#480000'],
     [3.2, '#500000'],
     [2, '#300000'],
-  ] as [number, string][]) {
-    road(w, c, 0, 36, -1, 18, 0, 0, 1, -18, 0, -36);
-    road(w, c, 0, 30, -16, 24, -18, 0, -17, -22, 0, -30);
-    road(w, c, 0, 30, 17, 22, 18, 0, 16, -24, 0, -30);
-    road(w * 0.7, c, -18, 0, -9, -2, 0, 0, 9, 2, 18, 0);
-  }
+  ] as [number, string][])
+    for (const path of field.roads) road(w * path.relativeWidth, c, path);
   const blob = (x: number, z: number, rx: number, rz: number, a: number, c: string) => {
     g.save();
     g.translate(X(x), Z(z));
@@ -146,14 +148,14 @@ let roadAt: (x: number, z: number) => number;
     g.fill();
     g.restore();
   };
-  for (const p of C.points) blob(p.x, p.z, 7.5, 7, 0, '#c00000');
-  for (const b of C.base) blob(b.x, b.z, 11, 8, 0, '#900000');
+  for (const p of field.points) blob(p.x, p.z, 7.5, 7, 0, '#c00000');
+  for (const b of field.headquarters) blob(b.x, b.z, 11, 8, 0, '#900000');
   for (const [x, z, r] of CR) blob(x, z, r * 1.45, r * 1.45, 0, '#00d800');
-  for (const o of C.obst) {
+  for (const o of field.obstacles) {
     blob(o.x, o.z, o.w * 1.75, o.d * 1.75, 0, '#0000b0');
     blob(o.x, o.z, o.w * 1.7, o.d * 1.7, 0, '#600000');
   }
-  for (const [x, z, a] of C.cover) blob(x, z, 3.5, 1.35, a, '#0000b8');
+  for (const [x, z, a] of field.cover) blob(x, z, 3.5, 1.35, a, '#0000b8');
   const d = g.getImageData(0, 0, W, H).data;
   roadAt = (x, z) => {
     const i = (clamp(X(x) | 0, 0, W - 1) + clamp(Z(z) | 0, 0, H - 1) * W) * 4;
@@ -177,8 +179,8 @@ let waterM: T.Mesh;
     return o;
   };
   const gs = HD ? 0.5 : 0.75;
-  const xs = axis(-33, 33, gs, 130, HD ? 26 : 16);
-  const zs = axis(-50, 58, gs, 120, HD ? 24 : 15);
+  const xs = axis(-halfWidth - 3, halfWidth + 3, gs, 130, HD ? 26 : 16);
+  const zs = axis(-halfDepth - 6, halfDepth + 14, gs, 120, HD ? 24 : 15);
   const nx = xs.length;
   const nz = zs.length;
   const pos = new Float32Array(nx * nz * 3);
@@ -959,10 +961,10 @@ const ALLOBJ: Part[] = [];
 {
   const all = ALLOBJ;
   const G0 = (x: number, z: number) => hAt(x, z);
-  C.obst.forEach((o) =>
+  field.obstacles.forEach((o) =>
     all.push(...at(M[o.k](), o.x, G0(o.x, o.z) - 0.03, o.z, o.z < 0 ? Math.PI : 0)),
   );
-  C.cover.forEach(([x, z, a, k]) => {
+  field.cover.forEach(([x, z, a, k]) => {
     const m = M[k]();
     const c = Math.cos(a);
     const s = Math.sin(a);
@@ -1049,7 +1051,7 @@ const ALLOBJ: Part[] = [];
       );
   for (const sd of [-1, 1])
     ship.push(...on(star(0.62), sd * 2.84, 1.6, 4.3, 0, (sd * Math.PI) / 2));
-  all.push(...at(ship, -9, -0.42, 41.4, 0.12));
+  all.push(...at(ship, -9, -0.42, southHq.z + 4.4, 0.12));
   // tents and crates
   const tent = new T.BufferGeometry();
   const tv: number[] = [];
@@ -1102,13 +1104,13 @@ const ALLOBJ: Part[] = [];
         P(cyl(0.05, 0.05, 2.6, 6), '#5a4128', 'wood', 0, 1.25, -2.72),
       ],
       9,
-      G0(9, 36.4),
-      36.4,
+      G0(9, southHq.z - 0.6),
+      southHq.z - 0.6,
       0.3,
     ),
-    ...crate(4.2, G0(4.2, 38.6), 38.6, 1.1, 0.2),
-    ...crate(5.6, G0(5.6, 38.9), 38.9, 1, 0.6),
-    ...crate(4.8, G0(4.8, 38.7) + 0.86, 38.7, 0.85, 0.9),
+    ...crate(4.2, G0(4.2, southHq.z + 1.6), southHq.z + 1.6, 1.1, 0.2),
+    ...crate(5.6, G0(5.6, southHq.z + 1.9), southHq.z + 1.9, 1, 0.6),
+    ...crate(4.8, G0(4.8, southHq.z + 1.7) + 0.86, southHq.z + 1.7, 0.85, 0.9),
   );
   for (let i = 0; i < 4; i++)
     all.push(
@@ -1119,14 +1121,14 @@ const ALLOBJ: Part[] = [];
           P(new T.TorusGeometry(0.365, 0.025, 5, 16), '#444', 'steel', 0, 0.64, 0, 1.571, 0, 0),
         ],
         6.6 + (i % 2) * 0.8,
-        G0(7, 32),
-        31.6 + (i > 1 ? 0.8 : 0),
+        G0(7, southHq.z - 5),
+        southHq.z - 5.4 + (i > 1 ? 0.8 : 0),
         i,
       ),
     );
   // headquarters bunker
   const B = '#8f8b7a';
-  const by = G0(0, -40) - 0.1;
+  const by = G0(0, northHq.z - 3) - 0.1;
   all.push(
     P(
       prof(
@@ -1143,13 +1145,13 @@ const ALLOBJ: Part[] = [];
       'concrete',
       0,
       by,
-      -40.2,
+      northHq.z - 3.2,
     ),
-    P(rbox(10.2, 0.6, 6.2, 0.16), '#7e7a6a', 'concrete', 0, by + 2.95, -40.2),
-    P(rbox(6.4, 0.5, 1, 0.05), '#141310', 'rubber', 0, by + 1.95, -37.75),
-    P(rbox(3.4, 1.3, 3.2, 0.16), B, 'concrete', 0, by + 3.8, -40.8),
-    P(cyl(0.07, 0.09, 2.2, 8), '#2a2a28', 'steel', -1.4, by + 1.95, -36.9, 1.571, 0, 0),
-    P(cyl(0.07, 0.09, 2.2, 8), '#2a2a28', 'steel', 1.4, by + 1.95, -36.9, 1.571, 0, 0),
+    P(rbox(10.2, 0.6, 6.2, 0.16), '#7e7a6a', 'concrete', 0, by + 2.95, northHq.z - 3.2),
+    P(rbox(6.4, 0.5, 1, 0.05), '#141310', 'rubber', 0, by + 1.95, northHq.z - 0.75),
+    P(rbox(3.4, 1.3, 3.2, 0.16), B, 'concrete', 0, by + 3.8, northHq.z - 3.8),
+    P(cyl(0.07, 0.09, 2.2, 8), '#2a2a28', 'steel', -1.4, by + 1.95, northHq.z + 0.1, 1.571, 0, 0),
+    P(cyl(0.07, 0.09, 2.2, 8), '#2a2a28', 'steel', 1.4, by + 1.95, northHq.z + 0.1, 1.571, 0, 0),
   );
   for (let i = 0; i < 22; i++)
     all.push(
@@ -1159,26 +1161,26 @@ const ALLOBJ: Part[] = [];
         'stone',
         -5 + i * 0.47,
         by + 3.2,
-        -37.6 + rr() * 0.4,
+        northHq.z - 0.6 + rr() * 0.4,
       ),
     );
   const k7 = M.sandbags();
   const k8 = M.sandbags();
   all.push(
-    ...at(k7, -7.6, G0(-7.6, -36), -36),
-    ...at(k8, 7.6, G0(7.6, -36), -36),
-    ...at(M.oiltank(), 13, G0(13, -41), -41, Math.PI, 1.2),
-    ...at(M.oiltank(), -14, G0(-14, -42), -42, Math.PI, 1.1),
+    ...at(k7, -7.6, G0(-7.6, northHq.z + 1), northHq.z + 1),
+    ...at(k8, 7.6, G0(7.6, northHq.z + 1), northHq.z + 1),
+    ...at(M.oiltank(), 13, G0(13, northHq.z - 4), northHq.z - 4, Math.PI, 1.2),
+    ...at(M.oiltank(), -14, G0(-14, northHq.z - 5), northHq.z - 5, Math.PI, 1.1),
   );
-  // power poles and small debris
-  for (const [x, z, r] of [
-    [-27, 20, 0.05],
-    [-27.5, 2, -0.08],
-    [-26.5, -18, 0.12],
-    [27.5, 22, -0.05],
-    [27, -2, 0.1],
-    [28, -22, -0.22],
-  ])
+  const powerPoles = [
+    [3 - halfWidth, 20, 0.05],
+    [2.5 - halfWidth, 2, -0.08],
+    [3.5 - halfWidth, -18, 0.12],
+    [halfWidth - 2.5, 22, -0.05],
+    [halfWidth - 3, -2, 0.1],
+    [halfWidth - 2, -22, -0.22],
+  ];
+  for (const [x, z, r] of powerPoles)
     all.push(
       ...at(
         [
@@ -1195,8 +1197,8 @@ const ALLOBJ: Part[] = [];
       ),
     );
   for (let i = 0; i < 46; i++) {
-    const x = (rr() - 0.5) * 56;
-    const z = (rr() - 0.5) * 64;
+    const x = (rr() - 0.5) * (width - 4);
+    const z = (rr() - 0.5) * (depth - 24);
     if (roadAt(x, z) < 0.75)
       all.push(
         P(
@@ -1345,40 +1347,46 @@ let grassI: T.Group;
   const apple: P2[] = [];
   const hedge: [x: number, z: number, a: number][] = [];
   const near = (x: number, z: number, r: number) =>
-    C.points.every((p) => hyp(p.x - x, p.z - z) > 8.5) &&
-    C.cover.every((c) => hyp(c[0] - x, c[1] - z) > r) &&
-    C.obst.every((o) => hyp(o.x - x, o.z - z) > r + 1.5) &&
+    field.points.every((p) => hyp(p.x - x, p.z - z) > 8.5) &&
+    field.cover.every((c) => hyp(c[0] - x, c[1] - z) > r) &&
+    field.obstacles.every((o) => hyp(o.x - x, o.z - z) > r + 1.5) &&
     CR.every((c) => hyp(c[0] - x, c[1] - z) > c[2] + 1) &&
     roadAt(x, z) < 0.3;
+  const outOfViewWhenTurned = -halfDepth - 14;
   for (let i = 0; i < 92; i++) {
     const n = i % 3 === 0;
     const s = rr() < 0.5 ? -1 : 1;
     tree.push(
       n
-        ? [
-            (rr() - 0.5) * 90,
-            -58 - rr() * 18,
-          ] /* far back, so they stay out of view when the scenery is turned */
-        : [s * (33 + rr() * 26), -62 + rr() * 84],
+        ? [(rr() - 0.5) * (width + 30), outOfViewWhenTurned - rr() * 18]
+        : [s * (halfWidth + 3 + rr() * 26), -halfDepth - 18 + rr() * (depth - 4)],
     );
   }
   for (let i = 0; i < 110; i++) {
-    const x = (rr() - 0.5) * 54;
-    const z = -32 + rr() * 60;
+    const x = (rr() - 0.5) * (width - 6);
+    const z = 12 - halfDepth + rr() * (depth - 28);
     if (near(x, z, 3)) bush.push([x, z]);
   }
   for (let i = 0; i < 170; i++)
-    bush.push([(rr() < 0.5 ? -1 : 1) * (26.8 + rr() * 16), -58 + rr() * 88]);
-  const CROSS = [-30, -10, 10]; // z of the hedgerows that run away from the battlefield
+    bush.push([
+      (rr() < 0.5 ? -1 : 1) * (halfWidth - 3.2 + rr() * 16),
+      -halfDepth - 14 + rr() * depth,
+    ]);
+  const hedgerowsLeavingTheField: number[] = [];
+  for (let z = 14 - halfDepth; z < halfDepth - 28; z += 20) hedgerowsLeavingTheField.push(z);
   for (const s of [-1, 1]) {
-    for (let z = -44; z < 22; z += 3.5) hedge.push([s * 30.4, z, 0]);
-    for (const z of CROSS) for (let x = 33.5; x < 52; x += 3.5) hedge.push([s * x, z, Math.PI / 2]);
-    for (let x = 34; x < 50; x += 5)
-      for (let z = -41; z < 19; z += 5)
-        if (CROSS.every((c) => Math.abs(c - z) > 2.4))
+    for (let z = -halfDepth; z < halfDepth - 22; z += 3.5)
+      hedge.push([s * (halfWidth + 0.4), z, 0]);
+    for (const z of hedgerowsLeavingTheField)
+      for (let x = halfWidth + 3.5; x < halfWidth + 22; x += 3.5)
+        hedge.push([s * x, z, Math.PI / 2]);
+    for (let x = halfWidth + 4; x < halfWidth + 20; x += 5)
+      for (let z = 3 - halfDepth; z < halfDepth - 25; z += 5)
+        if (hedgerowsLeavingTheField.every((c) => Math.abs(c - z) > 2.4))
           apple.push([s * (x + rr() * 1.4), z + rr() * 1.4]);
   }
-  for (let x = -28; x <= 28; x += 3.5) hedge.push([x, -48, Math.PI / 2]);
+  for (let x = 2 - halfWidth; x <= halfWidth - 2; x += 3.5)
+    hedge.push([x, -halfDepth - 4, Math.PI / 2]);
   const O = new T.Object3D();
   const tint = new T.Color();
   interface Plant {
@@ -1476,14 +1484,14 @@ let grassI: T.Group;
   const N = HD ? QS.high.grass : (QS.mid.grass * 1.6) | 0;
   const gl: Plant[] = [];
   for (let t = 0; gl.length < N && t < N * 5; t++) {
-    const x = (rr() - 0.5) * 76;
-    const z = -52 + rr() * 82;
+    const x = (rr() - 0.5) * (width + 16);
+    const z = -halfDepth - 8 + rr() * (depth - 6);
     if (
       roadAt(x, z) > 0.22 ||
       rr() > 0.25 + 1.1 * nf(x * 0.2, z * 0.2) ||
-      z > 25 + nh(x, 1) * 5 ||
+      z > halfDepth - 19 + nh(x, 1) * 5 ||
       CR.some((c) => hyp(c[0] - x, c[1] - z) < c[2] * 1.1) ||
-      C.obst.some((o) => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d)
+      field.obstacles.some((o) => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d)
     )
       continue;
     const d = nf(x * 0.37 + 9, z * 0.37);
@@ -1501,7 +1509,7 @@ let grassI: T.Group;
   veg(merge([P(gb.done(), '#76883a', 'grass')]), gl, 13, false, grassI);
 }
 // point flags: waving cloth
-const flags = C.points.map((p) => {
+const flags = field.points.map((p) => {
   const g = new T.Group();
   const y = hAt(p.x, p.z);
   const pole = new T.Mesh(
@@ -2128,25 +2136,27 @@ traI.receiveShadow = false;
 traI.material.color.setRGB(14, 7.5, 2.2);
 // fog of war (applied in the final composite)
 const fogC = document.createElement('canvas');
-fogC.width = 60;
-fogC.height = 88;
+fogC.width = width;
+fogC.height = depth;
 const fg = fogC.getContext('2d')!;
 const fogT = new T.CanvasTexture(fogC);
 function fogPaint() {
   if (app.mode === 'menu') return;
   fg.fillStyle = '#fff';
-  fg.fillRect(0, 0, 60, 88);
+  fg.fillRect(0, 0, width, depth);
   const eye = (x: number, z: number, r: number) => {
-    const k = fg.createRadialGradient(x + 30, z + 44, r * 0.7, x + 30, z + 44, r);
+    const u = x + halfWidth;
+    const v = z + halfDepth;
+    const k = fg.createRadialGradient(u, v, r * 0.7, u, v, r);
     k.addColorStop(0, '#000');
     k.addColorStop(1, '#0000');
     fg.fillStyle = k;
     fg.beginPath();
-    fg.arc(x + 30, z + 44, r, 0, TAU);
+    fg.arc(u, v, r, 0, TAU);
     fg.fill();
   };
   for (const u of app.G.units) if (!u.s) eye(u.x, u.z, U[u.k].see);
-  eye(C.base[0].x, C.base[0].z, 22);
+  eye(southHq.x, southHq.z, 22);
   fogT.needsUpdate = true;
 }
 
@@ -2161,7 +2171,7 @@ function turn(f: number) {
   waterM.geometry.rotateY(Math.PI);
   for (const g of [propG, plantG, grassI]) g.rotation.y = f > 0 ? 0 : Math.PI;
   flags.forEach((cl, i) => {
-    cl.parent!.position.y = hAt(C.points[i].x, C.points[i].z);
+    cl.parent!.position.y = hAt(field.points[i].x, field.points[i].z);
   });
 }
 // Call with no tanks on the field: their meshes keep the geometry they were built with

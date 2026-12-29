@@ -2,6 +2,7 @@ import { CFG as C, Sim, type Bot, type Diff } from '../src/sim.ts';
 // me: null (idle), or an AI profile {think, skill}
 function play(seed: number, diff: Diff, me: Bot | null) {
   const G = Sim.newGame(seed, diff, 0);
+  const { halfWidth, halfDepth } = Sim.field(G.map);
   const st = { prone: 0, nan: 0 };
   let n = 0;
   while (!G.over && G.t < 1200) {
@@ -12,7 +13,7 @@ function play(seed: number, diff: Diff, me: Bot | null) {
       for (const u of G.units) {
         if (u.sup > C.prone) st.prone++;
         if (!Number.isFinite(u.x + u.z + u.hp + u.a)) st.nan++;
-        if (Math.abs(u.x) > 30 || Math.abs(u.z) > 44) st.nan++;
+        if (Math.abs(u.x) > halfWidth || Math.abs(u.z) > halfDepth) st.nan++;
       }
   }
   return { G, st };

@@ -1,15 +1,16 @@
 import { Sim } from '../sim.ts';
-import { C, hyp } from './core.ts';
+import { field, hyp } from './core.ts';
 import { app } from './state.ts';
 import type { Txt } from './state.ts';
 import type { Kind, Pos, Unit } from '../sim.ts';
 
 // --- guide and tips ---
 const mine = (k?: Kind) => app.G.units.filter((u) => !u.s && (!k || u.k === k));
-const nearP = (u: Unit, i: number, r = 7) => Sim.D(u, C.points[i]) < r;
+const nearP = (u: Unit, i: number, r = 7) => Sim.D(u, field.points[i]) < r;
 const toP = (u: Unit, i: number) =>
   nearP(u, i) ||
-  (u.path.length && hyp(u.path.at(-1)![0] - C.points[i].x, u.path.at(-1)![1] - C.points[i].z) < 7);
+  (u.path.length &&
+    hyp(u.path.at(-1)![0] - field.points[i].x, u.path.at(-1)![1] - field.points[i].z) < 7);
 // at: the place the arrow points to, el: the buy button that blinks, ok: condition to continue, time: continue after this many seconds
 interface Step {
   t: Txt;
@@ -30,7 +31,7 @@ const STEP: Step[] = [
       'Klik kanan titik A untuk mengirim mereka ke sana. Kalau belum kelihatan, geser kamera dengan tombol W, A, S, D.',
       'Ketuk titik A untuk mengirim mereka ke sana. Kalau belum kelihatan, geser layarnya.',
     ],
-    at: () => C.points[0],
+    at: () => field.points[0],
     ok: () => mine('inf').some((u) => toP(u, 0)),
   },
   {
@@ -44,7 +45,7 @@ const STEP: Step[] = [
   },
   {
     t: 'Senapan mesinmu segera tiba di markas. Pilih, lalu kirim ke titik B.',
-    at: () => (mine('mg').some((u) => app.sel.has(u.id)) ? C.points[1] : mine('mg')[0]),
+    at: () => (mine('mg').some((u) => app.sel.has(u.id)) ? field.points[1] : mine('mg')[0]),
     ok: () => mine('mg').some((u) => toP(u, 1)),
   },
   {
