@@ -1,6 +1,6 @@
 import { Sim } from '../sim.ts';
 import type { Kind, Match, XZ } from '../sim.ts';
-import { calm, cam, cam3, clamp, lerp } from './core.ts';
+import { calm, cam, cam3, clamp, field, lerp } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Screen, Team } from './state.ts';
 import { film, size, vh, vw } from './camera.ts';
@@ -15,34 +15,35 @@ interface Stage {
   route: { from: XZ; to: XZ };
 }
 
+const southEdge = field.halfDepth;
 const STAGES: Record<Team, Stage> = {
   america: {
     stations: {
-      title: { eye: [2, 3.6, 53], target: [0, 2.6, 34], fov: 38 },
-      root: { eye: [6.4, 2.3, 46.5], target: [1.2, 2.3, 34], fov: 40 },
-      setup: { eye: [2.6, 1.7, 23], target: [-1.8, 1.9, 36], fov: 38 },
-      aside: { eye: [-4, 2, 43], target: [6, 1.8, 33], fov: 36 },
+      title: { eye: [2, 3.6, southEdge + 9], target: [0, 2.6, southEdge - 10], fov: 38 },
+      root: { eye: [6.4, 2.3, southEdge + 2.5], target: [1.2, 2.3, southEdge - 10], fov: 40 },
+      setup: { eye: [2.6, 1.7, southEdge - 21], target: [-1.8, 1.9, southEdge - 8], fov: 38 },
+      aside: { eye: [-4, 2, southEdge - 1], target: [6, 1.8, southEdge - 11], fov: 36 },
     },
     units: [
-      ['tank', 0, 36, 2.6],
-      ['inf', 5, 37, 2.8],
-      ['inf', -5, 34, 3],
+      ['tank', 0, southEdge - 8, 2.6],
+      ['inf', 5, southEdge - 7, 2.8],
+      ['inf', -5, southEdge - 10, 3],
     ],
-    route: { from: [-9.4, 43], to: [-13, 6] },
+    route: { from: [-9.4, southEdge - 1], to: [-13, southEdge - 38] },
   },
   germany: {
     stations: {
-      title: { eye: [9.6, 4.4, 38], target: [0.4, 2.2, 27], fov: 44 },
-      root: { eye: [7.2, 2.3, 38.4], target: [1.2, 2.3, 27.4], fov: 42 },
-      setup: { eye: [2.6, 1.7, 17], target: [-1.8, 1.9, 30], fov: 38 },
-      aside: { eye: [-4, 2, 37], target: [6, 1.8, 27], fov: 36 },
+      title: { eye: [9.6, 4.4, southEdge - 6], target: [0.4, 2.2, southEdge - 17], fov: 44 },
+      root: { eye: [7.2, 2.3, southEdge - 5.6], target: [1.2, 2.3, southEdge - 16.6], fov: 42 },
+      setup: { eye: [2.6, 1.7, southEdge - 27], target: [-1.8, 1.9, southEdge - 14], fov: 38 },
+      aside: { eye: [-4, 2, southEdge - 7], target: [6, 1.8, southEdge - 17], fov: 36 },
     },
     units: [
-      ['tank', 0, 30, 2.6],
-      ['inf', 5, 31, 2.8],
-      ['inf', -5, 28, 3],
+      ['tank', 0, southEdge - 14, 2.6],
+      ['inf', 5, southEdge - 13, 2.8],
+      ['inf', -5, southEdge - 16, 3],
     ],
-    route: { from: [-15, 42], to: [-14, 6] },
+    route: { from: [-15, southEdge - 2], to: [-14, southEdge - 38] },
   },
 };
 const STATION_OF: Record<Screen, StationName> = {
@@ -95,7 +96,7 @@ function sendRunners(match: Match) {
   Sim.move(match, squad, ...to);
 }
 function stageScene() {
-  const match = Sim.newGame((Math.random() * 1e9) | 0, 'normal', true);
+  const match = Sim.newGame((Math.random() * 1e9) | 0, 'normal', true, field.id);
   const { units, route } = STAGES[app.team];
   match.units = [];
   units.forEach((unit) => place(match, unit));
@@ -107,8 +108,8 @@ function shellTheDistance(dt: number) {
   secondsToBlast -= dt;
   if (secondsToBlast > 0) return;
   secondsToBlast = 3 + Math.random() * 5;
-  const x = (Math.random() - 0.5) * 50;
-  app.G.ev.push({ k: 'boom', x, z: -16 - Math.random() * 18, r: 3.4 });
+  const x = (Math.random() - 0.5) * (field.width - 10);
+  app.G.ev.push({ k: 'boom', x, z: southEdge - 60 - Math.random() * 18, r: 3.4 });
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);

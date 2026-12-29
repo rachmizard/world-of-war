@@ -1,6 +1,6 @@
 import { Sim } from '../sim.ts';
 import type { Kind, Pos, Unit } from '../sim.ts';
-import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, hyp, mark } from './core.ts';
+import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, field, hyp, mark } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Danger, Queued } from './state.ts';
 import { UU } from './materials.ts';
@@ -66,7 +66,7 @@ function threat() {
   pt.forEach((p, i) => {
     if (p.own !== 0 || p.by !== 1 || !p.p || t - (warnT[i] ?? -99) < 20) return;
     warnT[i] = t;
-    say(`Musuh mulai merebut titik ${C.points[i].n}`, C.points[i]);
+    say(`Musuh mulai merebut titik ${field.points[i].n}`, field.points[i]);
     tone([330, 294], 0.04);
   });
 }
@@ -141,16 +141,23 @@ function hud() {
   });
 }
 const MINI = MARK.map((d) => new Path2D(d));
+const MINI_PIXELS_PER_METRE = 2;
+const MINI_BEACH_PIXELS = 18;
+const miniSize = {
+  width: field.width * MINI_PIXELS_PER_METRE,
+  height: field.depth * MINI_PIXELS_PER_METRE,
+};
 function drawMini(cv: HTMLCanvasElement) {
   const m = cv.getContext('2d')!;
-  const X = (x: number) => (x + 30) * 2;
-  const Z = (z: number) => (z + 44) * 2;
+  const X = (x: number) => (x + field.halfWidth) * MINI_PIXELS_PER_METRE;
+  const Z = (z: number) => (z + field.halfDepth) * MINI_PIXELS_PER_METRE;
   m.fillStyle = '#566a35';
-  m.fillRect(0, 0, 120, 176);
+  m.fillRect(0, 0, miniSize.width, miniSize.height);
   m.fillStyle = '#d2ba80';
-  m.fillRect(0, UU.uTurn.value > 0 ? 158 : 0, 120, 18);
-  /* the beach */ m.fillStyle = '#3c4629';
-  C.obst.forEach((o) => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4));
+  const beachTop = UU.uTurn.value > 0 ? miniSize.height - MINI_BEACH_PIXELS : 0;
+  m.fillRect(0, beachTop, miniSize.width, MINI_BEACH_PIXELS);
+  m.fillStyle = '#3c4629';
+  field.obstacles.forEach((o) => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4));
   const shape = (own: number, x: number, z: number, r: number) => {
     m.save();
     m.translate(X(x) - r, Z(z) - r);
@@ -158,7 +165,7 @@ function drawMini(cv: HTMLCanvasElement) {
     m.fill(MINI[mark(own)]);
     m.restore();
   };
-  C.points.forEach((p, i) => {
+  field.points.forEach((p, i) => {
     const { own } = app.G.pt[i];
     m.fillStyle = own < 0 ? '#e8e5d6' : SC[own];
     m.globalAlpha = 0.5;
@@ -232,6 +239,7 @@ function cancel(i: number, k: Kind) {
   }
 }
 // Nobody can take the order: say why, at the squad or at the place pointed to
+const ORDER_MARGIN = 3;
 function refuse(p?: Pos) {
   const u = picked()[0];
   if (u) float('Sedang mundur', u.x, u.z);
@@ -253,12 +261,17 @@ function order(p: Pos, foe?: Unit | null, go = false) {
       (go ? Sim.attackMove : Sim.move)(
         app.G,
         u,
-        clamp(p.x + (i - (a.length - 1) / 2) * 4.5, -27, 27),
-        clamp(p.z, -41, 41),
+        clamp(
+          p.x + (i - (a.length - 1) / 2) * 4.5,
+          -field.halfWidth + ORDER_MARGIN,
+          field.halfWidth - ORDER_MARGIN,
+        ),
+        clamp(p.z, -field.halfDepth + ORDER_MARGIN, field.halfDepth - ORDER_MARGIN),
       ),
     );
     const c =
-      a.every((u) => u.k === 'tank') && C.points.find((o) => hyp(o.x - p.x, o.z - p.z) < C.capR);
+      a.every((u) => u.k === 'tank') &&
+      field.points.find((o) => hyp(o.x - p.x, o.z - p.z) < C.capR);
     const stuck = a.every((u) => u.sup >= C.pin);
     if (stuck) float('Tertahan. Tekan Mundur', a[0].x, a[0].z);
     else if (c) float('Tank tidak bisa merebut titik', p.x, p.z);
@@ -385,6 +398,7 @@ export {
   buy,
   cancel,
   drawMini,
+  miniSize,
   hud,
   lastAlert,
   order,
