@@ -29,7 +29,7 @@ const STAGES: Record<Team, Stage> = {
       ['inf', 5, southEdge - 7, 2.8],
       ['inf', -5, southEdge - 10, 3],
     ],
-    route: { from: [-9.4, southEdge - 1], to: [-13, southEdge - 38] },
+    route: { from: [-9.4, southEdge - 1], to: [-11, southEdge - 38] },
   },
   germany: {
     stations: {
@@ -43,7 +43,7 @@ const STAGES: Record<Team, Stage> = {
       ['inf', 5, southEdge - 13, 2.8],
       ['inf', -5, southEdge - 16, 3],
     ],
-    route: { from: [-15, southEdge - 2], to: [-14, southEdge - 38] },
+    route: { from: [-19, southEdge - 2], to: [-19, southEdge - 36] },
   },
 };
 const STATION_OF: Record<Screen, StationName> = {

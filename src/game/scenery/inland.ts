@@ -1,7 +1,7 @@
 import { field } from '../core.ts';
+import { sandEdge } from '../materials.ts';
 import type { SceneryKit } from '../world.ts';
 
-const [beach] = field.sectors;
 const METRES_BETWEEN_POLES = 20;
 const FROM_THE_SIDE = 2.5;
 const LEANS = [0.12, -0.05, 0.05, -0.22, 0.1, -0.08];
@@ -9,7 +9,7 @@ const LEANS = [0.12, -0.05, 0.05, -0.22, 0.1, -0.08];
 function powerPoles({ P, at, box, cyl, hAt }: SceneryKit) {
   const poles = [];
   const northernmost = 22 - field.halfDepth;
-  for (let i = 0; northernmost + i * METRES_BETWEEN_POLES < beach.north; i++) {
+  for (let i = 0; northernmost + i * METRES_BETWEEN_POLES < sandEdge; i++) {
     const z = northernmost + i * METRES_BETWEEN_POLES;
     const x = (i % 2 ? 1 : -1) * (field.halfWidth - FROM_THE_SIDE);
     const lean = LEANS[i % LEANS.length];

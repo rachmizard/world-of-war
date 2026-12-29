@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { AUTO, SC, TAU, U, clamp, field, hyp, lerp, rr } from './core.ts';
+import { AUTO, SC, TAU, U, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
 import type { Road } from '../maps.ts';
@@ -50,7 +50,6 @@ const nf = (x: number, y: number) =>
   n2(x, y) * 0.55 + n2(x * 2.1 + 5, y * 2.1) * 0.3 + n2(x * 4.3, y * 4.3 + 9) * 0.15;
 const CR: [x: number, z: number, r: number, d: number][] = [];
 {
-  // craters: deep ones hold water
   const ok = (x: number, z: number, r: number) =>
     strongpoints.every((p) => hyp(p.x - x, p.z - z) > r + 2) &&
     field.cover.every((c) => hyp(c[0] - x, c[1] - z) > r + 2.4) &&
@@ -58,12 +57,12 @@ const CR: [x: number, z: number, r: number, d: number][] = [];
     field.headquarters.every((b) => hyp(b.x - x, b.z - z) > 9) &&
     z < halfDepth - 15;
   for (let i = 0, t = 0; i < 40 * scenerySets && t < 900 * scenerySets; t++) {
-    const wet = i < 11 * scenerySets;
-    const r = wet ? 1.9 + rr() * 1.1 : 0.7 + rr() * 1.3;
+    const holdsWater = i < 11 * scenerySets;
+    const r = holdsWater ? 1.9 + rr() * 1.1 : 0.7 + rr() * 1.3;
     const x = (rr() - 0.5) * (width - 6);
     const z = (rr() - 0.5) * (depth - 20);
     if (ok(x, z, r) && CR.every((c) => hyp(c[0] - x, c[1] - z) > (c[2] + r) * 1.15)) {
-      CR.push([x, z, r, wet ? 0.78 + rr() * 0.3 : r * 0.3]);
+      CR.push([x, z, r, holdsWater ? 0.78 + rr() * 0.3 : r * 0.3]);
       i++;
     }
   }
@@ -974,6 +973,7 @@ const M: Record<string, () => Part[]> = {
   },
 };
 const sceneryKit = { P, at, box, cyl, rock, hAt, rr };
+const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000 };
 type SceneryKit = typeof sceneryKit;
 const burningBunkers = [
   { sceneryX: 13, sceneryZ: northHq.z - 4, size: 1.2 },
@@ -1195,7 +1195,6 @@ const ALLOBJ: Part[] = [];
       at(M.oiltank(), sceneryX, G0(sceneryX, sceneryZ), sceneryZ, Math.PI, size),
     ),
   );
-  all.push(...shore(sceneryKit), ...inland(sceneryKit));
   for (let i = 0; i < 46 * scenerySets; i++) {
     const x = (rr() - 0.5) * (width - 4);
     const z = (rr() - 0.5) * (depth - 24);
@@ -1217,6 +1216,10 @@ const ALLOBJ: Part[] = [];
         ),
       );
   }
+  reseed(SCATTER_SEED.shore);
+  all.push(...shore(sceneryKit));
+  reseed(SCATTER_SEED.inland);
+  all.push(...inland(sceneryKit));
   const zone = new Map<string, Part[]>();
   for (const p of all) {
     const e = p.m.elements;
@@ -1258,6 +1261,7 @@ const nrm = (v: number[]) => {
   return v.map((t) => t / l);
 };
 let grassI: T.Group;
+reseed(SCATTER_SEED.plants);
 {
   // bushes and leafy trees
   const clump = (leaves: number, r: number, seed: number, low = 0.1) => {

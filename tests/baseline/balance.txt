@@ -5,3 +5,4 @@ average (2s) vs normal         wins 100% minutes p10/50/90 6.5/6.9/7.8 kill/lost
 expert (1s) vs normal          wins 100% minutes p10/50/90 6.2/6.6/7.2 kill/lost 8.4 1.0 prone 79 broken 0
 expert (1s) vs hard            wins 83% minutes p10/50/90 6.5/7.7/8.7 kill/lost 10.4 4.3 prone 119 broken 0
 average (2s) vs hard           wins 25% minutes p10/50/90 6.5/8.1/10.3 kill/lost 5.5 11.3 prone 134 broken 0
+same bot, same income          wins 53% minutes p10/50/90 6.7/7.9/9.5 kill/lost 8.1 8.0 prone 131 broken 0

@@ -20,8 +20,9 @@ function play(seed: number, diff: Diff, me: Bot | null) {
 }
 export { play };
 if (import.meta.main) {
-  const N = +process.argv[2] || 40;
-  const row = (name: string, diff: Diff, me: Bot | null) => {
+  const perRow = +process.argv[2] || 40;
+  const evenMatches = perRow * 8;
+  const row = (name: string, diff: Diff, me: Bot | null, N = perRow) => {
     let w = 0;
     const t: number[] = [];
     let k = 0;
@@ -60,4 +61,7 @@ if (import.meta.main) {
   row('expert (1s) vs normal', 'normal', { think: 1.1, skill: 1 });
   row('expert (1s) vs hard', 'hard', { think: 1.1, skill: 1 });
   row('average (2s) vs hard', 'hard', { think: 2, skill: 0.6 });
+  const evenBot = { think: 2, skill: 0.6 };
+  Object.assign(C.diff.normal, evenBot, { inc: 1 });
+  row('same bot, same income', 'normal', evenBot, evenMatches);
 }

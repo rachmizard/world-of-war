@@ -1,10 +1,11 @@
 import { FREE, MARK, SD, field } from '../../game/core.ts';
+import { sandEdge } from '../../game/materials.ts';
 import type { Team } from '../../game/state.ts';
 import type { Road } from '../../maps.ts';
 
 const { width, depth, halfWidth, halfDepth } = field;
 const [mine, enemy] = field.headquarters;
-const BEACH_DEPTH = halfDepth - field.sectors[0].north;
+const BEACH_DEPTH = halfDepth - sandEdge;
 const SEA_DEPTH = 4.5;
 const WAVES = [1.3, 2.9];
 
