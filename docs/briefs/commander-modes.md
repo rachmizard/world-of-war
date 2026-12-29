@@ -38,21 +38,25 @@ About 60 × 180 m, five sectors from the sea inland. The layout is mirrored (ADR
 - A captured strongpoint stays captured after the squads leave, until the enemy takes it.
 - In Offensive and Defence a fallen sector stays with the attacker for the rest of the match. In Territory it can be retaken.
 - In Offensive the attackers land at the waterline, behind sector 1. The player is always at the bottom of the screen.
+- Strongpoints in a sector that no longer touches the front line go back to that sector's owner.
+- Taking a strongpoint takes 12 seconds, up from 7.
 - Each headquarters has two nests. Tanks and grenades destroy them. They replace the headquarters gun that cannot be silenced today.
 - Each side may have 8 squads, up from 6.
 
 ## Supply and garrisons
 
-1. **Truck.** One per side, free, not a squad. The player taps a sector, and the truck drives there, sets down a crate and drives home. It keeps serving that sector until the player changes it, and can be redirected or recalled. A destroyed truck is replaced after 45 seconds.
+1. **Truck.** One per side, free, not a squad. The player taps one of their own sectors, and the truck drives there, sets down a crate and drives home. It keeps serving that sector until the player changes it, and can be redirected or recalled. It turns back if the sector falls on the way. A destroyed truck is replaced after 45 seconds. It brings only crates, never supplies.
 2. **Supply drop.** Costs supplies, arrives 10 seconds after the call, and can be called every 2 minutes. Only in the player's own sectors or on the front line. Both sides see the parachute.
-3. **Crate.** Either side can take it.
+3. **Crate.** Infantry beside a crate in an enemy sector loots it in 6 seconds for 60 supplies. With both sides beside it, nobody can build or loot. When a sector falls, its crate goes to the new owner.
 4. **Garrison.** Infantry next to a crate builds one in 10 seconds. One per sector, only in own sectors.
 5. **Locked.** An enemy within 15 m locks it.
 6. **Lost.** Enemy infantry left alone there for 8 seconds, tank fire, or the fall of the sector destroys it.
 7. **Rally point.** Set once, and all new squads arrive there. If it is locked or lost, they arrive at headquarters and the HUD says so.
-8. **Retreat.** To the nearest open garrison, otherwise to headquarters.
+8. **Retreat.** To the nearest of the open garrisons and headquarters. If that garrison locks on the way, the squad picks again.
 
 The enemy follows the same rules. Difficulty changes only its income and its speed of thought. All numbers are starting values for the balance tests.
+
+The player tried these rules in a prototype on 29 December 2026 and kept them (#38). In Offensive the attacker owns no sector at first, so the truck becomes useful once sector 1 has fallen.
 
 ## Screens
 
@@ -102,12 +106,12 @@ Stages: crate, half built, open with the flag up, locked with the flag down, smo
 - The size 60 × 88 is fixed in several places outside `CFG`, for example the fog of war canvas and shader. Map data must move out of the global `CFG` so that more maps can follow.
 - The state shape changes, so `G.v` goes up. Screenshots and balance baselines are retaken.
 - The balance tests must cover all three modes, with the computer in both roles.
+- Equal bots finished the prototype in about 5 minutes on average, because the leading side sweeps the map. An even Territory match must last at least 10 minutes at the median. The first remedy to try is a pause of 45 seconds before the next sector opens.
+- Supply must pay off: with the same bot on both sides, the side with supply wins at least 60% against the side without it.
 
 ## Order of work
 
 One issue and one pull request per stage. Nothing is deployed until stage 2 is done, so the live game keeps the old mode until then.
-
-A throwaway prototype of the front line, truck and garrison comes first, and the user plays it before stage 3 is built.
 
 0. Steady frame rate on real phones (#34).
 1. Omaha map at 180 m, then a test on a real phone. If it is too slow, map size and squad limit are reconsidered (#36).

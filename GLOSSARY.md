@@ -73,11 +73,11 @@ The headquarters or garrison the commander has chosen for new squads to arrive a
 _Avoid_: Spawn, waypoint
 
 **Crate**:
-Supplies standing on the ground at the front, ready for infantry to build a garrison from. Either side can take it.
-_Avoid_: Supplies (the currency), cargo
+A load standing on the ground in a sector, from which infantry builds a garrison. Enemy infantry can loot it for supplies.
+_Avoid_: Supplies (the currency, which a crate does not add to unless looted), cargo
 
 **Supply truck**:
-The vehicle that carries a crate from headquarters to the front, and can be ambushed on the way. It is not a squad.
+The vehicle that carries crates, never supplies, from headquarters to one of its side's sectors. It can be ambushed on the way and is not a squad.
 _Avoid_: Transport, convoy
 
 **Supply drop**:
