@@ -8,7 +8,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 | `bun run test:sim` | Aturan sim di peta kedua yang lebih panjang | 3 detik |
 | `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 12 menit |
 | `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
-| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame | 1 menit |
+| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame, saat tenang dan saat perang | 2 menit |
 
 `duel.txt` dan `balance.txt` adalah keluaran `bun run duel` dan `bun run balance`.
 
@@ -23,6 +23,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 - Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
 - `settle()` di `harness.ts` menunggu beberapa frame browser tanpa frame game. HUD bawah dipasang dulu, lalu ukuran kanvas berubah, dan perubahan setelah frame game terakhir akan mengosongkan kanvas.
 - `GAME_URL` mengarahkan uji ke build lain. `MAX_DIFF` mengatur bagian piksel yang boleh beda (bawaan 0,001), `THRESHOLD` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.
+- `baseline:perf` menghitung jumlah frame genap, karena Sedang menggambar pantulan tiap dua frame. Panggilan gambar dan segitiga tidak bergantung pada mesin.
 - Tim pemain datang dari `team` pada state yang disuntikkan (`'america'` atau `'germany'`). Tanpa itu, game membaca `localStorage` kunci `wow.team`, lalu memakai Amerika.
 - Uji menyuntik state match lewat `window.claude.hot`. Build baru harus tetap mendukung `data` dan `snapshot`, dan memakai id elemen yang sama.
 - Saat ada perbedaan, gambar bandingan ada di `test-results/`. Perbarui patokan hanya kalau perubahannya disengaja: `bun run baseline:visual --update-snapshots`.
@@ -31,7 +32,12 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 
 Buka menu jeda saat match berjalan. Angka fps ada di sebelah **Grafis**.
 
-| Perangkat | Ringan | Sedang | Tinggi |
-|---|---|---|---|
-| Laptop | belum diukur | belum diukur | belum diukur |
-| HP | belum diukur | belum diukur | belum diukur |
+Catat saat tenang (awal match) dan saat perang (kedua pihak saling tembak di layar).
+
+| Perangkat | Saat | Ringan | Sedang | Tinggi |
+|---|---|---|---|---|
+| iPhone 17 Pro, sebelum #44 (Lower the largest rendering cost) | tenang | belum diukur | belum diukur | lancar, angka belum dicatat |
+| iPhone 17 Pro, sebelum #44 (Lower the largest rendering cost) | perang | 57–60 | 25–30, kadang 20 | 20–25 |
+| iPhone 17 Pro, sesudah #44 (Lower the largest rendering cost) | tenang | belum diukur | belum diukur | belum diukur |
+| iPhone 17 Pro, sesudah #44 (Lower the largest rendering cost) | perang | belum diukur | belum diukur | belum diukur |
+| Laptop | | belum diukur | belum diukur | belum diukur |
