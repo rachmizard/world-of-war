@@ -4,7 +4,7 @@ import type { Tier } from './state.ts';
 import { setQ } from './pipeline.ts';
 import { ov, size } from './camera.ts';
 import { demo } from './menu.ts';
-import { canContinue, findSave, restore, snapshot } from './save.ts';
+import { canContinue, checkSave, restore, snapshot } from './save.ts';
 import type { Save } from './save.ts';
 import { mountUi } from '../ui/App.tsx';
 import { mountScene } from '../scene/Scene.tsx';
@@ -30,7 +30,7 @@ function start(injected?: Partial<Save>) {
   if (canContinue(injected)) restore(injected);
   else {
     demo('title');
-    findSave();
+    checkSave();
   }
   mountUi();
   mountScene();

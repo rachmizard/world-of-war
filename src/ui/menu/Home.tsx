@@ -9,7 +9,7 @@ function Home() {
   const savedAt = useStore(ui, (state) => state.savedAt);
   const saveDropped = useStore(ui, (state) => state.saveDropped);
   const hasSave = savedAt !== null && !waiting;
-  const logoLine = hasSave ? 'block short:inline' : 'block';
+  const logoLine = hasSave || saveDropped ? 'block short:inline' : 'block';
   return (
     <div className="flex flex-1 flex-col justify-between gap-8 row:justify-center row:gap-[clamp(16px,4.5vh,36px)] short:gap-4">
       <header
@@ -43,7 +43,7 @@ function Home() {
               id="dropped"
               className="mb-3 max-w-[400px] text-lg/[1.35] short:mb-1 short:text-base"
             >
-              Pertempuran tersimpan dihapus karena berasal dari versi lama.
+              Pertempuran tersimpan dihapus karena tidak cocok dengan versi ini.
             </p>
           )}
           <MenuList first={hasSave ? 'continue' : 'b1'}>

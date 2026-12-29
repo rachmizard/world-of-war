@@ -128,11 +128,25 @@ test('a save from an older version is dropped with a message', async ({ page }) 
   await run(page, 2);
   await changeStoredMatch(page, { v: 1 });
   await reloadToMenu(page);
-  await expect(page.locator('#dropped')).toContainText('versi lama');
+  await expect(page.locator('#dropped')).toContainText('versi ini');
   await expect(page.locator('#continue')).toHaveCount(0);
   await reloadToMenu(page);
   await expect(button(page, 'Lawan komputer')).toBeVisible();
   await expect(page.locator('#dropped')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a damaged save is dropped instead of stopping the game', async ({ page }) => {
+  const errors = await startMatch(page);
+  await page.click('#pause');
+  await run(page, 2);
+  await changeStoredMatch(page, { sd: null });
+  await reloadToMenu(page);
+  await button(page, /^Lanjutkan/).click();
+  await run(page, 2);
+  await expect(page.locator('#dropped')).toBeVisible();
+  await expect(button(page, 'Lawan komputer')).toBeVisible();
+  expect(await storedMatch(page)).toBeNull();
   expect(errors).toEqual([]);
 });
 

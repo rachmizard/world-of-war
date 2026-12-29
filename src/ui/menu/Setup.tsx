@@ -1,8 +1,8 @@
 import { useStore } from 'zustand';
 import type { Diff } from '../../sim.ts';
 import { C } from '../../game/core.ts';
-import { begin, open, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
-import { discardSave } from '../../game/save.ts';
+import { open, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
+import { startMatch } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import type { Team } from '../../game/state.ts';
 import { Icon } from '../Icon.tsx';
@@ -53,10 +53,6 @@ function Setup() {
   const diff = useStore(ui, (state) => state.diff);
   const guided = useStore(ui, (state) => state.guided);
   const hasSave = useStore(ui, (state) => state.savedAt !== null);
-  const startNew = () => {
-    discardSave();
-    begin(guided);
-  };
   return (
     <>
       <Sheet title="Persiapan">
@@ -105,7 +101,7 @@ function Setup() {
             id="b1"
             data-first
             className={`${YELLOW} focus-visible:outline-print`}
-            onClick={startNew}
+            onClick={() => startMatch(guided)}
           >
             Mulai bertempur
           </button>

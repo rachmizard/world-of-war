@@ -3,9 +3,9 @@ import { cam } from './core.ts';
 import { app, store, ui } from './state.ts';
 import type { Team } from './state.ts';
 import { setTeam } from './world.ts';
-import { stopFilm } from './film.ts';
+import { look } from './camera.ts';
 import { showGuide } from './tutorial.ts';
-import { clearView, demo, pause, play } from './menu.ts';
+import { begin, clearMatch, demo, pause, play } from './menu.ts';
 
 interface Save {
   G: Match;
@@ -44,12 +44,11 @@ const snapshot = (): Save => ({
   team: app.team,
 });
 function restore(saved: Partial<Save> & Pick<Save, 'G'>) {
-  clearView();
-  stopFilm();
+  clearMatch();
   app.G = saved.G;
   if (saved.team) setTeam(saved.team);
   Object.assign(cam, saved.cam);
-  app.sel.clear();
+  look();
   Object.assign(app, {
     step: saved.step ?? -1,
     stepT: saved.stepT ?? 0,
@@ -60,14 +59,11 @@ function restore(saved: Partial<Save> & Pick<Save, 'G'>) {
     diff: saved.diff || app.diff,
     slots: saved.slots || [],
     groups: saved.groups || [],
-    aim: '',
-    box: null,
-    alert: null,
   });
-  ui.setState({ msgs: [], guide: null });
   play();
   if (app.step >= 0) showGuide();
   pause();
+  secondsUnsaved = SECONDS_BETWEEN_SAVES;
 }
 
 function discardSave() {
@@ -92,7 +88,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveBeforeLeaving();
 });
 
-function findSave() {
+function checkSave() {
   const saved = store.get<Partial<Save>>(STORE_KEY);
   if (canContinue(saved)) {
     ui.setState({ savedAt: saved.G.t });
@@ -102,23 +98,34 @@ function findSave() {
   ui.setState({ saveDropped: !!saved && !fitsThisVersion(saved) });
   return null;
 }
-function continueSave() {
-  const saved = findSave();
-  if (saved) restore(saved);
-}
 function discardMatch() {
   discardSave();
   demo();
+}
+function continueSave() {
+  const saved = checkSave();
+  if (!saved) return;
+  try {
+    restore(saved);
+  } catch {
+    discardMatch();
+    ui.setState({ saveDropped: true });
+  }
+}
+function startMatch(guided: boolean) {
+  discardSave();
+  begin(guided);
 }
 
 export {
   autosave,
   canContinue,
+  checkSave,
   continueSave,
   discardMatch,
   discardSave,
-  findSave,
   restore,
   snapshot,
+  startMatch,
 };
 export type { Save };
