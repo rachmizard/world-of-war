@@ -75,13 +75,15 @@ function saveMatch() {
   if (store.set(STORE_KEY, snapshot())) ui.setState({ savedAt: app.G.t });
   else discardSave();
 }
+const isUnderway = () => app.mode === 'play' || app.mode === 'pause';
 function autosave(dt: number) {
+  if (!isUnderway()) return;
   if (app.mode === 'play') secondsUnsaved += dt;
   const justPaused = app.mode === 'pause' && secondsUnsaved > 0;
   if (justPaused || secondsUnsaved >= SECONDS_BETWEEN_SAVES) saveMatch();
 }
 function saveBeforeLeaving() {
-  if (app.mode === 'play' || app.mode === 'pause') saveMatch();
+  if (isUnderway()) saveMatch();
 }
 window.addEventListener('pagehide', saveBeforeLeaving);
 document.addEventListener('visibilitychange', () => {
