@@ -12,6 +12,14 @@ const store = {
   set(k: string, v: unknown) {
     try {
       localStorage.setItem(`wow.${k}`, JSON.stringify(v));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  remove(k: string) {
+    try {
+      localStorage.removeItem(`wow.${k}`);
     } catch {}
   },
 };
@@ -100,6 +108,8 @@ interface Ui {
   msgs: Msg[];
   guide: { t: Txt; skip: boolean; tip?: boolean } | null;
   end: End | null;
+  savedAt: number | null;
+  saveDropped: boolean;
 }
 const savedDiff = store.get<Diff | 'mudah' | 'sulit'>('diff'); // older versions stored Indonesian keys
 const startDiff = (): Diff => {
@@ -129,6 +139,8 @@ const ui = createStore<Ui>(() => ({
   msgs: [],
   guide: null,
   end: null,
+  savedAt: null,
+  saveDropped: false,
 }));
 
 // --- state shared between modules ---
