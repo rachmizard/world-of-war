@@ -1,10 +1,15 @@
 import { useStore } from 'zustand';
 import { open } from '../../game/menu.ts';
+import { continueSave } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
-import { MenuItem, MenuList } from './kit.tsx';
+import { clock, MenuItem, MenuList } from './kit.tsx';
 
 function Home() {
   const waiting = useStore(ui, (state) => state.screen === 'title');
+  const savedAt = useStore(ui, (state) => state.savedAt);
+  const saveDropped = useStore(ui, (state) => state.saveDropped);
+  const hasSave = savedAt !== null && !waiting;
+  const logoLine = hasSave || saveDropped ? 'block short:inline' : 'block';
   return (
     <div className="flex flex-1 flex-col justify-between gap-8 row:justify-center row:gap-[clamp(16px,4.5vh,36px)] short:gap-4">
       <header
@@ -15,8 +20,8 @@ function Home() {
           aria-label="World of War"
           className="font-stencil text-[clamp(60px,min(19vw,15vh),104px)]/[.88] short:text-[52px]/[.88]"
         >
-          <span className="block">World</span>
-          <span className="block">of War</span>
+          <span className={logoLine}>World </span>
+          <span className={logoLine}>of War</span>
         </h1>
         <p id="ms" className="mt-3 text-lg font-medium short:mt-1 short:text-base">
           Vierville-sur-Mer, 6 Juni 1944
@@ -33,7 +38,20 @@ function Home() {
         </button>
       ) : (
         <div className="animate-rise">
-          <MenuList first="b1">
+          {saveDropped && (
+            <p
+              id="dropped"
+              className="mb-3 max-w-[400px] text-lg/[1.35] short:mb-1 short:text-base"
+            >
+              Pertempuran tersimpan dihapus karena tidak cocok dengan versi ini.
+            </p>
+          )}
+          <MenuList first={hasSave ? 'continue' : 'b1'}>
+            {hasSave && (
+              <MenuItem id="continue" note={`Tersimpan di ${clock(savedAt)}`} go={continueSave}>
+                Lanjutkan
+              </MenuItem>
+            )}
             <MenuItem id="b1" go={() => open('setup')}>
               Lawan komputer
             </MenuItem>

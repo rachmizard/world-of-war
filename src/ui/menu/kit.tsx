@@ -12,6 +12,9 @@ const ON_PAPER =
 
 const ListContext = createContext({ lit: '', light: (_id: string) => {} });
 
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
 function MenuList({ first, children }: { first: string; children: ReactNode }) {
   const [lit, setLit] = useState(first);
   const list = useMemo(() => {
@@ -188,4 +191,16 @@ function Slider({ id, label, value, min = 0, max = 1, step = 0.05, change }: Sli
   );
 }
 
-export { Choices, MenuItem, MenuList, ON_PAPER, Plate, STEEL, Sheet, Slider, Switch, YELLOW };
+export {
+  clock,
+  Choices,
+  MenuItem,
+  MenuList,
+  ON_PAPER,
+  Plate,
+  STEEL,
+  Sheet,
+  Slider,
+  Switch,
+  YELLOW,
+};

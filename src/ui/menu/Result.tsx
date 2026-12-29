@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 import { C } from '../../game/core.ts';
 import { begin, demo } from '../../game/menu.ts';
 import type { End } from '../../game/state.ts';
-import { MenuItem, MenuList } from './kit.tsx';
+import { clock, MenuItem, MenuList } from './kit.tsx';
 import { HEADING } from './Pause.tsx';
 
 const EARLY_TAP_MS = 1000;
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 function Result({ end }: { end: End }) {
   const [held, setHeld] = useState(true);
