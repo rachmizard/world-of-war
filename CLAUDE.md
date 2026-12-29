@@ -30,12 +30,13 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - `#gl`, `#ov` and the SVG icons stay in `src/index.html`.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.
 - Sim is deterministic: use `rnd(G)` for randomness and `G.t` for time. `Math.random` and `performance.now` belong to the view.
-- `G` is plain JSON, because `main.ts` snapshots and restores it. Restore accepts only `G.v === 2`; bump both places when the state shape changes.
+- `G` is plain JSON, because `save.ts` stores and restores it. `fitsThisVersion()` in `save.ts` is the only version check, and it accepts only `G.v === 2`. When the state shape changes, bump `v` in `sim.ts` and in that function.
+- `save.ts` keeps one match in `localStorage` under `wow.match`. It saves every 5 seconds of play, on pause, and when the page is hidden or closed. `ui.savedAt` is the match time of that save, or `null` when there is none. A match that ends or is discarded removes it. `snapshot()` and `restore()` also serve `window.claude.hot`, and an injected match wins over the stored one.
 - All balance numbers go in `CFG`. `CFG.obst` and `CFG.cover` list half the map; the other half is mirrored from them.
 
 ### Modules in `src/game/`
 
-- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `soldier` → `tank` → `fx` → `camera` → `film` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `loop` → `src/ui`, `src/scene` → `main`. A module imports only from modules before it, because much of the code runs at load.
+- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `soldier` → `tank` → `fx` → `camera` → `film` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `save` → `loop` → `src/ui`, `src/scene` → `main`. A module imports only from modules before it, because much of the code runs at load.
 - State that several modules write lives in `app` (`state.ts`): `app.G`, `app.mode`, `app.sel` and so on. An imported `let` is read-only, so add a field to `app` or export a setter (`resize`, `clearStamps`). `app.mode`, `team`, `diff`, `muted`, `gset`, `tier` and `fps` are backed by the `ui` store: assigning one re-renders React.
 - `app.touch` follows the last pointer used. A mouse and a finger have separate handlers in `input.ts`: left selects and right orders with a mouse, one tap does both by touch. Instructions that name the gesture are a `Txt` pair (`['Klik …', 'Ketuk …']`), and shortcut hints (`Cap.tsx`) show only for a mouse.
 - `W`, `A`, `S`, `D` move the camera, so no order may use them. The browser must not react to touch during a match: `html` and `body` have `touch-action: none`, so a new element that scrolls needs `touch-pan-y`, and `input.ts` cancels `touchstart` outside buttons and `#menu`.

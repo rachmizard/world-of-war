@@ -2,6 +2,7 @@ import { useStore } from 'zustand';
 import type { Diff } from '../../sim.ts';
 import { C } from '../../game/core.ts';
 import { begin, open, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
+import { discardSave } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import type { Team } from '../../game/state.ts';
 import { Icon } from '../Icon.tsx';
@@ -51,6 +52,11 @@ function Setup() {
   const team = useStore(ui, (state) => state.team);
   const diff = useStore(ui, (state) => state.diff);
   const guided = useStore(ui, (state) => state.guided);
+  const hasSave = useStore(ui, (state) => state.savedAt !== null);
+  const startNew = () => {
+    discardSave();
+    begin(guided);
+  };
   return (
     <>
       <Sheet title="Persiapan">
@@ -82,6 +88,14 @@ function Setup() {
           flip={() => setGuided(!guided)}
           paper
         />
+        {hasSave && (
+          <p
+            id="replaces"
+            className="mt-2 text-[15px]/[1.3] font-semibold short:mt-1 short:text-sm/[1.2]"
+          >
+            Pertempuran yang tersimpan akan dihapus.
+          </p>
+        )}
         <div className="mt-3 grid grid-cols-[auto_1fr] gap-2.5 short:mt-1.5">
           <button type="button" id="b2" className={ON_PAPER} onClick={() => open('root')}>
             Kembali
@@ -91,7 +105,7 @@ function Setup() {
             id="b1"
             data-first
             className={`${YELLOW} focus-visible:outline-print`}
-            onClick={() => begin(guided)}
+            onClick={startNew}
           >
             Mulai bertempur
           </button>

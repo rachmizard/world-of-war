@@ -1,0 +1,161 @@
+import { expect, test, type Page } from '@playwright/test';
+import { FRAME, open, run, snap } from './harness.ts';
+
+test.use({ viewport: { width: 640, height: 600 } });
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const title = (page: Page) => page.locator('#mt');
+const storedMatch = (page: Page) => page.evaluate(() => localStorage.getItem('wow.match'));
+
+async function startMatch(page: Page) {
+  const errors = await open(page, 'low');
+  await button(page, 'Tekan untuk mulai').click();
+  await button(page, 'Lawan komputer').click();
+  await page.getByRole('switch', { name: /panduan/ }).click();
+  await button(page, 'Mulai bertempur').click();
+  await run(page, 10);
+  return errors;
+}
+async function reload(page: Page) {
+  await page.reload();
+  await page.evaluate(async (milliseconds) => {
+    await window.rig.settle();
+    await window.rig.run(2, milliseconds);
+  }, FRAME);
+}
+async function reloadToMenu(page: Page) {
+  await reload(page);
+  await button(page, 'Tekan untuk mulai').click();
+}
+async function changeStoredMatch(page: Page, change: object) {
+  const stored = JSON.parse((await storedMatch(page))!);
+  Object.assign(stored.G, change);
+  await page.addInitScript((text) => {
+    if (sessionStorage.getItem('changed')) return;
+    sessionStorage.setItem('changed', 'yes');
+    localStorage.setItem('wow.match', text);
+  }, JSON.stringify(stored));
+}
+
+test('a reload continues the same match, paused', async ({ page }) => {
+  const errors = await startMatch(page);
+  await page.keyboard.press('q');
+  await page.keyboard.press('Shift+Digit4');
+  await page.keyboard.press('x');
+  await page.keyboard.down('d');
+  await run(page, 6);
+  await page.keyboard.up('d');
+  await page.mouse.move(320, 200);
+  await run(page, 20);
+  const before = await snap(page);
+  await reloadToMenu(page);
+  await expect(page.locator('#continue')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(title(page)).toHaveText('Jeda');
+  expect(await snap(page)).toEqual(before);
+  await run(page, 4);
+  expect((await snap(page)).G.t).toBe(before.G.t);
+  await button(page, /^Lanjut$/).click();
+  await page.keyboard.press('4');
+  await expect(page.locator('#cards [aria-pressed=true]')).toHaveCount(
+    before.G.units.filter((unit) => !unit.s).length,
+  );
+  await run(page, 4);
+  expect((await snap(page)).G.t).toBeGreaterThan(before.G.t);
+  expect(errors).toEqual([]);
+});
+
+test('a running match is saved without leaving the page', async ({ page }) => {
+  await startMatch(page);
+  expect(await storedMatch(page)).toBeNull();
+  await page.evaluate(() => window.rig.run(50, 100));
+  expect(JSON.parse((await storedMatch(page))!).G.t).toBeGreaterThan(4);
+});
+
+test('leaving keeps the match until the player discards it', async ({ page }) => {
+  await startMatch(page);
+  const leave = async () => {
+    await run(page, 2);
+    await button(page, 'Keluar ke menu').click();
+    await expect(page.getByText('Pertempuran ini tersimpan')).toBeVisible();
+  };
+  await page.click('#pause');
+  await leave();
+  await button(page, 'Ya, keluar').click();
+  await button(page, /^Lanjutkan/).click();
+  await expect(title(page)).toHaveText('Jeda');
+  await leave();
+  await button(page, 'Hapus dan keluar').click();
+  await expect(button(page, 'Lawan komputer')).toBeVisible();
+  await expect(page.locator('#continue')).toHaveCount(0);
+  await reloadToMenu(page);
+  await expect(button(page, 'Lawan komputer')).toBeVisible();
+  await expect(page.locator('#continue')).toHaveCount(0);
+});
+
+test('a new match replaces the saved one after a warning', async ({ page }) => {
+  await startMatch(page);
+  await reloadToMenu(page);
+  await button(page, 'Lawan komputer').click();
+  await expect(page.locator('#replaces')).toBeVisible();
+  await button(page, 'Mulai bertempur').click();
+  expect(await storedMatch(page)).toBeNull();
+  expect((await snap(page)).G.t).toBeLessThan(0.5);
+});
+
+test('a finished match leaves no save', async ({ page }) => {
+  await startMatch(page);
+  await page.click('#pause');
+  await run(page, 2);
+  await changeStoredMatch(page, {
+    tick: [120, 0.01],
+    pt: [0, 1, 2].map(() => ({ own: 0, by: -1, p: 0 })),
+  });
+  await reloadToMenu(page);
+  await button(page, /^Lanjutkan/).click();
+  await button(page, /^Lanjut$/).click();
+  await run(page, 4);
+  await expect(title(page)).toHaveText('Menang');
+  expect(await storedMatch(page)).toBeNull();
+  await reloadToMenu(page);
+  await expect(button(page, 'Lawan komputer')).toBeVisible();
+  await expect(page.locator('#continue')).toHaveCount(0);
+});
+
+test('a save from an older version is dropped with a message', async ({ page }) => {
+  const errors = await startMatch(page);
+  await page.click('#pause');
+  await run(page, 2);
+  await changeStoredMatch(page, { v: 1 });
+  await reloadToMenu(page);
+  await expect(page.locator('#dropped')).toContainText('versi lama');
+  await expect(page.locator('#continue')).toHaveCount(0);
+  await reloadToMenu(page);
+  await expect(button(page, 'Lawan komputer')).toBeVisible();
+  await expect(page.locator('#dropped')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the game runs when storage is blocked', async ({ page }) => {
+  const errors = await open(page, 'low');
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await reloadToMenu(page);
+  await expect(page.locator('#continue')).toHaveCount(0);
+  await button(page, 'Lawan komputer').click();
+  await button(page, 'Mulai bertempur').click();
+  await run(page, 4);
+  await page.click('#pause');
+  await run(page, 2);
+  await button(page, 'Keluar ke menu').click();
+  await expect(page.getByText('Pertempuran ini tidak disimpan.')).toBeVisible();
+  await expect(page.locator('#discard')).toHaveCount(0);
+  await button(page, 'Ya, keluar').click();
+  await expect(button(page, 'Lawan komputer')).toBeVisible();
+  expect(errors).toEqual([]);
+});

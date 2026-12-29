@@ -153,6 +153,7 @@ document.addEventListener('visibilitychange', () => {
 
 export {
   begin,
+  clearView,
   demo,
   finish,
   mute,
