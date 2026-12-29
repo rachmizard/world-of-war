@@ -1,0 +1,3889 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <title>Purwarupa garis depan dan pasokan</title>
+    <meta
+      name="claude:search"
+      content="Purwarupa game strategi real-time dua dimensi dilihat dari atas. Pemain mendorong garis depan melewati lima sektor, mengirim truk pasokan, membangun garnisun, dan melawan musuh komputer. Ada skenario berlangkah, slider angka, dan ringkasan hasil match. Bisa dimainkan dengan sentuhan atau tetikus."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --board: #1f2519;
+        --metal: #343d29;
+        --edge: #667350;
+        --paper: #d6d0b6;
+        --print: #1e2216;
+        --pale: #4a4e3c;
+        --ink: #f6f3e4;
+        --mute: #c3c9ae;
+        --go: #ffcf3a;
+        --go-ink: #241d00;
+        --mine: #1d5fa8;
+        --blue: #4aa8ff;
+        --bad: #b0301a;
+        --red: #ff5b3a;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overscroll-behavior: none;
+      }
+      body {
+        background: var(--board);
+        color: var(--ink);
+        font:
+          500 16px/1.35 'Saira Semi Condensed',
+          'Arial Narrow',
+          Arial,
+          sans-serif;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        color: var(--ink);
+        background: var(--metal);
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        min-height: 44px;
+        padding: 4px 10px;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 1px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.on,
+      button.main {
+        background: var(--go);
+        border-color: var(--go);
+        color: var(--go-ink);
+      }
+      svg.icon {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+        fill-rule: evenodd;
+        flex: none;
+      }
+      #game {
+        height: 100dvh;
+        display: grid;
+        grid-template:
+          'top top' auto
+          'goal goal' auto
+          'map strip' minmax(0, 1fr)
+          'deck deck' auto / minmax(0, 1fr) 72px;
+      }
+      #top {
+        grid-area: top;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 6px;
+      }
+      #clock {
+        font-size: 22px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      #supplies {
+        flex: 1;
+        font-size: 15px;
+        color: var(--mute);
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      #supplies b {
+        color: var(--ink);
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      #goal {
+        grid-area: goal;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 48px;
+        padding: 2px 8px;
+        background: var(--paper);
+        color: var(--print);
+        font-size: 15px;
+        line-height: 1.2;
+        font-weight: 600;
+      }
+      #goal span {
+        flex: 1;
+      }
+      #goal button {
+        min-height: 40px;
+      }
+      #field {
+        grid-area: map;
+        position: relative;
+        overflow: hidden;
+        background: #56623f;
+      }
+      #map {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      #messages {
+        position: absolute;
+        inset: auto 6px 6px;
+        display: grid;
+        gap: 4px;
+        justify-items: start;
+        pointer-events: none;
+      }
+      #messages button {
+        pointer-events: auto;
+        min-height: 34px;
+        padding: 4px 9px;
+        background: var(--paper);
+        border: 0;
+        color: var(--print);
+        font-size: 14px;
+        line-height: 1.2;
+        text-align: start;
+      }
+      #messages button.bad {
+        background: var(--bad);
+        color: #fff;
+      }
+      #strip {
+        grid-area: strip;
+        display: grid;
+        grid-template-rows: repeat(5, minmax(0, 1fr));
+        gap: 3px;
+        padding: 3px;
+      }
+      #strip button {
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 2px;
+        padding: 2px;
+        font-size: 13px;
+        line-height: 1.05;
+        overflow: hidden;
+      }
+      #strip button.mine {
+        background: var(--mine);
+      }
+      #strip button.foe {
+        background: #7d2817;
+      }
+      #strip button.pick {
+        border: 3px solid var(--go);
+      }
+      #strip button.dim {
+        opacity: 0.4;
+      }
+      #strip button.view {
+        box-shadow: inset 0 0 0 2px var(--ink);
+      }
+      #strip i {
+        display: flex;
+        gap: 3px;
+        justify-content: center;
+        height: 12px;
+      }
+      #strip i svg {
+        width: 12px;
+        height: 12px;
+      }
+      #strip em {
+        display: flex;
+        gap: 2px;
+        font-style: normal;
+        min-height: 18px;
+      }
+      #strip em svg {
+        width: 18px;
+        height: 18px;
+      }
+      #deck {
+        grid-area: deck;
+        display: grid;
+        gap: 5px;
+        padding: 5px 6px max(6px, env(safe-area-inset-bottom));
+      }
+      #cards {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      #cards button {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 6px 6px;
+        font-size: 13px;
+        line-height: 1.05;
+        text-align: start;
+        overflow: hidden;
+      }
+      #cards button span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #cards button b {
+        position: absolute;
+        inset: auto auto 0 0;
+        height: 4px;
+        background: currentColor;
+      }
+      #cards button.hurt {
+        border-color: var(--red);
+      }
+      .row {
+        display: flex;
+        gap: 5px;
+      }
+      .row button {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 3px 6px;
+        font-size: 14px;
+        line-height: 1.1;
+      }
+      #logistics button {
+        justify-content: flex-start;
+        text-align: start;
+      }
+      #logistics small {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      #state {
+        grid-area: map;
+        align-self: start;
+        z-index: 1;
+        background: rgb(31 37 25 / 0.94);
+        padding: 8px 12px;
+        font-size: 14px;
+        max-height: 100%;
+        overflow: auto;
+      }
+      #state dl {
+        margin: 0;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 3px 12px;
+      }
+      #state dt {
+        color: var(--mute);
+      }
+      #state dd {
+        margin: 0;
+        text-align: end;
+      }
+      #scenario {
+        position: absolute;
+        inset: 6px 6px auto;
+        max-width: 460px;
+        background: var(--paper);
+        color: var(--print);
+        padding: 8px 10px;
+        border-radius: 4px;
+        font-size: 15px;
+        line-height: 1.25;
+      }
+      #scenario p {
+        margin: 0 0 6px;
+      }
+      #scenario .row button:last-child {
+        flex: none;
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        background: rgb(20 25 14 / 0.88);
+        touch-action: pan-y;
+      }
+      #sheet {
+        max-width: 620px;
+        margin: 0 auto;
+        min-height: 100%;
+        background: var(--paper);
+        color: var(--print);
+        padding: 20px 18px max(28px, env(safe-area-inset-bottom));
+      }
+      #sheet h1 {
+        font-size: 32px;
+        line-height: 1.05;
+        margin: 0 0 8px;
+        text-wrap: balance;
+      }
+      #sheet h2 {
+        font-size: 20px;
+        margin: 20px 0 6px;
+      }
+      #sheet p,
+      #sheet li {
+        margin: 0 0 7px;
+      }
+      #sheet ol,
+      #sheet ul {
+        padding-inline-start: 22px;
+        margin: 0 0 12px;
+      }
+      #sheet .quiet {
+        color: var(--pale);
+        font-size: 15px;
+      }
+      #tabs {
+        margin-bottom: 18px;
+      }
+      #sheet section > button {
+        width: 100%;
+        margin-top: 8px;
+      }
+      #sheet section > button.scene {
+        display: block;
+        text-align: start;
+        padding: 10px 12px;
+      }
+      .scene small {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--mute);
+      }
+      .dial {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        border-top: 1px solid #a9a486;
+        padding: 7px 0 2px;
+      }
+      .dial output {
+        font-weight: 700;
+      }
+      .dial input {
+        grid-column: 1 / -1;
+        width: 100%;
+        height: 36px;
+        margin: 0;
+        accent-color: var(--mine);
+      }
+      #sheet table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      #sheet td,
+      #sheet th {
+        padding: 5px 0;
+        border-top: 1px solid #a9a486;
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+      }
+      #sheet tr > :first-child {
+        text-align: start;
+        font-weight: 500;
+      }
+      #chart {
+        display: block;
+        width: 100%;
+        height: 130px;
+      }
+      #report {
+        width: 100%;
+        height: 120px;
+        margin-top: 8px;
+        font: 14px/1.35 monospace;
+        background: #f1ecd6;
+        color: var(--print);
+        border: 1px solid #a9a486;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      @media (min-width: 640px) {
+        #cards {
+          grid-template-columns: repeat(8, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 1000px) {
+        #game {
+          grid-template:
+            'top top top' auto
+            'goal goal goal' auto
+            'side map strip' minmax(0, 1fr)
+            'deck deck deck' auto / 270px minmax(0, 1fr) 110px;
+        }
+        #state {
+          grid-area: side;
+          display: block !important;
+          background: none;
+          font-size: 15px;
+        }
+        #stateToggle {
+          display: none;
+        }
+        #deck {
+          grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(
+              0,
+              1.7fr
+            );
+          align-items: stretch;
+        }
+        #cards {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        #buy,
+        #orders {
+          display: flex !important;
+        }
+      }
+      @media (max-height: 500px) and (min-width: 640px) {
+        #goal {
+          min-height: 32px;
+          font-size: 14px;
+        }
+        #goal button {
+          min-height: 32px;
+        }
+        #cards button {
+          min-height: 36px;
+        }
+        #deck {
+          grid-template-columns: 1fr 1fr;
+        }
+        #cards {
+          grid-column: 1 / -1;
+        }
+        #strip {
+          grid-template: none;
+          font-size: 12px;
+        }
+        #strip button {
+          min-height: 0;
+        }
+        #strip em {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game">
+      <header id="top">
+        <span id="clock">8:00</span>
+        <span id="supplies"></span>
+        <button id="stateToggle">Status</button>
+        <button id="speed" aria-label="Kecepatan permainan">1×</button>
+        <button id="pause">Menu</button>
+      </header>
+      <div id="goal"></div>
+      <div id="field">
+        <canvas id="map" role="img" aria-label="Peta pertempuran dari atas"></canvas>
+        <div id="messages" aria-live="polite"></div>
+        <div id="scenario" hidden></div>
+      </div>
+      <div id="state" hidden></div>
+      <nav id="strip" aria-label="Sektor"></nav>
+      <div id="deck">
+        <div id="cards"></div>
+        <div id="logistics" class="row"></div>
+        <div id="buy" class="row"></div>
+        <div id="orders" class="row" hidden></div>
+      </div>
+    </div>
+    <div id="menu"><div id="sheet"></div></div>
+    <script id="rules">
+      const NUMBERS = {
+        truckSpeed: 6,
+        truckReplaceSeconds: 45,
+        buildSeconds: 10,
+        captureSeconds: 12,
+        lockRadius: 15,
+        destroySeconds: 8,
+        matchMinutes: 8,
+        squadLimit: 8,
+        enemyLevel: 1,
+        raidGapSeconds: 75,
+        walkSpeed: 1,
+        lootSupplies: 60,
+        sectorIncome: 0.5,
+      };
+
+      const MAP = (() => {
+        const SECTOR_DEPTH = 36;
+        const ROADSIDE = 3.2;
+        const opposite = (n) => (n === 0 ? 0 : -n);
+        const mirrored = (list) =>
+          list.flatMap((item) => [item, { ...item, x: opposite(item.x), z: opposite(item.z) }]);
+        const sectors = ['Pantai', 'Tembok laut', 'Tebing', 'Desa Vierville', 'Jalan pedalaman'];
+        const sectorMiddle = (sector) => (2 - sector) * SECTOR_DEPTH;
+        const sectorAt = (z) => Math.max(0, Math.min(4, Math.floor((90 - z) / SECTOR_DEPTH)));
+        const points = [
+          { sector: 0, x: -14, z: 62 },
+          { sector: 0, x: 16, z: 64 },
+          { sector: 1, x: -16, z: 33 },
+          { sector: 1, x: 13, z: 39 },
+          { sector: 2, x: -18, z: 0 },
+          { sector: 2, x: 0, z: 0 },
+          { sector: 2, x: 18, z: 0 },
+          { sector: 3, x: -13, z: -39 },
+          { sector: 3, x: 16, z: -33 },
+          { sector: 4, x: -16, z: -64 },
+          { sector: 4, x: 14, z: -62 },
+        ];
+        const southRoad = [
+          [0, 84],
+          [0, 76],
+          [6, 62],
+          [-5, 44],
+          [4, 24],
+          [0, 8],
+        ];
+        const road = [
+          ...southRoad,
+          ...southRoad.map(([x, z]) => [opposite(x), opposite(z)]).reverse(),
+        ];
+        const roadX = (z) => {
+          const next = road.findIndex(([, nodeZ]) => nodeZ <= z);
+          if (next <= 0) return road[next < 0 ? road.length - 1 : 0][0];
+          const [x0, z0] = road[next - 1];
+          const [x1, z1] = road[next];
+          return x0 + ((x1 - x0) * (z0 - z)) / (z0 - z1);
+        };
+        const depotForSouth = (sector) => {
+          const z = sector === 0 ? 68 : sectorMiddle(sector) + 11;
+          return { x: roadX(z) + ROADSIDE, z };
+        };
+        const depot = (side, sector) => {
+          if (side === 0) return depotForSouth(sector);
+          const { x, z } = depotForSouth(4 - sector);
+          return { x: opposite(x), z: opposite(z) };
+        };
+        const obstacles = mirrored([
+          { k: 'house', x: -10.5, z: 14, w: 2.6, d: 2.2 },
+          { k: 'house', x: 12, z: 17, w: 2.4, d: 2.6 },
+          { k: 'rock', x: -23.5, z: 13, w: 2.2, d: 1.8 },
+          { k: 'rock', x: 24, z: 9, w: 1.8, d: 2.2 },
+          { k: 'rock', x: -8.8, z: 3.4, w: 2.3, d: 2.3 },
+          { k: 'house', x: -10, z: 27, w: 2.4, d: 2.4 },
+          { k: 'house', x: 21, z: 31, w: 2.2, d: 2.6 },
+          { k: 'rock', x: -24, z: 43, w: 2, d: 2.2 },
+          { k: 'house', x: 11, z: 49, w: 2.6, d: 2.2 },
+          { k: 'wreck', x: -20, z: 22, w: 1.6, d: 2.4 },
+          { k: 'house', x: -6, z: 67, w: 2.4, d: 2.4 },
+          { k: 'rock', x: 24, z: 72, w: 2, d: 2.4 },
+          { k: 'rock', x: -25, z: 72, w: 2, d: 1.8 },
+          { k: 'wreck', x: 13, z: 56, w: 1.6, d: 2.4 },
+        ]);
+        const cover = mirrored(
+          [
+            [-18, 3.9, 0],
+            [0, 3.9, 0],
+            [18, 3.9, 0],
+            [-12.6, -1.5, 1.571],
+            [-24.5, 4, 1.571],
+            [10, 9, 0],
+            [-3.5, 14, 0],
+            [-18, 17, 0],
+            [19, 14, 0],
+            [11.8, 6.5, 0.6],
+            [-16, 29.1, 0],
+            [-16, 36.9, 0],
+            [13, 35.1, 0],
+            [13, 42.9, 0],
+            [-22.5, 33, 1.571],
+            [19.5, 39, 1.571],
+            [-3, 28, 0],
+            [-9, 39, 0],
+            [5, 53, 0],
+            [-14, 50, 0],
+            [21, 25, 0],
+            [-3, 20, 0],
+            [-14, 58, 0],
+            [-14, 66, 0],
+            [16, 60, 0],
+            [16, 68, 0],
+            [-20.5, 62, 1.571],
+            [22, 64, 1.571],
+            [-4, 57, 0],
+            [-8, 75, 0],
+            [10, 75, 0],
+          ].map(([x, z, a]) => ({ x, z, a })),
+        );
+        return {
+          W: 60,
+          H: 180,
+          SECTOR_DEPTH,
+          sectors,
+          sectorMiddle,
+          sectorAt,
+          points,
+          road,
+          roadX,
+          depot,
+          obstacles,
+          cover,
+          headquarters: [
+            { x: 0, z: 84 },
+            { x: 0, z: -84 },
+          ],
+        };
+      })();
+
+      const CFG = {
+        W: MAP.W,
+        H: MAP.H,
+        dt: 0.05,
+        capR: 6,
+        start: 200,
+        income: 3.2,
+        supplyCap: 600,
+        healRadius: 10,
+        crateRadius: 5,
+        razeRadius: 8,
+        lootSeconds: 6,
+        garrisonHp: 100,
+        garrisonSight: 20,
+        base: MAP.headquarters,
+        points: MAP.points,
+        U: {
+          inf: {
+            n: 'Infanteri',
+            cost: 100,
+            men: 6,
+            hp: 126,
+            sp: 5.2,
+            rng: 21,
+            see: 28,
+            dps: 10.5,
+            build: 5,
+            r: 1.5,
+          },
+          mg: {
+            n: 'Senapan mesin',
+            cost: 130,
+            men: 3,
+            hp: 63,
+            sp: 4.2,
+            rng: 27,
+            see: 29,
+            dps: 13,
+            arc: 0.85,
+            set: 2.5,
+            build: 7,
+            r: 1.4,
+          },
+          tank: {
+            n: 'Tank',
+            cost: 300,
+            men: 1,
+            hp: 420,
+            sp: 6,
+            rng: 23,
+            see: 24,
+            build: 12,
+            r: 2.4,
+          },
+          truck: {
+            n: 'Truk pasokan',
+            cost: 0,
+            men: 1,
+            hp: 50,
+            sp: 6,
+            rng: 0,
+            see: 14,
+            build: 0,
+            r: 1.6,
+          },
+        },
+        gren: { rng: 15, fly: 1.3, r: 3.6, dmg: 52, cd: 22 },
+        at: { rng: 10, cd: 5.5, dmg: [65, 105, 190] },
+        shell: { cd: 3.2, r: 3.2, dmg: 36, tank: [80, 125, 180] },
+        prone: 45,
+        pin: 90,
+        obst: MAP.obstacles,
+        cover: MAP.cover.map(({ x, z, a }) => [x, z, a]),
+        diff: [
+          { n: 'Mudah', inc: 0.48, think: 5.2, skill: 0.1 },
+          { n: 'Normal', inc: 0.62, think: 2.8, skill: 0.4 },
+          { n: 'Sulit', inc: 0.96, think: 1.35, skill: 0.8 },
+        ],
+      };
+
+      const Sim = (() => {
+        const C = CFG;
+        const { U } = C;
+        const homeSide = (s) => (s ? -1 : 1);
+        const HW = C.W / 2;
+        const HH = C.H / 2;
+        const hyp = Math.hypot;
+        const clamp = (v, a, b) => {
+          if (v < a) return a;
+          return v > b ? b : v;
+        };
+        const wrap = (a) => {
+          let wrapped = a;
+          while (wrapped > Math.PI) wrapped -= 2 * Math.PI;
+          while (wrapped < -Math.PI) wrapped += 2 * Math.PI;
+          return wrapped;
+        };
+        const D = (a, b) => hyp(a.x - b.x, a.z - b.z);
+        const ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+        const rnd = (G) => {
+          G.rng = (G.rng + 0x6d2b79f5) | 0;
+          let t = G.rng;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const SLOT = C.cover.flatMap(([x, z, a], i) =>
+          [1, -1].map((s) => {
+            const nx = -Math.sin(a) * s;
+            const nz = Math.cos(a) * s;
+            return { id: i * 2 + (s < 0 ? 1 : 0), x: x + nx * 1.25, z: z + nz * 1.25, nx, nz, a };
+          }),
+        );
+        const gi = (x, z) =>
+          clamp(Math.floor(x + HW), 0, C.W - 1) + clamp(Math.floor(z + HH), 0, C.H - 1) * C.W;
+        const mk = (pad) => {
+          const g = new Uint8Array(C.W * C.H);
+          for (let j = 0; j < C.H; j++)
+            for (let i = 0; i < C.W; i++) {
+              const x = i + 0.5 - HW;
+              const z = j + 0.5 - HH;
+              if (
+                Math.abs(x) > HW - 1.5 ||
+                Math.abs(z) > HH - 2 ||
+                C.obst.some((o) => Math.abs(x - o.x) < o.w + pad && Math.abs(z - o.z) < o.d + pad)
+              )
+                g[i + j * C.W] = 1;
+            }
+          return g;
+        };
+        const GRID = { inf: mk(0.7), tank: mk(1.7) };
+        GRID.mg = GRID.inf;
+        const free = (g, x, z) => !g[gi(x, z)];
+        function clear(g, x0, z0, x1, z1) {
+          const n = Math.ceil(hyp(x1 - x0, z1 - z0) / 0.5);
+          for (let i = 1; i <= n; i++)
+            if (!free(g, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+          return true;
+        }
+        function nearFree(g, wantedX, wantedZ) {
+          const x = clamp(wantedX, -HW + 2, HW - 2);
+          const z = clamp(wantedZ, -HH + 3, HH - 3);
+          if (free(g, x, z)) return [x, z];
+          for (let r = 1; r < 9; r += 0.7)
+            for (let k = 0; k < 12; k++) {
+              const a = k * 0.5236;
+              const u = x + Math.sin(a) * r;
+              const v = z + Math.cos(a) * r;
+              if (Math.abs(u) < HW - 1.6 && Math.abs(v) < HH - 2.1 && free(g, u, v)) return [u, v];
+            }
+          return [x, z];
+        }
+        function path(kind, x0, z0, wantedX, wantedZ) {
+          const g = GRID[kind];
+          const { W } = C;
+          const N = W * C.H;
+          const [x1, z1] = nearFree(g, wantedX, wantedZ);
+          if (clear(g, x0, z0, x1, z1)) return [[x1, z1]];
+          const s = gi(...nearFree(g, x0, z0));
+          const e = gi(x1, z1);
+          const ex = e % W;
+          const ez = (e / W) | 0;
+          const cost = new Float32Array(N).fill(1e9);
+          const from = new Int32Array(N).fill(-1);
+          const heap = [[0, s]];
+          cost[s] = 0;
+          const push = (v) => {
+            let i = heap.push(v) - 1;
+            while (i) {
+              const p = (i - 1) >> 1;
+              if (heap[p][0] <= heap[i][0]) break;
+              [heap[p], heap[i]] = [heap[i], heap[p]];
+              i = p;
+            }
+          };
+          const pop = () => {
+            const t = heap[0];
+            const l = heap.pop();
+            if (heap.length) {
+              heap[0] = l;
+              let i = 0;
+              for (;;) {
+                let c = 2 * i + 1;
+                if (c >= heap.length) break;
+                if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+                if (heap[i][0] <= heap[c][0]) break;
+                [heap[c], heap[i]] = [heap[i], heap[c]];
+                i = c;
+              }
+            }
+            return t;
+          };
+          while (heap.length) {
+            const [, c] = pop();
+            if (c === e) break;
+            const cx = c % W;
+            const cz = (c / W) | 0;
+            for (let dz = -1; dz < 2; dz++)
+              for (let dx = -1; dx < 2; dx++) {
+                const nx = cx + dx;
+                const nz = cz + dz;
+                const n = nx + nz * W;
+                if (
+                  (!dx && !dz) ||
+                  nx < 0 ||
+                  nz < 0 ||
+                  nx >= W ||
+                  nz >= C.H ||
+                  g[n] ||
+                  (dx && dz && (g[cx + dx + cz * W] || g[cx + nz * W]))
+                )
+                  continue;
+                const w = cost[c] + (dx && dz ? 1.414 : 1);
+                if (w < cost[n]) {
+                  cost[n] = w;
+                  from[n] = c;
+                  push([w + hyp(nx - ex, nz - ez), n]);
+                }
+              }
+          }
+          if (from[e] < 0) return [[x1, z1]];
+          const pts = [[x1, z1]];
+          for (let c = from[e]; c !== s && c >= 0; c = from[c])
+            pts.push([(c % W) + 0.5 - HW, ((c / W) | 0) + 0.5 - HH]);
+          pts.reverse();
+          const out = [];
+          let px = x0;
+          let pz = z0;
+          for (let i = 0; i < pts.length;) {
+            let j = pts.length - 1;
+            while (j > i && !clear(g, px, pz, ...pts[j])) j--;
+            out.push(pts[j]);
+            [px, pz] = pts[j];
+            i = j + 1;
+          }
+          return out;
+        }
+        function los(a, b) {
+          for (const o of C.obst) {
+            if (o.k === 'wreck') continue;
+            let t0 = 0;
+            let t1 = 1;
+            let ok = true;
+            for (const [p, q, c, h] of [
+              [a.x, b.x, o.x, o.w - 0.2],
+              [a.z, b.z, o.z, o.d - 0.2],
+            ]) {
+              const d = q - p;
+              if (Math.abs(d) < 1e-6) {
+                if (Math.abs(p - c) > h) {
+                  ok = false;
+                  break;
+                }
+                continue;
+              }
+              let u = (c - h - p) / d;
+              let v = (c + h - p) / d;
+              if (u > v) [u, v] = [v, u];
+              t0 = Math.max(t0, u);
+              t1 = Math.min(t1, v);
+              if (t0 > t1) {
+                ok = false;
+                break;
+              }
+            }
+            if (ok) return false;
+          }
+          return true;
+        }
+        const freshTruck = () => ({ state: 'ready', route: -1, loaded: false, wait: 0, unit: 0 });
+        const freshSide = (income) => ({
+          sup: C.start,
+          inc: income,
+          q: [],
+          kill: 0,
+          lost: 0,
+          ai: 0,
+          rally: 0,
+          raidAt: 60,
+          truck: freshTruck(),
+          tally: {
+            built: 0,
+            garrisonsLost: 0,
+            trucksLost: 0,
+            looted: 0,
+            arrivedForward: 0,
+            arrivedHome: 0,
+            recoveredForward: 0,
+            truckOrders: 0,
+            rallyOrders: 0,
+            lockedSeconds: 0,
+          },
+        });
+        function newGame(seed, num, hold = false) {
+          const G = {
+            v: 1,
+            rng: seed | 0,
+            t: 0,
+            num: { ...num },
+            hold: hold ? 1 : 0,
+            ids: 1,
+            units: [],
+            proj: [],
+            ev: [],
+            over: null,
+            own: [0, 0, -1, 1, 1],
+            pt: C.points.map(({ sector }) => ({ own: [0, 0, -1, 1, 1][sector], by: -1, p: 0 })),
+            crates: [],
+            garrisons: [],
+            frontMoves: 0,
+            history: [{ t: 0, held: [2, 2] }],
+            sd: [freshSide(1), freshSide(C.diff[num.enemyLevel].inc)],
+          };
+          if (!hold)
+            for (const s of [0, 1])
+              for (const dx of [-6, 0, 6]) spawn(G, s, 'inf', { x: dx, z: s ? -79 : 79 });
+          return G;
+        }
+        function spawn(G, s, k, at) {
+          const a = s ? 0 : Math.PI;
+          const u = {
+            id: G.ids++,
+            s,
+            k,
+            x: at.x,
+            z: at.z,
+            px: at.x,
+            pz: at.z,
+            a,
+            ta: a,
+            hp: U[k].hp,
+            sup: 0,
+            path: [],
+            cov: -1,
+            goal: -1,
+            st: 'idle',
+            set: 0,
+            focus: 0,
+            tgt: 0,
+            cd: 0,
+            cx: 0,
+            gcd: 0,
+            acd: 0,
+            hit: -9,
+            sh: -9,
+            vis: 0,
+            think: 0,
+            want: null,
+            pt: -1,
+            job: null,
+            refuge: 0,
+          };
+          G.units.push(u);
+          return u;
+        }
+        const isSquad = (u) => u.k !== 'truck';
+        const squads = (G, s) => G.units.filter((u) => u.s === s && isSquad(u));
+        const men = (u) => Math.max(0, Math.ceil((u.hp / U[u.k].hp) * U[u.k].men - 0.001));
+        const get = (G, id) => G.units.find((u) => u.id === id);
+        const count = (G, s) => squads(G, s).length + G.sd[s].q.length;
+        const can = (G, s, k) => {
+          if (count(G, s) >= G.num.squadLimit) return 'full';
+          return G.sd[s].sup < U[k].cost ? 'poor' : '';
+        };
+
+        function buy(G, s, k) {
+          if (can(G, s, k)) return false;
+          G.sd[s].sup -= U[k].cost;
+          G.sd[s].q.push({ k, t: U[k].build });
+          return true;
+        }
+        function cancel(G, s, i) {
+          const [q] = G.sd[s].q.splice(i, 1);
+          if (!q) return false;
+          G.sd[s].sup = Math.min(600, G.sd[s].sup + U[q.k].cost);
+          return true;
+        }
+        function slotNear(G, u, x, z, r, facing) {
+          let best = null;
+          let m = r;
+          for (const q of SLOT) {
+            if (
+              G.units.some((o) => o.id !== u.id && (o.cov === q.id || o.goal === q.id)) ||
+              !free(GRID.inf, q.x, q.z)
+            )
+              continue;
+            let d = hyp(q.x - x, q.z - z);
+            if (facing !== undefined)
+              d += Math.sin(facing) * -q.nx + Math.cos(facing) * -q.nz < 0.3 ? 4 : 0;
+            if (d < m) {
+              m = d;
+              best = q;
+            }
+          }
+          return best;
+        }
+        const homeFace = (s) => (s ? 0 : Math.PI);
+        function move(G, u, x, z, snap = true) {
+          if (u.st === 'retreat') return false;
+          let goalX = x;
+          let goalZ = z;
+          u.focus = 0;
+          u.want = null;
+          u.goal = -1;
+          delete u.am;
+          if (snap && u.k !== 'tank') {
+            const q = slotNear(G, u, x, z, 5, homeFace(u.s));
+            if (q) {
+              goalX = q.x;
+              goalZ = q.z;
+              u.goal = q.id;
+            }
+          }
+          u.path = path(u.k, u.x, u.z, goalX, goalZ);
+          u.st = 'move';
+          u.cov = -1;
+          u.set = 0;
+          return true;
+        }
+        function attack(G, u, id) {
+          if (u.st === 'retreat') return;
+          u.want = null;
+          u.focus = id;
+          u.rp = 0;
+          delete u.am;
+        }
+        function attackMove(G, u, x, z) {
+          if (!move(G, u, x, z)) return false;
+          u.am = [x, z];
+          return true;
+        }
+        function stop(u) {
+          if (u.st === 'retreat') return false;
+          u.focus = 0;
+          u.want = null;
+          u.goal = -1;
+          u.path = [];
+          u.st = 'idle';
+          delete u.am;
+          return true;
+        }
+        function grenade(G, u, x, z) {
+          if (u.k !== 'inf' || u.gcd > 0 || u.st === 'retreat') return false;
+          u.want = [x, z];
+          u.rp = 0;
+          delete u.am;
+          return true;
+        }
+        const armor = (t, f) => {
+          const d = Math.abs(wrap(ang(t, f) - t.a));
+          if (d < 1.05) return 0;
+          return d < 2.1 ? 1 : 2;
+        };
+        const covered = (u, f) => {
+          if (u.cov < 0) return false;
+          const q = SLOT[u.cov];
+          const d = D(u, f) || 1;
+          return ((f.x - u.x) * -q.nx + (f.z - u.z) * -q.nz) / d > 0.35;
+        };
+        function hurt(G, u, dmg, f, sup = 0, pierce = 0) {
+          if (u.hp <= 0) return;
+          if (u.k === 'truck') {
+            u.hp -= dmg;
+            u.hit = G.t;
+            if (u.hp <= 0) G.ev.push({ k: 'truckLost', s: u.s, x: u.x, z: u.z });
+            return;
+          }
+          let damage = dmg;
+          let stress = sup;
+          const was = men(u);
+          const cv = covered(u, f);
+          if (u.k !== 'tank') {
+            if (cv) damage *= pierce || 0.4;
+            if (u.st === 'retreat') {
+              damage *= 0.35;
+              stress = 0;
+            } else if (u.sup >= C.prone) damage *= 0.65;
+            u.sup = Math.min(110, u.sup + stress * (cv ? 0.5 : 1));
+            if (stress > 0.5) u.sh = G.t;
+          }
+          u.hp -= damage;
+          u.hit = G.t;
+          if (men(u) < was && u.k !== 'tank')
+            G.ev.push({ k: 'die', id: u.id, s: u.s, x: u.x, z: u.z, n: was - men(u) });
+          if (u.hp <= 0) {
+            G.sd[u.s].lost++;
+            G.sd[1 - u.s].kill++;
+            G.ev.push({ k: 'gone', id: u.id, s: u.s, u: u.k, x: u.x, z: u.z, a: u.a });
+          }
+        }
+        function blast(G, s, x, z, r, dmg, sup, tankDmg, pierce) {
+          G.ev.push({ k: 'boom', x, z, r });
+          const f = { x, z };
+          for (const u of G.units) {
+            const d = hyp(u.x - x, u.z - z);
+            if (u.s === s || d > r + (u.k === 'tank' ? 1.2 : 0.4)) continue;
+            const q = 1 - 0.6 * Math.min(1, d / r);
+            if (u.k === 'tank') hurt(G, u, tankDmg * q, f);
+            else hurt(G, u, dmg * q, f, sup, pierce);
+          }
+        }
+        function step(G) {
+          if (G.over) return;
+          const { dt } = C;
+          G.t += dt;
+          const tk = Math.round(G.t / dt);
+          if (!G.even) G.sd[1].inc = C.diff[G.num.enemyLevel].inc;
+          for (const s of [0, 1]) {
+            const sd = G.sd[s];
+            if (!(s && G.hold))
+              sd.sup = Math.min(
+                C.supplyCap,
+                sd.sup + (C.income + held(G, s) * G.num.sectorIncome) * sd.inc * dt,
+              );
+            const [q] = sd.q;
+            if (q) q.t -= dt;
+            if (q && q.t <= 0) {
+              sd.q.shift();
+              arrive(G, s, q.k);
+            }
+          }
+          if (tk % 4 === 0) look(G);
+          for (const u of G.units) {
+            u.px = u.x;
+            u.pz = u.z;
+          }
+          for (const u of G.units) {
+            if (u.hp <= 0) continue;
+            if (u.k === 'truck') driveTruck(G, u, dt);
+            else {
+              unit(G, u, dt, tk);
+              followRefuge(G, u);
+            }
+          }
+          for (const p of G.proj) {
+            p.t -= dt;
+            if (p.t > 0) continue;
+            if (p.k === 'at') {
+              const u = get(G, p.id);
+              if (u) {
+                const h = armor(u, p.f);
+                hurt(G, u, C.at.dmg[h], p.f);
+                G.ev.push({ k: 'boom', x: u.x, z: u.z, r: 1.6 });
+              }
+            } else blast(G, p.s, p.x, p.z, C.gren.r, C.gren.dmg, 30, 70, 1);
+          }
+          G.proj = G.proj.filter((p) => p.t > 0);
+          G.units = G.units.filter((u) => u.hp > 0);
+          if (tk % 5 === 0) for (const s of [0, 1]) guardHeadquarters(G, s);
+          stepPoints(G, dt);
+          stepSupply(G, dt);
+          stepClock(G);
+          if (!G.hold && !G.over) {
+            ai(G, 1, C.diff[G.num.enemyLevel]);
+            if (G.even) ai(G, 0, C.diff[G.num.enemyLevel]);
+          }
+        }
+        function guardHeadquarters(G, s) {
+          const b = C.base[s];
+          const e = G.units
+            .filter((u) => u.s !== s && D(u, b) < 17)
+            .sort((a, c) => D(a, b) - D(c, b))[0];
+          if (!e) return;
+          hurt(G, e, e.k === 'tank' ? 9 : 6, b, 6);
+          G.ev.push({ k: 'shot', s, w: 'mg', x: b.x, z: b.z, X: e.x, Z: e.z });
+        }
+        function look(G) {
+          for (const u of G.units) {
+            const o = 1 - u.s;
+            u.vis =
+              (G.t - (u.fire ?? -9) < 1 && G.units.some((e) => e.s === o && D(e, u) < 32)) ||
+              G.units.some((e) => e.s === o && D(e, u) < U[e.k].see && los(e, u)) ||
+              G.garrisons.some((g) => g.s === o && D(g, u) < C.garrisonSight && los(g, u)) ||
+              D(C.base[o], u) < 22
+                ? 1
+                : 0;
+          }
+          for (const g of G.garrisons)
+            g.seen[1 - g.s] ||= G.units.some(
+              (e) => e.s !== g.s && D(e, g) < U[e.k].see && los(e, g),
+            );
+        }
+
+        const garrisonInSight = (G, u) =>
+          G.garrisons.find((g) => g.s !== u.s && D(u, g) < U.tank.rng && los(u, g));
+
+        function pick(G, u) {
+          const S = U[u.k];
+          const f = u.focus && get(G, u.focus);
+          let best = null;
+          let m = 1e9;
+          for (const e of G.units) {
+            if (e.s === u.s || !e.vis || e.hp <= 0) continue;
+            const d = D(u, e);
+            if (d > S.rng || !los(u, e)) continue;
+            const tankBias = u.k === 'tank' ? -8 : 25;
+            let w =
+              d +
+              (e.k === 'tank' ? tankBias : 0) +
+              (e.k === 'truck' ? -6 : 0) +
+              (e.st === 'retreat' ? 6 : 0) +
+              (covered(e, u) ? 4 : 0);
+            if (u.k === 'mg' && Math.abs(wrap(ang(u, e) - u.a)) > S.arc) w += 40;
+            if (f && e.id === f.id) w -= 100;
+            if (w < m) {
+              m = w;
+              best = e;
+            }
+          }
+          return best;
+        }
+        const shot = (G, u, e, w) => {
+          u.fire = G.t;
+          G.ev.push({ k: 'shot', s: u.s, id: u.id, to: e.id, w, x: u.x, z: u.z, X: e.x, Z: e.z });
+        };
+        const repathDue = (u, dt) => {
+          u.rp = (u.rp || 0) - dt;
+          return u.rp <= 0;
+        };
+        function unit(G, u, dt, tk) {
+          const S = U[u.k];
+          for (const k of ['cd', 'cx', 'gcd', 'acd']) if (u[k] > 0) u[k] -= dt;
+          if (G.t - u.sh > 1.2) u.sup = Math.max(0, u.sup - 17 * dt);
+          const pinned = u.sup >= C.pin && u.st !== 'retreat';
+          const prone = u.sup >= C.prone && u.st !== 'retreat';
+          if (shelterNear(G, u) && G.t - u.hit > 2.5 && u.hp < S.hp && G.sd[u.s].sup > 1) {
+            const h = (u.k === 'tank' ? 16 : 9) * dt;
+            u.hp = Math.min(S.hp, u.hp + h);
+            G.sd[u.s].sup -= h * 0.25;
+          }
+          if (u.focus && !get(G, u.focus)) u.focus = 0;
+          if (u.want) {
+            const [x, z] = u.want;
+            const q = { x, z };
+            if (D(u, q) <= C.gren.rng) {
+              if (!pinned) {
+                G.proj.push({
+                  k: 'gren',
+                  s: u.s,
+                  t: C.gren.fly,
+                  T: C.gren.fly,
+                  x,
+                  z,
+                  fx: u.x,
+                  fz: u.z,
+                });
+                G.ev.push({ k: 'throw', s: u.s });
+                u.gcd = C.gren.cd;
+                u.want = null;
+                if (u.st === 'move') {
+                  u.path = [];
+                  u.goal = -1;
+                  u.st = 'idle';
+                }
+              }
+            } else if (repathDue(u, dt)) {
+              u.rp = 1;
+              u.path = path(u.k, u.x, u.z, x, z);
+              u.st = 'move';
+              u.cov = -1;
+              u.goal = -1;
+            }
+          } else if (u.focus && repathDue(u, dt)) {
+            u.rp = 0.6;
+            const e = get(G, u.focus);
+            const infantryReach = e.k === 'inf' ? 13 : 8;
+            const near = u.k === 'inf' ? infantryReach : S.rng * 0.8;
+            const seen = e.vis && D(u, e) < near && los(u, e);
+            if (seen) {
+              if (u.st === 'move') {
+                u.st = 'idle';
+                u.path = [];
+                u.goal = -1;
+              }
+            } else if (!(u.k === 'mg' && u.set > 0 && e.vis && D(u, e) < S.rng && los(u, e))) {
+              u.path = path(u.k, u.x, u.z, e.x, e.z);
+              u.st = 'move';
+              u.cov = -1;
+              u.goal = -1;
+              u.set = 0;
+            }
+          }
+          if (u.am) {
+            const e = u.tgt && get(G, u.tgt);
+            if (
+              e &&
+              e.hp > 0 &&
+              (e.k !== 'tank' || u.k === 'tank' || (u.k === 'inf' && D(u, e) < C.at.rng))
+            ) {
+              u.rp = 1;
+              if (u.st === 'move') {
+                u.path = [];
+                u.goal = -1;
+                u.st = 'idle';
+              }
+            } else if (u.st === 'idle' && repathDue(u, dt)) attackMove(G, u, ...u.am);
+          }
+          if (u.path.length && !pinned) {
+            const [x, z] = u.path[0];
+            const d = hyp(x - u.x, z - u.z);
+            const h = Math.atan2(x - u.x, z - u.z);
+            const pace = prone ? 0.35 : 1;
+            let sp = S.sp * G.num.walkSpeed * (u.st === 'retreat' ? 1.55 : pace);
+            if (u.k === 'tank') {
+              let q = wrap(h - u.a);
+              const rev = Math.abs(q) > 2 && d < 14 && u.path.length === 1;
+              if (rev) q = wrap(q + Math.PI);
+              u.a = wrap(u.a + clamp(q, -1.9 * dt, 1.9 * dt));
+              if (Math.abs(q) > 0.5) sp *= 0.15;
+              if (rev) sp *= -0.7;
+              const m = Math.min(Math.abs(sp) * dt, d) * Math.sign(sp);
+              if (Math.abs(q) < 1.2) {
+                if (d < 1) {
+                  u.x += ((x - u.x) / (d || 1)) * Math.abs(m);
+                  u.z += ((z - u.z) / (d || 1)) * Math.abs(m);
+                } else {
+                  u.x += Math.sin(u.a) * m;
+                  u.z += Math.cos(u.a) * m;
+                }
+              }
+            } else {
+              const m = Math.min(sp * dt, d);
+              u.a = wrap(u.a + clamp(wrap(h - u.a), -9 * dt, 9 * dt));
+              if (d > 0) {
+                u.x += ((x - u.x) / d) * m;
+                u.z += ((z - u.z) / d) * m;
+              }
+            }
+            if (hyp(x - u.x, z - u.z) < (u.k === 'tank' ? 0.9 : 0.15)) {
+              u.path.shift();
+              if (!u.path.length) {
+                if (u.goal >= 0) {
+                  u.cov = u.goal;
+                  const q = SLOT[u.cov];
+                  u.a = Math.atan2(-q.nx, -q.nz);
+                } else if (u.k === 'mg') u.a = homeFace(u.s);
+                u.goal = -1;
+                u.st = 'idle';
+                delete u.am;
+              }
+            }
+          }
+          if (u.cov < 0 || u.st === 'move')
+            for (const o of G.units)
+              if (o !== u && o.hp > 0) {
+                const d = D(u, o);
+                const r = (S.r + U[o.k].r) * 0.8;
+                if (d < r && d > 0.01) {
+                  const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? 0.3 : 0.12);
+                  const nx = u.x + ((u.x - o.x) / d) * p;
+                  const nz = u.z + ((u.z - o.z) / d) * p;
+                  if (free(GRID[u.k], nx, nz)) {
+                    u.x = nx;
+                    u.z = nz;
+                  }
+                }
+              }
+          if (u.st === 'retreat') {
+            u.tgt = 0;
+            return;
+          }
+          const moving = u.st === 'move';
+          if (tk % 5 === u.id % 5) {
+            const e = pick(G, u);
+            u.tgt = e ? e.id : 0;
+          }
+          const e = u.tgt && get(G, u.tgt);
+          if (e && e.hp <= 0) return;
+          if (u.k === 'mg') {
+            if (moving || pinned) {
+              u.set = 0;
+              return;
+            }
+            if (u.set < 1) {
+              u.set = Math.min(1, u.set + dt / S.set);
+              return;
+            }
+            if (!e) return;
+            if (Math.abs(wrap(ang(u, e) - u.a)) > S.arc) {
+              u.turn = (u.turn || 0) + dt;
+              if (u.turn > 2) {
+                u.a = ang(u, e);
+                u.set = 0;
+                u.turn = 0;
+              }
+              return;
+            }
+            u.turn = 0;
+            if (u.cd <= 0) {
+              u.cd = 0.2;
+              const d = D(u, e);
+              const q = (d < 14 ? 1 : 0.75) * (prone ? 0.5 : 1);
+              shot(G, u, e, 'mg');
+              hurt(G, e, S.dps * 0.2 * q * (e.k === 'tank' ? 0.05 : 1), u, 8.5 * (prone ? 0.4 : 1));
+              for (const o of G.units)
+                if (o !== e && o.s === e.s && o.k !== 'tank' && D(o, e) < 4) hurt(G, o, 0.3, u, 4);
+            }
+          } else if (u.k === 'inf') {
+            const tk2 =
+              u.acd <= 0 &&
+              !pinned &&
+              G.units.find(
+                (o) => o.s !== u.s && o.k === 'tank' && o.vis && D(o, u) < C.at.rng && los(o, u),
+              );
+            if (tk2) {
+              u.acd = C.at.cd;
+              G.proj.push({
+                k: 'at',
+                id: tk2.id,
+                t: 0.7,
+                T: 0.7,
+                x: tk2.x,
+                z: tk2.z,
+                fx: u.x,
+                fz: u.z,
+                f: { x: u.x, z: u.z },
+              });
+              G.ev.push({ k: 'throw', s: u.s });
+            }
+            if (!e || pinned) return;
+            if (!moving && u.cov < 0)
+              u.a = wrap(u.a + clamp(wrap(ang(u, e) - u.a), -6 * dt, 6 * dt));
+            if (u.cd <= 0) {
+              u.cd = 0.5;
+              const d = D(u, e);
+              const beyondClose = d < 14 ? 1 : 0.65;
+              const q =
+                (men(u) / S.men) *
+                (d < 8 ? 1.25 : beyondClose) *
+                (moving ? 0.35 : 1) *
+                (prone ? 0.4 : 1);
+              const fl = e.k === 'mg' && Math.abs(wrap(ang(e, u) - e.a)) > U.mg.arc ? 2.2 : 1;
+              shot(G, u, e, 'inf');
+              hurt(G, e, S.dps * 0.5 * q * fl * (e.k === 'tank' ? 0.03 : 1), u, 1.5);
+            }
+          } else {
+            const g = e ? null : garrisonInSight(G, u);
+            const w = (e ?? g) ? ang(u, e ?? g) : u.a;
+            const q = wrap(w - u.ta);
+            u.ta = wrap(u.ta + clamp(q, -2.2 * dt, 2.2 * dt));
+            if (Math.abs(wrap(w - u.ta)) > 0.15) return;
+            if (g && u.cd <= 0) {
+              u.cd = C.shell.cd;
+              u.fire = G.t;
+              g.hp -= C.shell.dmg;
+              G.ev.push({
+                k: 'shot',
+                s: u.s,
+                id: u.id,
+                w: 'cannon',
+                x: u.x,
+                z: u.z,
+                X: g.x,
+                Z: g.z,
+              });
+              G.ev.push({ k: 'boom', x: g.x, z: g.z, r: C.shell.r });
+            }
+            if (!e) return;
+            if (u.cx <= 0 && e.k !== 'tank' && D(u, e) < 17) {
+              u.cx = 0.25;
+              shot(G, u, e, 'mg');
+              hurt(G, e, 1.3, u, 3);
+            }
+            if (u.cd <= 0) {
+              u.cd = C.shell.cd;
+              shot(G, u, e, 'cannon');
+              if (e.k === 'tank') {
+                const h = armor(e, u);
+                hurt(G, e, C.shell.tank[h], u);
+                G.ev.push({ k: 'boom', x: e.x, z: e.z, r: 1.6, hit: h });
+              } else {
+                const miss = rnd(G) > (moving ? 0.5 : 0.78) ? 2 + rnd(G) * 2 : 0;
+                const a = rnd(G) * 6.28;
+                blast(
+                  G,
+                  u.s,
+                  e.x + Math.sin(a) * miss,
+                  e.z + Math.cos(a) * miss,
+                  C.shell.r,
+                  C.shell.dmg,
+                  28,
+                  40,
+                  0.7,
+                );
+              }
+            }
+          }
+        }
+        const homeward = (s) => (s ? 1 : -1);
+        const attackable = (G, s) => {
+          const order = s ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4];
+          return order.find((sector) => G.own[sector] !== s) ?? -1;
+        };
+        const frontSector = (G, s) => attackable(G, s) + homeward(s);
+        const held = (G, s) => G.own.filter((owner) => owner === s).length;
+        const mayTake = (G, s, sector) => G.own[sector] === s || attackable(G, s) === sector;
+        const pointsIn = (G, sector) => G.pt.filter((_, i) => C.points[i].sector === sector);
+
+        const garrisonIn = (G, sector) => G.garrisons.find((g) => g.sector === sector);
+        const crateIn = (G, sector) => G.crates.find((c) => c.sector === sector);
+        const supplied = (G, sector) => Boolean(garrisonIn(G, sector) ?? crateIn(G, sector));
+        const openGarrisons = (G, s) => G.garrisons.filter((g) => g.s === s && !g.locked);
+        const rallyGarrison = (G, s) =>
+          G.garrisons.find((g) => g.id === G.sd[s].rally && g.s === s);
+
+        function sendTruck(G, s, sector) {
+          if (G.own[sector] !== s) return 'foreign';
+          const { truck, tally } = G.sd[s];
+          truck.route = sector;
+          tally.truckOrders++;
+          const u = get(G, truck.unit);
+          if (u && truck.loaded) {
+            truck.state = 'out';
+            driveTo(u, MAP.depot(s, sector));
+          }
+          return '';
+        }
+        function recallTruck(G, s) {
+          const { truck, tally } = G.sd[s];
+          truck.route = -1;
+          tally.truckOrders++;
+          turnBack(G, s);
+        }
+        function turnBack(G, s) {
+          const { truck } = G.sd[s];
+          const u = get(G, truck.unit);
+          if (!u) return;
+          truck.state = 'back';
+          driveTo(u, C.base[s]);
+        }
+        function driveTo(u, to) {
+          const between = MAP.road.filter(([, z]) => (z - u.z) * (z - to.z) < 0);
+          const ordered = to.z > u.z ? between.reverse() : between;
+          u.path = [...ordered.map(([x, z]) => [x, z]), [to.x, to.z]];
+          u.st = 'move';
+        }
+        function driveTruck(G, u, dt) {
+          let left = G.num.truckSpeed * dt;
+          while (u.path.length && left > 0) {
+            const [x, z] = u.path[0];
+            const d = hyp(x - u.x, z - u.z);
+            const travelled = Math.min(left, d);
+            if (d > 0) {
+              u.a = Math.atan2(x - u.x, z - u.z);
+              u.x += ((x - u.x) / d) * travelled;
+              u.z += ((z - u.z) / d) * travelled;
+            }
+            left -= travelled;
+            if (d - travelled < 0.01) u.path.shift();
+            else break;
+          }
+          if (!u.path.length) u.st = 'idle';
+        }
+        function setRally(G, s, id) {
+          G.sd[s].rally = id;
+          G.sd[s].tally.rallyOrders++;
+        }
+
+        function placeCrate(G, s, sector) {
+          const { x, z } = MAP.depot(s, sector);
+          G.crates.push({
+            id: G.ids++,
+            sector,
+            x,
+            z,
+            from: s,
+            built: 0,
+            looted: 0,
+            contested: false,
+          });
+        }
+        function placeGarrison(G, s, sector, { x, z } = MAP.depot(s, sector)) {
+          const g = {
+            id: G.ids++,
+            s,
+            sector,
+            x,
+            z,
+            hp: C.garrisonHp,
+            razed: 0,
+            locked: false,
+            seen: [false, false],
+          };
+          G.garrisons.push(g);
+          return g;
+        }
+
+        function stepTruck(G, s, dt) {
+          const sd = G.sd[s];
+          const { truck } = sd;
+          if (truck.state === 'lost') {
+            truck.wait -= dt;
+            if (truck.wait <= 0) {
+              truck.state = 'ready';
+              G.ev.push({ k: 'truckReplaced', s });
+            }
+            return;
+          }
+          if (truck.state === 'ready') {
+            const { route } = truck;
+            if (route < 0 || G.own[route] !== s || supplied(G, route)) return;
+            const u = spawn(G, s, 'truck', C.base[s]);
+            truck.unit = u.id;
+            truck.state = 'out';
+            truck.loaded = true;
+            driveTo(u, MAP.depot(s, route));
+            G.ev.push({ k: 'truckLeft', s, sector: route });
+            return;
+          }
+          const u = get(G, truck.unit);
+          if (!u) {
+            truck.state = 'lost';
+            truck.unit = 0;
+            truck.loaded = false;
+            truck.wait = G.num.truckReplaceSeconds;
+            sd.tally.trucksLost++;
+            return;
+          }
+          if (truck.state === 'out' && G.own[truck.route] !== s) {
+            G.ev.push({ k: 'truckTurned', s, sector: truck.route });
+            turnBack(G, s);
+            return;
+          }
+          if (u.path.length) return;
+          if (truck.state === 'out') {
+            if (!supplied(G, truck.route)) {
+              const { x, z } = MAP.depot(s, truck.route);
+              placeCrate(G, s, truck.route);
+              truck.loaded = false;
+              G.ev.push({ k: 'crate', s, sector: truck.route, x, z });
+            }
+            turnBack(G, s);
+            return;
+          }
+          G.units = G.units.filter((o) => o !== u);
+          truck.unit = 0;
+          truck.loaded = false;
+          truck.state = 'ready';
+        }
+
+        const working = (u) => u.k === 'inf' && u.st === 'idle' && u.sup < C.pin;
+        function stepCrate(G, c, dt) {
+          const owner = G.own[c.sector];
+          const near = G.units.filter(
+            (u) => u.k === 'inf' && u.st !== 'retreat' && D(u, c) < C.crateRadius,
+          );
+          const ours = near.filter((u) => u.s === owner);
+          const theirs = near.filter((u) => u.s !== owner);
+          c.contested = ours.length > 0 && theirs.length > 0;
+          if (c.contested) return;
+          if (ours.some(working)) {
+            if (!c.built)
+              G.ev.push({ k: 'buildStart', s: owner, sector: c.sector, x: c.x, z: c.z });
+            c.built = Math.min(1, c.built + dt / G.num.buildSeconds);
+          } else if (theirs.some(working)) c.looted = Math.min(1, c.looted + dt / C.lootSeconds);
+          else c.looted = Math.max(0, c.looted - dt / C.lootSeconds);
+          if (c.built >= 1) {
+            const { sector, x, z } = c;
+            placeGarrison(G, owner, sector, { x, z });
+            G.sd[owner].tally.built++;
+            G.ev.push({ k: 'garrisonBuilt', s: owner, sector, x, z });
+          } else if (c.looted >= 1) {
+            const { s } = theirs[0];
+            G.sd[s].sup = Math.min(C.supplyCap, G.sd[s].sup + G.num.lootSupplies);
+            G.sd[s].tally.looted++;
+            G.ev.push({ k: 'looted', s, sector: c.sector, x: c.x, z: c.z });
+          }
+        }
+        function loseGarrison(G, g, why) {
+          if (g.gone) return;
+          g.gone = true;
+          const sd = G.sd[g.s];
+          sd.tally.garrisonsLost++;
+          const wasRally = sd.rally === g.id;
+          if (wasRally) sd.rally = 0;
+          G.ev.push({ k: 'garrisonLost', s: g.s, sector: g.sector, x: g.x, z: g.z, why, wasRally });
+        }
+        function stepGarrison(G, g, dt) {
+          if (G.own[g.sector] !== g.s) {
+            loseGarrison(G, g, 'sector');
+            return;
+          }
+          const near = G.units.filter((u) => isSquad(u) && u.st !== 'retreat');
+          const locked = near.some((u) => u.s !== g.s && D(u, g) < G.num.lockRadius);
+          if (locked !== g.locked)
+            G.ev.push({
+              k: locked ? 'garrisonLocked' : 'garrisonOpen',
+              s: g.s,
+              sector: g.sector,
+              x: g.x,
+              z: g.z,
+            });
+          g.locked = locked;
+          if (locked) G.sd[g.s].tally.lockedSeconds += dt;
+          const beside = near.filter((u) => D(u, g) < C.razeRadius);
+          const defended = beside.some((u) => u.s === g.s);
+          const attacked = beside.some((u) => u.s !== g.s && u.k === 'inf');
+          if (attacked && !defended) {
+            if (!g.razed) G.ev.push({ k: 'razeStart', s: g.s, sector: g.sector, x: g.x, z: g.z });
+            g.razed += dt / G.num.destroySeconds;
+          } else if (!attacked) g.razed = Math.max(0, g.razed - dt / G.num.destroySeconds);
+          if (g.razed >= 1) loseGarrison(G, g, 'infantry');
+          else if (g.hp <= 0) loseGarrison(G, g, 'tank');
+        }
+        function stepSupply(G, dt) {
+          for (const s of [0, 1]) stepTruck(G, s, dt);
+          for (const c of G.crates) stepCrate(G, c, dt);
+          G.crates = G.crates.filter((c) => c.built < 1 && c.looted < 1);
+          for (const g of G.garrisons) stepGarrison(G, g, dt);
+          G.garrisons = G.garrisons.filter((g) => !g.gone);
+        }
+
+        function arrive(G, s, k) {
+          const { tally } = G.sd[s];
+          const g = rallyGarrison(G, s);
+          const forward = g && !g.locked;
+          const at = forward ? g : { x: C.base[s].x, z: C.base[s].z - homeSide(s) * 5 };
+          const [x, z] = nearFree(
+            GRID[k],
+            at.x + ((G.ids % 3) - 1) * 3.5,
+            at.z + (forward ? homeSide(s) * 3 : 0),
+          );
+          spawn(G, s, k, { x, z });
+          if (forward) tally.arrivedForward++;
+          else tally.arrivedHome++;
+          G.ev.push({
+            k: 'spawn',
+            s,
+            u: k,
+            x,
+            z,
+            sector: forward ? g.sector : -1,
+            detour: Boolean(g?.locked),
+          });
+        }
+
+        function takeSector(G, sector, s) {
+          G.own[sector] = s;
+          G.frontMoves++;
+          G.crates
+            .filter((c) => c.sector === sector)
+            .forEach((c) => {
+              c.built = 0;
+              c.looted = 0;
+            });
+          G.history.push({ t: G.t, held: [held(G, 0), held(G, 1)] });
+          G.ev.push({ k: 'sector', s, sector });
+          G.pt.forEach((p, i) => {
+            const { sector: at } = C.points[i];
+            const owner = G.own[at];
+            const cutOff = owner >= 0 && p.own !== owner && !mayTake(G, p.own, at);
+            if (!cutOff && at !== sector) return;
+            p.own = owner;
+            p.by = -1;
+            p.p = 0;
+          });
+          if (held(G, s) === 5) G.over = { win: s, why: 'all', t: G.t };
+        }
+        function stepPoints(G, dt) {
+          G.pt.forEach((p, i) => {
+            const c = C.points[i];
+            const on = [0, 1].map(
+              (s) =>
+                mayTake(G, s, c.sector) &&
+                G.units.some(
+                  (u) =>
+                    u.s === s &&
+                    u.k !== 'tank' &&
+                    isSquad(u) &&
+                    u.st !== 'retreat' &&
+                    D(u, c) < C.capR,
+                ),
+            );
+            p.con = on[0] && on[1];
+            if (on[0] === on[1]) {
+              if (!on[0]) p.p = Math.max(0, p.p - (0.3 * dt) / G.num.captureSeconds);
+              return;
+            }
+            const s = on[0] ? 0 : 1;
+            if (p.own === s) {
+              p.p = Math.max(0, p.p - dt / G.num.captureSeconds);
+              return;
+            }
+            if (p.by !== s) {
+              p.p -= (2 * dt) / G.num.captureSeconds;
+              if (p.p <= 0) {
+                p.p = 0;
+                p.by = s;
+              }
+            } else p.p += dt / G.num.captureSeconds;
+            if (p.p < 1) return;
+            p.own = s;
+            p.p = 0;
+            p.by = -1;
+            G.ev.push({ k: 'cap', s, i, sector: c.sector });
+            if (G.own[c.sector] !== s && pointsIn(G, c.sector).every((o) => o.own === s))
+              takeSector(G, c.sector, s);
+          });
+        }
+        function stepClock(G) {
+          if (G.over || G.t < G.num.matchMinutes * 60) return;
+          const lead = held(G, 0) - held(G, 1);
+          const ahead = lead > 0 ? 0 : 1;
+          G.over = { win: lead ? ahead : -1, why: 'clock', t: G.t };
+        }
+
+        const shelterNear = (G, u) =>
+          D(u, C.base[u.s]) < C.healRadius ||
+          openGarrisons(G, u.s).some((g) => D(u, g) < C.healRadius);
+        function retreat(G, u) {
+          const home = C.base[u.s];
+          const refuge = openGarrisons(G, u.s).sort((a, b) => D(a, u) - D(b, u))[0];
+          const forward = refuge && D(refuge, u) < D(home, u);
+          const at = forward ? refuge : home;
+          u.refuge = forward ? refuge.id : 0;
+          u.focus = 0;
+          u.want = null;
+          u.goal = -1;
+          u.cov = -1;
+          u.set = 0;
+          u.sup = 0;
+          u.job = null;
+          delete u.am;
+          u.st = 'retreat';
+          const spread = ((u.id % 5) - 2) * 2.4;
+          u.path = path(u.k, u.x, u.z, at.x + spread, at.z + homeSide(u.s) * (forward ? 3 : -5));
+        }
+        function followRefuge(G, u) {
+          if (!u.refuge) return;
+          if (u.st !== 'retreat') {
+            if (u.st === 'idle') G.sd[u.s].tally.recoveredForward++;
+            u.refuge = 0;
+            return;
+          }
+          if (openGarrisons(G, u.s).some((g) => g.id === u.refuge)) return;
+          retreat(G, u);
+          G.ev.push({ k: 'refugeClosed', s: u.s, id: u.id, x: u.x, z: u.z, forward: u.refuge > 0 });
+        }
+
+        const roadAmbush = (foeSide, sector) => {
+          const { z } = MAP.depot(foeSide, sector);
+          const spot = z + homeSide(foeSide) * 6;
+          return { x: MAP.roadX(spot) + 5, z: spot };
+        };
+        function raidTarget(G, foeSide) {
+          const g = G.garrisons
+            .filter((o) => o.s === foeSide)
+            .sort((a, b) => b.z * homeSide(foeSide) - a.z * homeSide(foeSide))
+            .pop();
+          if (g) return g;
+          const c = G.crates.find((o) => G.own[o.sector] === foeSide);
+          if (c) return c;
+          const front = frontSector(G, foeSide);
+          return front >= 0 && front < 5 ? roadAmbush(foeSide, front) : null;
+        }
+        function planRaid(G, s) {
+          const sd = G.sd[s];
+          if (G.t < sd.raidAt) return;
+          const free = squads(G, s).filter(
+            (u) => u.k === 'inf' && !u.job && u.st !== 'retreat' && u.hp > U.inf.hp * 0.7,
+          );
+          if (free.length < 2) return;
+          sd.raidAt = G.t + G.num.raidGapSeconds * (0.8 + rnd(G) * 0.4);
+          const target = raidTarget(G, 1 - s);
+          if (!target) return;
+          const u = free.sort((a, b) => D(a, target) - D(b, target))[0];
+          const flank = (rnd(G) < 0.5 ? -1 : 1) * 26;
+          u.job = {
+            k: 'raid',
+            legs: [
+              [flank, u.z],
+              [flank, target.z],
+              [target.x + Math.sign(flank) * 3, target.z],
+            ],
+            until: G.t + 75 / G.num.walkSpeed,
+          };
+        }
+        function planSupply(G, s) {
+          const sd = G.sd[s];
+          const front = frontSector(G, s);
+          const wanted = [front, front + homeward(s)].filter(
+            (i) => G.own[i] === s && !supplied(G, i) && i !== (s ? 4 : 0),
+          );
+          if (wanted.length && !sd.truck.loaded && sd.truck.route !== wanted[0])
+            sendTruck(G, s, wanted[0]);
+          const best = openGarrisons(G, s).sort((a, b) => (a.z - b.z) * homeSide(s))[0];
+          if (best && sd.rally !== best.id) setRally(G, s, best.id);
+          const free = () =>
+            squads(G, s).filter((u) => u.k === 'inf' && !u.job && u.st !== 'retreat');
+          for (const c of G.crates) {
+            if (G.own[c.sector] !== s) continue;
+            if (G.units.some((u) => u.s === s && u.job?.crate === c.id)) continue;
+            const u = free().sort((a, b) => D(a, c) - D(b, c))[0];
+            if (u) u.job = { k: 'build', crate: c.id };
+          }
+          for (const g of G.garrisons) {
+            if (g.s !== s || !g.locked) continue;
+            if (G.units.some((u) => u.s === s && u.job?.garrison === g.id)) continue;
+            const u = free().sort((a, b) => D(a, g) - D(b, g))[0];
+            if (u) u.job = { k: 'guard', garrison: g.id };
+          }
+          planRaid(G, s);
+        }
+        function runJob(G, u) {
+          const { job } = u;
+          if (!job) return false;
+          const drop = () => {
+            u.job = null;
+            return false;
+          };
+          const resting = u.st === 'idle';
+          if (job.k === 'build') {
+            const c = G.crates.find((o) => o.id === job.crate);
+            if (!c || G.own[c.sector] !== u.s) return drop();
+            if (resting && D(u, c) > 3.5) move(G, u, c.x + 1.5, c.z + homeSide(u.s) * 1.5, false);
+            return true;
+          }
+          if (job.k === 'guard') {
+            const g = G.garrisons.find((o) => o.id === job.garrison);
+            if (!g?.locked) return drop();
+            if (resting && D(u, g) > 6) attackMove(G, u, g.x, g.z);
+            return true;
+          }
+          if (G.t > job.until) return drop();
+          if (!resting) return true;
+          if (job.legs.length) {
+            move(G, u, ...job.legs.shift(), false);
+            return true;
+          }
+          const prize =
+            G.garrisons.find((g) => g.s !== u.s && D(g, u) < 32) ??
+            G.crates.find((c) => G.own[c.sector] !== u.s && D(c, u) < 32);
+          if (prize && D(prize, u) > 4) move(G, u, prize.x + 2, prize.z, false);
+          return true;
+        }
+
+        function ai(G, s, o) {
+          const sd = G.sd[s];
+          const mine = squads(G, s);
+          const foe = G.units.filter((u) => u.s !== s && u.vis);
+          const nk = (k) =>
+            mine.filter((u) => u.k === k).length + sd.q.filter((q) => q.k === k).length;
+          if (G.t >= sd.ai) {
+            sd.ai = G.t + o.think;
+            planSupply(G, s);
+            const fk = (k) => foe.filter((u) => u.k === k).length;
+            const tankNeeded = () =>
+              fk('tank') > nk('tank') ||
+              (o.skill > 0.4 && fk('mg') > 1) ||
+              (G.t > 150 && !nk('tank'));
+            const nextKind = () => {
+              if (nk('inf') < 2) return 'inf';
+              if (!nk('mg')) return 'mg';
+              if (tankNeeded()) return 'tank';
+              if (nk('inf') < 4) return 'inf';
+              return nk('tank') < 2 ? 'tank' : 'mg';
+            };
+            if (!sd.q.length) buy(G, s, nextKind());
+          }
+          const lastOwn = frontSector(G, s);
+          const open = new Set([attackable(G, s)]);
+          if (attackable(G, 1 - s) === lastOwn) open.add(lastOwn);
+          for (const u of mine) {
+            if (u.st === 'retreat' || G.t < u.think) continue;
+            u.think = G.t + o.think * (0.7 + rnd(G) * 0.6);
+            const S = U[u.k];
+            const h = u.hp / S.hp;
+            const b = C.base[s];
+            const hot = G.t - u.hit < 3;
+            if (
+              hot &&
+              h < (u.k === 'tank' ? 0.3 : 0.36) &&
+              D(u, b) > 14 &&
+              rnd(G) < 0.45 + o.skill * 0.5
+            ) {
+              retreat(G, u);
+              continue;
+            }
+            if (!hot && shelterNear(G, u) && h < 0.85 && sd.sup > 20) continue;
+            if (runJob(G, u)) continue;
+            const seen = foe.filter((e) => D(e, u) < 30);
+            if (u.k === 'inf') {
+              const g = G.proj.find(
+                (p) => p.k === 'gren' && p.s !== s && hyp(p.x - u.x, p.z - u.z) < 4.2,
+              );
+              if (g && rnd(G) < o.skill * 0.6) {
+                const a = Math.atan2(u.x - g.x, u.z - g.z);
+                move(G, u, u.x + Math.sin(a) * 6, u.z + Math.cos(a) * 6, false);
+                continue;
+              }
+              const t = seen.find(
+                (e) =>
+                  e.k !== 'tank' &&
+                  e.st !== 'move' &&
+                  D(e, u) < 14.5 &&
+                  (e.cov >= 0 || e.k === 'mg'),
+              );
+              if (t && u.gcd <= 0 && rnd(G) < 0.25 + o.skill * 0.55) {
+                grenade(G, u, t.x, t.z);
+                continue;
+              }
+              const m = seen.find((e) => e.k === 'mg' && e.set >= 1 && D(e, u) < 28);
+              if (m && rnd(G) < o.skill * 0.8 && u.sup < C.pin) {
+                const c = wrap(ang(m, u) - m.a) >= 0 ? 1 : -1;
+                const a = m.a + c * 1.9;
+                if (Math.abs(wrap(ang(m, u) - m.a)) < 1.1) {
+                  move(G, u, clamp(m.x + Math.sin(a) * 11, -27, 27), m.z + Math.cos(a) * 11, false);
+                  u.pt = -1;
+                  u.think = G.t + 4;
+                  continue;
+                }
+                attack(G, u, m.id);
+                continue;
+              }
+              const tk = seen.find((e) => e.k === 'tank' && D(e, u) < 13);
+              if (tk && rnd(G) < o.skill * 0.7) {
+                attack(G, u, tk.id);
+                continue;
+              }
+            }
+            if (u.k === 'tank') {
+              const c = seen.find((e) => e.k === 'inf' && D(e, u) < 9.5 && e.sup < C.prone);
+              if (c && rnd(G) < o.skill) {
+                const a = ang(c, u);
+                move(G, u, u.x + Math.sin(a) * 11, u.z + Math.cos(a) * 11);
+                continue;
+              }
+              const t = seen.sort(
+                (a, c2) => (a.k === 'mg' ? -9 : 0) + D(a, u) - (c2.k === 'mg' ? -9 : 0) - D(c2, u),
+              )[0];
+              if (t && rnd(G) < 0.5 + o.skill * 0.4) {
+                attack(G, u, t.id);
+                continue;
+              }
+            }
+            if (u.k === 'mg' && u.set > 0 && u.tgt) continue;
+            let best = -1;
+            let w = -1e9;
+            G.pt.forEach((p, i) => {
+              const c = C.points[i];
+              if (!open.has(c.sector)) return;
+              const al = mine.filter((q) => q !== u && q.pt === i).length;
+              const en = foe.filter((e) => D(e, c) < 14).length;
+              const holdValue = u.k === 'mg' ? 2 : -1;
+              const v =
+                (p.own === s ? holdValue : 4) +
+                (p.own === s && (p.by === 1 - s || en > 0) ? 6.5 : 0) +
+                (p.own === 1 - s ? 1.5 : 0) -
+                al * 2.6 +
+                (u.k === 'inf' ? -en * 0.4 : en * 1.2) -
+                D(u, c) * 0.09 +
+                (u.pt === i ? 1.6 : 0) +
+                rnd(G) * 1.2;
+              if (v > w) {
+                w = v;
+                best = i;
+              }
+            });
+            const c = C.points[best];
+            if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue;
+            u.pt = best;
+            const standOff = u.k === 'tank' ? 8 : 4;
+            move(G, u, c.x, c.z + (s ? -standOff : standOff));
+          }
+        }
+        return {
+          newGame,
+          spawn,
+          step,
+          buy,
+          cancel,
+          can,
+          count,
+          squads,
+          isSquad,
+          get,
+          men,
+          move,
+          attack,
+          attackMove,
+          stop,
+          retreat,
+          grenade,
+          slotNear,
+          covered,
+          look,
+          D,
+          clamp,
+          SLOT,
+          homeSide,
+          placeCrate,
+          placeGarrison,
+          sendTruck,
+          recallTruck,
+          setRally,
+          rallyGarrison,
+          openGarrisons,
+          garrisonIn,
+          crateIn,
+          supplied,
+          attackable,
+          frontSector,
+          held,
+          pointsIn,
+        };
+      })();
+    </script>
+    <script id="page">
+      {
+        const $ = (id) => document.getElementById(id);
+        const { sectors, points, road, roadX, depot, obstacles, cover, headquarters } = MAP;
+        const COLOURS = {
+          mine: '#1d5fa8',
+          foe: '#b0301a',
+          nobody: '#e8e5d6',
+          go: '#ffcf3a',
+          ink: '#f6f3e4',
+          dark: '#141a0e',
+        };
+        const GROUND = ['#c4ad78', '#a89d74', '#7f8a56', '#74814f', '#6b7a4b'];
+        const ICONS = {
+          inf: 'M12 2a5 5 0 0 1 5 5v1H7V7a5 5 0 0 1 5-5zM5 22v-6a7 7 0 0 1 14 0v6z',
+          mg: 'M1 9h14V7h3v2h5v3h-8l3 9h-3l-3-6-3 6H6l3-9H1z',
+          tank: 'M8 6h6v3h9v2h-8v2h5l2 3-2 4H5l-3-4 2-3h4z',
+          truck:
+            'M1 5h13v11H1zM15 9h4l4 4v3h-8zM6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM18 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
+          crate: 'M2 4h20v16H2zM5 7v2l14 8v-2z',
+          garrison: 'M12 3L1 13h3v8h6v-6h4v6h6v-8h3z',
+          lock: 'M7 10V8a5 5 0 0 1 10 0v2h2v11H5V10zM9 10h6V8a3 3 0 0 0-6 0z',
+          flag: 'M4 1h3v22H4zM8 2h13l-4 5 4 5H8z',
+          square: 'M3 3h18v18H3z',
+          diamond: 'M12 0l12 12-12 12L0 12z',
+          circle: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20z',
+        };
+        const PATHS = Object.fromEntries(
+          Object.entries(ICONS).map(([name, d]) => [name, new Path2D(d)]),
+        );
+        const icon = (name, colour) =>
+          `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"${colour ? ` style="fill:${colour}"` : ''}><path d="${ICONS[name]}"/></svg>`;
+        const markOf = (side) => ['square', 'diamond'][side] ?? 'circle';
+        const colourOf = (side) => [COLOURS.mine, COLOURS.foe][side] ?? COLOURS.nobody;
+        const minutes = (seconds) =>
+          `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+        const clamp = Sim.clamp;
+
+        const DIALS = [
+          ['truckSpeed', 'Kecepatan truk', 3, 14, 1, 'm/detik'],
+          ['truckReplaceSeconds', 'Pengganti truk', 10, 90, 5, 'detik'],
+          ['buildSeconds', 'Waktu membangun garnisun', 3, 30, 1, 'detik'],
+          ['lockRadius', 'Jarak musuh yang mengunci garnisun', 6, 30, 1, 'm'],
+          ['destroySeconds', 'Waktu menghancurkan garnisun', 3, 30, 1, 'detik'],
+          ['matchMinutes', 'Lama match', 3, 20, 1, 'menit'],
+          ['squadLimit', 'Batas regu', 4, 10, 1, 'regu'],
+          ['enemyLevel', 'Kekuatan musuh', 0, 2, 1, ''],
+          ['raidGapSeconds', 'Jeda serbuan musuh ke pasokan', 20, 180, 5, 'detik'],
+          ['captureSeconds', 'Waktu merebut titik', 4, 30, 1, 'detik'],
+          ['walkSpeed', 'Kecepatan jalan regu', 0.5, 1.2, 0.1, '×'],
+          ['lootSupplies', 'Hadiah menjarah peti', 0, 200, 10, 'pasokan'],
+        ];
+        const dialText = (key, value, unit) =>
+          key === 'enemyLevel' ? CFG.diff[value].n : `${String(value).replace('.', ',')} ${unit}`;
+
+        const SPEEDS = [1, 2, 3];
+        let numbers = { ...NUMBERS };
+        let log = [];
+        let G = Sim.newGame(1, numbers, true);
+        let mode = 'menu';
+        let started = false;
+        let speed = 1;
+        let aim = '';
+        let selected = new Set();
+        let scene = null;
+        let tab = 'match';
+        let slots = [];
+        let effects = [];
+        let lastPlace = null;
+        let lastIntrusion = -99;
+        const camera = { x: 0, z: 60, zoom: 1 };
+
+        const mine = () => Sim.squads(G, 0);
+        const picked = () => mine().filter((u) => selected.has(u.id));
+        const able = () => picked().filter((u) => u.st !== 'retreat');
+
+        const canvas = $('map');
+        const pen = canvas.getContext('2d');
+        let width = 1;
+        let height = 1;
+        const scale = () => Math.min(width / 61, height / 46) * camera.zoom;
+        const toScreen = (x, z) => [
+          width / 2 + (x - camera.x) * scale(),
+          height / 2 + (z - camera.z) * scale(),
+        ];
+        const toGround = (x, y) => ({
+          x: camera.x + (x - width / 2) / scale(),
+          z: camera.z + (y - height / 2) / scale(),
+        });
+        function limitCamera() {
+          camera.zoom = clamp(camera.zoom, 0.6, 2.5);
+          const roomX = Math.max(0, 31 - width / 2 / scale());
+          const roomZ = Math.max(0, 93 - height / 2 / scale());
+          camera.x = clamp(camera.x, -roomX, roomX);
+          camera.z = clamp(camera.z, -roomZ, roomZ);
+        }
+        new ResizeObserver(() => {
+          const ratio = Math.min(2, window.devicePixelRatio || 1);
+          width = canvas.clientWidth || 1;
+          height = canvas.clientHeight || 1;
+          canvas.width = width * ratio;
+          canvas.height = height * ratio;
+          pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+          limitCamera();
+        }).observe($('field'));
+        const lookAt = (place) => {
+          camera.x = place.x;
+          camera.z = place.z;
+          limitCamera();
+        };
+
+        function say(text, place, bad = false, action = () => place && lookAt(place)) {
+if ([...$('messages').children].some((shown) => shown.textContent === text)) return;
+
+          const line = document.createElement('button');
+          line.textContent = text;
+          if (bad) line.className = 'bad';
+          line.onclick = action;
+          if (place) lastPlace = place;
+          const box = $('messages');
+          box.append(line);
+          while (box.children.length > 3) box.firstChild.remove();
+          setTimeout(() => line.remove(), bad ? 7000 : 4500);
+        }
+        const float = (text, x, z) =>
+          effects.push({ k: 'float', text, x, z, born: performance.now(), life: 1300 });
+
+        function drawIcon(name, x, y, size, fill, outline) {
+          pen.save();
+          pen.translate(x - size / 2, y - size / 2);
+          pen.scale(size / 24, size / 24);
+          if (outline) {
+            pen.strokeStyle = outline;
+            pen.lineWidth = 72 / size;
+            pen.lineJoin = 'round';
+            pen.stroke(PATHS[name]);
+          }
+          pen.fillStyle = fill;
+          pen.fill(PATHS[name], 'evenodd');
+          pen.restore();
+        }
+        function ring(x, y, radius, colour, line = 2, share = 1, dash = []) {
+          pen.beginPath();
+          pen.setLineDash(dash);
+          pen.strokeStyle = colour;
+          pen.lineWidth = line;
+          pen.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * share);
+          pen.stroke();
+          pen.setLineDash([]);
+        }
+        function label(text, x, y, size = 13, colour = COLOURS.ink, align = 'center') {
+          pen.font = `600 ${size}px 'Saira Semi Condensed', 'Arial Narrow', Arial, sans-serif`;
+          pen.textAlign = align;
+          pen.textBaseline = 'middle';
+          pen.lineJoin = 'round';
+          pen.lineWidth = 3.5;
+          pen.strokeStyle = 'rgb(20 25 14 / 0.85)';
+          pen.strokeText(text, x, y);
+          pen.fillStyle = colour;
+          pen.fillText(text, x, y);
+        }
+
+        function drawGround(m) {
+          pen.fillStyle = '#4d5a38';
+          pen.fillRect(0, 0, width, height);
+          const [left] = toScreen(-30, 0);
+          const across = 60 * m;
+          for (let sector = 0; sector < 5; sector++) {
+            const [, top] = toScreen(0, MAP.sectorMiddle(sector) - 18);
+            const deep = 36 * m;
+            if (top > height || top + deep < 0) continue;
+            pen.fillStyle = GROUND[sector];
+            pen.fillRect(left, top, across, deep + 1);
+            const owner = G.own[sector];
+            if (owner >= 0) {
+              pen.fillStyle = owner ? 'rgb(176 48 26 / 0.2)' : 'rgb(29 95 168 / 0.22)';
+              pen.fillRect(left, top, across, deep + 1);
+            }
+          }
+          pen.beginPath();
+          road.forEach(([x, z]) => pen.lineTo(...toScreen(x, z)));
+          pen.lineWidth = 4.4 * m;
+          pen.lineJoin = 'round';
+          pen.strokeStyle = 'rgb(214 200 158 / 0.75)';
+          pen.stroke();
+          for (const o of obstacles) {
+            const [x, y] = toScreen(o.x - o.w, o.z - o.d);
+            pen.fillStyle = 'rgb(20 25 14 / 0.35)';
+            pen.fillRect(x + 3, y + 3, o.w * 2 * m, o.d * 2 * m);
+            pen.fillStyle = { house: '#8d5a43', rock: '#8b8c80', wreck: '#4a4a42' }[o.k];
+            pen.fillRect(x, y, o.w * 2 * m, o.d * 2 * m);
+            if (o.k !== 'house') continue;
+            pen.fillStyle = '#734531';
+            pen.fillRect(x, y + o.d * m, o.w * 2 * m, o.d * m);
+          }
+          pen.lineWidth = Math.max(3, 0.9 * m);
+          pen.lineCap = 'round';
+          pen.strokeStyle = '#5b4d31';
+          for (const c of cover) {
+            const dx = Math.cos(c.a) * 1.9;
+            const dz = Math.sin(c.a) * 1.9;
+            pen.beginPath();
+            pen.moveTo(...toScreen(c.x - dx, c.z - dz));
+            pen.lineTo(...toScreen(c.x + dx, c.z + dz));
+            pen.stroke();
+          }
+          pen.lineCap = 'butt';
+          for (let sector = 0; sector < 5; sector++)
+            label(
+              sectors[sector],
+              left + 6,
+              toScreen(0, MAP.sectorMiddle(sector) + 16)[1],
+              14,
+              COLOURS.ink,
+              'left',
+            );
+        }
+        function drawFront() {
+          const [left] = toScreen(-30, 0);
+          const [right] = toScreen(30, 0);
+          for (const side of [0, 1]) {
+            const front = Sim.frontSector(G, side);
+            if (front < 0 || front > 4 || G.own[front] !== side) continue;
+            const [, y] = toScreen(0, MAP.sectorMiddle(front) - Sim.homeSide(side) * 18);
+            const inward = Sim.homeSide(side) * 3;
+            pen.beginPath();
+            pen.moveTo(left, y + inward);
+            pen.lineTo(right, y + inward);
+            pen.lineWidth = 5;
+            pen.strokeStyle = colourOf(side);
+            pen.setLineDash([16, 7]);
+            pen.stroke();
+            pen.setLineDash([]);
+            if (!side) label('Garis depan', right - 6, y + inward + 14, 13, COLOURS.ink, 'right');
+          }
+        }
+        function drawPoints(m) {
+          const open = new Set([Sim.attackable(G, 0), Sim.attackable(G, 1)]);
+          G.pt.forEach((p, i) => {
+            const { x, z, sector } = points[i];
+            const [px, py] = toScreen(x, z);
+            const live = open.has(sector);
+            pen.globalAlpha = live ? 1 : 0.45;
+            ring(px, py, CFG.capR * m, colourOf(p.own), live ? 2.5 : 1.5, 1, live ? [] : [5, 6]);
+            drawIcon(markOf(p.own), px, py, Math.max(20, 3 * m), colourOf(p.own), COLOURS.dark);
+            if (p.p > 0 && p.by >= 0) ring(px, py, CFG.capR * m, colourOf(p.by), 6, p.p);
+            if (p.con) label('Diperebutkan', px, py + CFG.capR * m + 9, 13);
+            pen.globalAlpha = 1;
+          });
+          for (const side of [0, 1]) {
+            const b = headquarters[side];
+            const [x, y] = toScreen(b.x, b.z);
+            drawIcon(markOf(side), x, y, 6 * m, colourOf(side), COLOURS.dark);
+            drawIcon('flag', x, y, 3.2 * m, '#fff');
+            label('Markas', x, y + 4.2 * m, 13);
+          }
+        }
+        function drawSupply(m) {
+          const { truck } = G.sd[0];
+          if (truck.route >= 0) {
+            const end = depot(0, truck.route);
+            pen.beginPath();
+            pen.moveTo(...toScreen(headquarters[0].x, headquarters[0].z));
+            road
+              .filter(([, z]) => z < 84 && z > end.z)
+              .forEach(([x, z]) => pen.lineTo(...toScreen(x, z)));
+            pen.lineTo(...toScreen(end.x, end.z));
+            pen.setLineDash([4, 8]);
+            pen.lineWidth = 3;
+            pen.strokeStyle = COLOURS.mine;
+            pen.stroke();
+            pen.setLineDash([]);
+            if (!Sim.supplied(G, truck.route))
+              ring(...toScreen(end.x, end.z), 2.2 * m, COLOURS.mine, 2, 1, [4, 4]);
+          }
+          for (const c of G.crates) {
+            const seen = G.own[c.sector] === 0 || mine().some((u) => Sim.D(u, c) < CFG.U[u.k].see);
+            if (!seen) continue;
+            const [x, y] = toScreen(c.x, c.z);
+            drawIcon('crate', x, y, Math.max(20, 2.8 * m), '#d99a3d', COLOURS.dark);
+            ring(x, y, CFG.crateRadius * m, 'rgb(246 243 228 / 0.7)', 1.5, 1, [5, 5]);
+            if (c.built > 0) ring(x, y, 2.6 * m, COLOURS.go, 5, c.built);
+            if (c.looted > 0) ring(x, y, 2.6 * m, COLOURS.foe, 5, c.looted);
+            const percent = Math.floor(c.built * 100);
+            const progress = percent ? `Membangun ${percent}%` : 'Peti';
+            label(c.contested ? 'Peti diperebutkan' : progress, x, y + 3.6 * m, 13);
+          }
+          for (const g of G.garrisons) {
+            if (g.s && !g.seen[0]) continue;
+            const [x, y] = toScreen(g.x, g.z);
+            const size = Math.max(24, 3.8 * m);
+            ring(
+              x,
+              y,
+              G.num.lockRadius * m,
+              g.locked ? COLOURS.go : 'rgb(246 243 228 / 0.35)',
+              g.locked ? 2.5 : 1,
+              1,
+              [6, 6],
+            );
+            drawIcon('garrison', x, y, size, colourOf(g.s), g.locked ? COLOURS.go : COLOURS.ink);
+            if (g.locked)
+              drawIcon(
+                'lock',
+                x + size * 0.55,
+                y - size * 0.5,
+                size * 0.6,
+                COLOURS.go,
+                COLOURS.dark,
+              );
+            else
+              drawIcon(
+                'flag',
+                x + size * 0.5,
+                y - size * 0.6,
+                size * 0.6,
+                COLOURS.ink,
+                COLOURS.dark,
+              );
+            if (g.razed > 0) ring(x, y, size * 0.75, COLOURS.foe, 6, Math.min(1, g.razed));
+            if (g.hp < CFG.garrisonHp) {
+              pen.fillStyle = COLOURS.dark;
+              pen.fillRect(x - size / 2, y - size * 0.75, size, 5);
+              pen.fillStyle = COLOURS.ink;
+              pen.fillRect(
+                x - size / 2,
+                y - size * 0.75,
+                (size * Math.max(0, g.hp)) / CFG.garrisonHp,
+                5,
+              );
+            }
+            const rally = !g.s && G.sd[0].rally === g.id ? ' · Titik kumpul' : '';
+            label(`${g.locked ? 'Terkunci' : 'Garnisun'}${rally}`, x, y + size * 0.72, 13);
+          }
+        }
+        const FORMATION = [
+          [-1, 0.7],
+          [1, 0.7],
+          [0, 0],
+          [-1.7, -0.6],
+          [1.7, -0.6],
+          [0, -1.4],
+        ];
+        function drawUnit(u, m, blend) {
+          const x = u.px + (u.x - u.px) * blend;
+          const z = u.pz + (u.z - u.pz) * blend;
+          const [sx, sy] = toScreen(x, z);
+          if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) return;
+          const colour = u.s ? '#ff7a5c' : '#8fcaff';
+          const [sin, cos] = [Math.sin(u.a), Math.cos(u.a)];
+          const chosen = selected.has(u.id);
+          if (chosen) ring(sx, sy, (CFG.U[u.k].r + 1.6) * m, COLOURS.go, 3);
+          pen.strokeStyle = COLOURS.dark;
+          pen.lineWidth = 1.5;
+          if (u.k === 'inf' || u.k === 'mg') {
+            const radius = Math.max(2.2, 0.42 * m);
+            for (let i = 0; i < Sim.men(u); i++) {
+              const [fx, fz] = FORMATION[i];
+              const [dotX, dotY] = toScreen(x + fx * cos + fz * sin, z - fx * sin + fz * cos);
+              pen.beginPath();
+              pen.fillStyle = colour;
+              pen.arc(dotX, dotY, u.sup >= CFG.prone ? radius * 0.75 : radius, 0, 7);
+              pen.fill();
+              pen.stroke();
+            }
+            if (u.k === 'mg' && u.set >= 1) {
+              const facing = Math.atan2(cos, sin);
+              pen.beginPath();
+              pen.moveTo(sx, sy);
+              pen.arc(sx, sy, 6 * m, facing - CFG.U.mg.arc, facing + CFG.U.mg.arc);
+              pen.closePath();
+              pen.fillStyle = u.s ? 'rgb(255 122 92 / 0.22)' : 'rgb(143 202 255 / 0.22)';
+              pen.fill();
+            }
+          } else {
+            const long = u.k === 'tank' ? 2.5 : 2;
+            const wide = u.k === 'tank' ? 1.5 : 1;
+            pen.save();
+            pen.translate(sx, sy);
+            pen.rotate(Math.atan2(cos, sin));
+            pen.fillStyle = colour;
+            pen.fillRect(-long * m, -wide * m, long * 2 * m, wide * 2 * m);
+            pen.strokeRect(-long * m, -wide * m, long * 2 * m, wide * 2 * m);
+            if (u.k === 'truck') {
+              pen.fillStyle = COLOURS.dark;
+              pen.fillRect(0.8 * m, -wide * m, 0.35 * m, wide * 2 * m);
+            }
+            pen.restore();
+            if (u.k === 'tank') {
+              pen.beginPath();
+              pen.moveTo(sx, sy);
+              pen.lineTo(sx + Math.sin(u.ta) * 3.6 * m, sy + Math.cos(u.ta) * 3.6 * m);
+              pen.lineWidth = 0.6 * m;
+              pen.stroke();
+            }
+          }
+          const top = sy - (CFG.U[u.k].r + 1.2) * m - 9;
+          drawIcon(
+            markOf(u.s),
+            sx,
+            top,
+            u.s ? 26 : 22,
+            chosen ? COLOURS.go : colourOf(u.s),
+            COLOURS.dark,
+          );
+          drawIcon(u.k, sx, top, 13, chosen ? '#241d00' : '#fff');
+          const slot = slots.indexOf(u.id);
+          if (slot >= 0) label(String(slot + 1), sx + 18, top, 13);
+          const share = u.hp / CFG.U[u.k].hp;
+          if (share < 1) {
+            pen.fillStyle = COLOURS.dark;
+            pen.fillRect(sx - 13, top - 18, 26, 5);
+            pen.fillStyle = share < 0.35 ? COLOURS.go : COLOURS.ink;
+            pen.fillRect(sx - 12, top - 17, 24 * share, 3);
+          }
+          if (u.st === 'retreat') label('Mundur', sx, sy + 2.6 * m + 6, 12);
+          else if (u.sup >= CFG.pin) label('Tertahan', sx, sy + 2.6 * m + 6, 12, COLOURS.go);
+        }
+        function drawPlans() {
+          pen.strokeStyle = 'rgb(255 207 58 / 0.7)';
+          pen.lineWidth = 2;
+          for (const u of picked()) {
+            if (!u.path.length) continue;
+            pen.beginPath();
+            pen.moveTo(...toScreen(u.x, u.z));
+            u.path.forEach(([x, z]) => pen.lineTo(...toScreen(x, z)));
+            pen.stroke();
+            ring(...toScreen(...u.path[u.path.length - 1]), 6, COLOURS.go);
+          }
+        }
+        function drawEffects(m, now) {
+          effects = effects.filter((e) => now - e.born < e.life);
+          for (const e of effects) {
+            const age = (now - e.born) / e.life;
+            const [x, y] = toScreen(e.x, e.z);
+            pen.globalAlpha = 1 - age;
+            if (e.k === 'shot') {
+              pen.beginPath();
+              pen.moveTo(x, y);
+              pen.lineTo(...toScreen(e.toX, e.toZ));
+              pen.lineWidth = e.heavy ? 3 : 1.3;
+              pen.strokeStyle = e.s ? '#ffd0a0' : '#fff7c8';
+              pen.stroke();
+            } else if (e.k === 'boom') {
+              pen.beginPath();
+              pen.arc(x, y, e.r * m * (0.4 + age * 0.6), 0, 7);
+              pen.fillStyle = '#ffb347';
+              pen.fill();
+            } else if (e.k === 'fallen') label('×', x, y, 16, e.s ? '#ff7a5c' : '#8fcaff');
+            else label(e.text, x, y - 20 - age * 16, 15);
+            pen.globalAlpha = 1;
+          }
+          for (const p of G.proj) {
+            const share = 1 - p.t / p.T;
+            const [x, y] = toScreen(p.fx + (p.x - p.fx) * share, p.fz + (p.z - p.fz) * share);
+            pen.beginPath();
+            pen.arc(x, y - Math.sin(share * Math.PI) * 3 * m, 4, 0, 7);
+            pen.fillStyle = COLOURS.dark;
+            pen.fill();
+          }
+        }
+        function draw(blend, now) {
+          const m = scale();
+          drawGround(m);
+          drawFront();
+          drawPoints(m);
+          drawSupply(m);
+          drawPlans();
+          for (const u of G.units) if (!u.s || u.vis || G.over) drawUnit(u, m, blend);
+          drawEffects(m, now);
+          if (box) {
+            const [x0, y0, x1, y1] = box;
+            pen.strokeStyle = COLOURS.go;
+            pen.lineWidth = 2;
+            pen.strokeRect(
+              Math.min(x0, x1),
+              Math.min(y0, y1),
+              Math.abs(x1 - x0),
+              Math.abs(y1 - y0),
+            );
+          }
+        }
+
+        const NEWS = {
+          truckLost: (e) =>
+            e.s
+              ? say('Truk musuh hancur', e)
+              : say(
+                  `Truk hancur. Penggantinya siap ${G.num.truckReplaceSeconds} detik lagi.`,
+                  e,
+                  true,
+                ),
+          truckReplaced: (e) => e.s || say('Truk pengganti siap di Markas', headquarters[0]),
+          truckTurned: (e) =>
+            e.s || say(`${sectors[e.sector]} sudah lepas. Truk pulang.`, null, true),
+          crate: (e) =>
+            e.s || say(`Peti tiba di ${sectors[e.sector]}. Kirim infanteri ke sana.`, e),
+          garrisonBuilt(e) {
+      if (e.s) return;
+      say(
+        `Garnisun ${sectors[e.sector]} berdiri. Ketuk pesan ini untuk menjadikannya titik kumpul.`,
+        e,
+        false,
+        () => {
+          rallyAt(e.sector);
+          refresh();
+        },
+      );
+    },
+    garrisonLocked: (e) =>
+            e.s || say(`Garnisun ${sectors[e.sector]} terkunci. Usir musuh di dekatnya.`, e, true),
+          garrisonOpen: (e) => e.s || say(`Garnisun ${sectors[e.sector]} terbuka lagi`, e),
+          razeStart: (e) =>
+            e.s || say(`Musuh menghancurkan garnisun ${sectors[e.sector]}`, e, true),
+          garrisonLost(e) {
+            if (e.s) say(`Garnisun musuh di ${sectors[e.sector]} hancur`, e);
+            else {
+              const next = e.wasRally ? ' Regu baru tiba di Markas.' : '';
+              say(`Garnisun ${sectors[e.sector]} hilang.${next}`, e, true);
+            }
+          },
+          looted: (e) =>
+            e.s
+              ? say(`Musuh menjarah peti di ${sectors[e.sector]}`, e, true)
+              : say(`Peti musuh dijarah: +${G.num.lootSupplies} pasokan`, e),
+          sector: (e) =>
+            e.s
+              ? say(
+                  `${sectors[e.sector]} jatuh ke tangan musuh`,
+                  { x: 0, z: MAP.sectorMiddle(e.sector) },
+                  true,
+                )
+              : say(`${sectors[e.sector]} direbut. Garis depan maju.`, {
+                  x: 0,
+                  z: MAP.sectorMiddle(e.sector),
+                }),
+          cap: (e) =>
+            e.s
+              ? say('Musuh merebut satu titik', points[e.i], true)
+              : say('Titik direbut', points[e.i]),
+          spawn: (e) =>
+            e.s || (e.detour && say('Titik kumpul terkunci. Regu tiba di Markas.', e, true)),
+          refugeClosed: (e) =>
+            e.s ||
+            say(
+              `Garnisun tutup. Regu mundur ke ${e.forward ? 'garnisun lain' : 'Markas'}.`,
+              e,
+              true,
+            ),
+          shot(e) {
+            const shooter = e.id && Sim.get(G, e.id);
+            if (e.s && shooter && !shooter.vis) return;
+            effects.push({
+              k: 'shot',
+              s: e.s,
+              heavy: e.w === 'cannon',
+              x: e.x,
+              z: e.z,
+              toX: e.X,
+              toZ: e.Z,
+              born: performance.now(),
+              life: e.w === 'cannon' ? 220 : 110,
+            });
+          },
+          boom: (e) =>
+            effects.push({ k: 'boom', x: e.x, z: e.z, r: e.r, born: performance.now(), life: 420 }),
+          die: (e) =>
+            effects.push({
+              k: 'fallen',
+              s: e.s,
+              x: e.x,
+              z: e.z,
+              born: performance.now(),
+              life: 2500,
+            }),
+          gone: (e) => e.s || say(`${CFG.U[e.u].n} gugur`, e, true),
+        };
+        function report() {
+          for (const e of G.ev) NEWS[e.k]?.(e);
+          G.ev = [];
+          const front = Sim.frontSector(G, 0);
+          const intruder = G.units.find(
+            (u) =>
+              u.s && u.vis && Sim.isSquad(u) && u.st !== 'retreat' && MAP.sectorAt(u.z) < front,
+          );
+          if (intruder && !scene && G.t - lastIntrusion > 25) {
+            lastIntrusion = G.t;
+            say(
+              `Musuh di belakang garis depan, di ${sectors[MAP.sectorAt(intruder.z)]}`,
+              intruder,
+              true,
+            );
+          }
+        }
+
+        function truckText() {
+          const { truck } = G.sd[0];
+          const place = sectors[truck.route];
+          if (truck.state === 'lost') return `Hancur, ganti ${Math.ceil(truck.wait)} dtk`;
+          if (truck.state === 'out') return `Menuju ${place}`;
+          if (truck.state === 'back') return 'Pulang';
+          if (truck.route < 0) return 'Siap. Pilih sektor';
+          if (G.own[truck.route] !== 0) return `${place} lepas. Pilih lagi`;
+          return Sim.garrisonIn(G, truck.route)
+            ? 'Siap. Pilih sektor lain'
+            : 'Menunggu peti dipakai';
+        }
+        function rallyText() {
+          const g = Sim.rallyGarrison(G, 0);
+          if (!g) return 'Markas';
+          return g.locked ? `${sectors[g.sector]} terkunci` : sectors[g.sector];
+        }
+        function goalText() {
+          if (aim === 'truck') return 'Ketuk sektor biru sebagai tujuan truk.';
+          if (aim === 'rally') return 'Ketuk sektor yang punya garnisun, atau Markas.';
+          if (aim === 'grenade') return 'Ketuk sasaran granat.';
+          if (aim === 'assault')
+            return 'Ketuk tujuan serbuan. Regu berhenti menembak musuh di jalan.';
+          const ours = G.garrisons.filter((g) => g.s === 0);
+          const attacked = ours.find((g) => g.razed > 0) ?? ours.find((g) => g.locked);
+          if (attacked)
+            return `Garnisun ${sectors[attacked.sector]} terkunci. Usir musuh dalam jarak ${G.num.lockRadius} m.`;
+          const crate = G.crates.find((c) => G.own[c.sector] === 0);
+          if (crate)
+            return `Suruh infanteri berdiri di samping peti di ${sectors[crate.sector]} untuk membangun garnisun.`;
+          const front = Sim.frontSector(G, 0);
+          const { truck, rally } = G.sd[0];
+          const forward = Sim.openGarrisons(G, 0).sort((a, b) => a.z - b.z)[0];
+          if (forward && forward.id !== rally && !(ours.find((g) => g.id === rally)?.z < forward.z))
+            return `Pasang titik kumpul di garnisun ${sectors[forward.sector]}.`;
+          if (
+            truck.state !== 'lost' &&
+            front > 0 &&
+            !Sim.supplied(G, front) &&
+            truck.route !== front
+          )
+            return `Kirim truk ke ${sectors[front]}: tekan Truk, lalu ketuk sektornya.`;
+          const target = Sim.attackable(G, 0);
+          if (target < 0) return 'Semua sektor milik Anda.';
+          const left = Sim.pointsIn(G, target).filter((p) => p.own !== 0).length;
+          return `Rebut ${left} titik lagi di ${sectors[target]}.`;
+        }
+        function squadText(u) {
+          if (u.st === 'retreat') return 'Mundur';
+          if (u.sup >= CFG.pin) return 'Tertahan';
+          const crate = G.crates.find((c) => Sim.D(c, u) < CFG.crateRadius);
+          if (u.k === 'inf' && u.st === 'idle' && crate)
+            return G.own[crate.sector] ? 'Menjarah' : 'Membangun';
+          if (u.tgt) return 'Menembak';
+          if (u.st === 'move') return 'Bergerak';
+          if (points.some((p, i) => u.k !== 'tank' && Sim.D(p, u) < CFG.capR && G.pt[i].own !== 0))
+            return 'Merebut';
+          return 'Siaga';
+        }
+        const html = (element, text) => {
+          if (element.shown === text) return;
+          element.shown = text;
+          element.innerHTML = text;
+        };
+        function button(text, action, className = '') {
+          const b = document.createElement('button');
+          html(b, text);
+          b.className = className;
+          b.onclick = action;
+          return b;
+        }
+
+        const stripButtons = [4, 3, 2, 1, 0].map((sector) => {
+          const b = button('', () => tapSector(sector));
+          $('strip').append(b);
+          return { sector, b };
+        });
+        const cardButtons = Array.from({ length: 10 }, (_, i) => {
+          const b = button('', () => tapCard(i));
+          $('cards').append(b);
+          return b;
+        });
+        const truckButton = button('', () => startAim('truck'));
+        const rallyButton = button('', () => startAim('rally'));
+        $('logistics').append(truckButton, rallyButton);
+        const buyButtons = ['inf', 'mg', 'tank'].map((kind) => {
+          const b = button('', () => {
+            if (!Sim.buy(G, 0, kind)) return;
+            refresh();
+          });
+          $('buy').append(b);
+          return { kind, b };
+        });
+        const orderButtons = {
+          assault: button('Serbu', () => startAim('assault')),
+          grenade: button('Granat', () => startAim('grenade')),
+          stop: button('Stop', () => {
+            able().forEach((u) => Sim.stop(u));
+            refresh();
+          }),
+          retreat: button('Mundur', () => {
+            picked().forEach((u) => Sim.retreat(G, u));
+            refresh();
+          }),
+          all: button('Semua', pickAll),
+          none: button('Batal', back),
+        };
+        $('orders').append(...Object.values(orderButtons));
+
+        function tapSector(sector) {
+          if (aim === 'truck') sendTruck(sector);
+          else if (aim === 'rally') rallyAt(sector);
+          else lookAt({ x: 0, z: MAP.sectorMiddle(sector) });
+          refresh();
+        }
+        function sendTruck(sector) {
+          const refusal = Sim.sendTruck(G, 0, sector);
+          if (refusal) {
+            say(`${sectors[sector]} bukan milik Anda. Rebut dulu semua titiknya.`, null, true);
+            return;
+          }
+          aim = '';
+          const waits = Sim.supplied(G, sector)
+            ? ' Truk menunggu, karena sektor itu sudah punya peti atau garnisun.'
+            : '';
+          say(`Truk melayani ${sectors[sector]}.${waits}`);
+        }
+        function rallyAt(sector) {
+          const g = Sim.garrisonIn(G, sector);
+          if (g?.s === 0) setRally(g);
+          else if (sector === 0) setRally(null);
+          else
+            say(
+              `Belum ada garnisun di ${sectors[sector]}. Kirim truk dan bangun dulu.`,
+              null,
+              true,
+            );
+        }
+        function setRally(g) {
+          Sim.setRally(G, 0, g ? g.id : 0);
+          aim = '';
+          if (!g) say('Regu baru tiba di Markas', headquarters[0]);
+          else if (g.locked)
+            say('Titik kumpul dipasang, tetapi terkunci. Regu tiba di Markas dulu.', g, true);
+          else say(`Regu baru tiba di garnisun ${sectors[g.sector]}`, g);
+        }
+        function startAim(kind) {
+          aim = aim === kind ? '' : kind;
+          if (aim === 'grenade') {
+            const throwers = able().filter((u) => u.k === 'inf');
+            const wait = Math.min(...throwers.map((u) => u.gcd));
+            if (!throwers.length) say('Hanya infanteri yang membawa granat');
+            else if (wait > 0) say(`Granat siap ${Math.ceil(wait)} detik lagi`);
+            if (!throwers.length || wait > 0) aim = '';
+          }
+          refresh();
+        }
+        function tapCard(i) {
+          const u = Sim.get(G, slots[i]);
+          if (!u) {
+            const queued = freeSlots().indexOf(i);
+            if (queued >= 0 && G.sd[0].q[queued]) Sim.cancel(G, 0, queued);
+          } else if (selected.size === 1 && selected.has(u.id)) lookAt(u);
+          else selected = new Set([u.id]);
+          aim = '';
+          refresh();
+        }
+        function pickAll() {
+          selected = new Set(mine().map((u) => u.id));
+          aim = '';
+          refresh();
+        }
+        function back() {
+          if (aim) aim = '';
+          else selected = new Set();
+          refresh();
+        }
+        const freeSlots = () =>
+          Array.from({ length: G.num.squadLimit }, (_, i) => i).filter(
+            (i) => !Sim.get(G, slots[i]),
+          );
+        function seatSquads() {
+          const ours = mine();
+          slots = slots.map((id) => (ours.some((u) => u.id === id) ? id : 0));
+          for (const u of ours) {
+            if (slots.includes(u.id)) continue;
+            const empty = slots.indexOf(0);
+            if (empty < 0) slots.push(u.id);
+            else slots[empty] = u.id;
+          }
+          selected = new Set([...selected].filter((id) => ours.some((u) => u.id === id)));
+          if (!selected.size && (aim === 'assault' || aim === 'grenade')) aim = '';
+        }
+
+        function refresh() {
+          seatSquads();
+          const side = G.sd[0];
+          $('clock').textContent = minutes(Math.max(0, G.num.matchMinutes * 60 - G.t));
+          html($('supplies'), `<b>${Math.floor(side.sup)}</b> pasokan`);
+          $('speed').textContent = `${speed}×`;
+          refreshGoal();
+          refreshStrip();
+          refreshCards(side);
+          const { truck } = side;
+          html(truckButton, `${icon('truck')}<span>Truk<small>${truckText()}</small></span>`);
+          html(
+            rallyButton,
+            `${icon('flag')}<span>Titik kumpul<small>${rallyText()}</small></span>`,
+          );
+          truckButton.classList.toggle('on', aim === 'truck');
+          rallyButton.classList.toggle('on', aim === 'rally');
+          truckButton.style.borderColor = truck.state === 'lost' ? 'var(--red)' : '';
+          rallyButton.style.borderColor = Sim.rallyGarrison(G, 0)?.locked ? 'var(--red)' : '';
+          for (const { kind, b } of buyButtons) {
+            const refusal = Sim.can(G, 0, kind);
+            html(
+              b,
+              `${icon(kind)}<span>${{ inf: 'Infanteri', mg: 'Mesin', tank: 'Tank' }[kind]} ${CFG.U[kind].cost}</span>`,
+            );
+            b.disabled = Boolean(refusal);
+          }
+          const chosen = picked();
+          $('buy').hidden = chosen.length > 0;
+          $('orders').hidden = !chosen.length;
+          orderButtons.assault.disabled = !able().length;
+          orderButtons.grenade.disabled = !able().some((u) => u.k === 'inf');
+          orderButtons.stop.disabled = !able().length;
+          orderButtons.retreat.disabled = !able().length;
+          orderButtons.none.disabled = !chosen.length && !aim;
+          orderButtons.assault.classList.toggle('on', aim === 'assault');
+          orderButtons.grenade.classList.toggle('on', aim === 'grenade');
+          refreshState(side);
+        }
+        function refreshGoal() {
+          const text = goalText();
+          const key = `${aim}|${text}`;
+          if ($('goal').shown === key) return;
+          $('goal').shown = key;
+          const line = document.createElement('span');
+          line.textContent = text;
+          $('goal').replaceChildren(line);
+          if (aim === 'truck')
+            $('goal').append(
+              button('Tarik pulang', () => {
+                Sim.recallTruck(G, 0);
+                aim = '';
+                say('Truk pulang ke Markas');
+                refresh();
+              }),
+            );
+          if (aim === 'rally')
+            $('goal').append(
+              button('Markas', () => {
+                setRally(null);
+                refresh();
+              }),
+            );
+          if (aim) $('goal').append(button('Batal', back));
+        }
+        function refreshStrip() {
+          const half = height / 2 / scale();
+          for (const { sector, b } of stripButtons) {
+            const middle = MAP.sectorMiddle(sector);
+            const owner = G.own[sector];
+            const marks = G.pt
+              .filter((_, i) => points[i].sector === sector)
+              .map((p) =>
+                icon(
+                  markOf(p.own),
+                  p.own === 0 ? '#8fcaff' : (['', '#ff9a80'][p.own] ?? '#f6f3e4'),
+                ),
+              );
+            const g = Sim.garrisonIn(G, sector);
+            const seenGarrison = g && (g.s === 0 || g.seen[0]);
+            const truck = Sim.get(G, G.sd[0].truck.unit);
+            const signs = [
+              seenGarrison ? icon('garrison') : '',
+              seenGarrison && g.locked ? icon('lock', COLOURS.go) : '',
+              owner === 0 && Sim.crateIn(G, sector) ? icon('crate', '#e8b45c') : '',
+              truck && MAP.sectorAt(truck.z) === sector ? icon('truck') : '',
+              g && G.sd[0].rally === g.id ? icon('flag') : '',
+            ];
+            html(
+              b,
+              `<span>${sectors[sector]}</span><i>${marks.join('')}</i><em>${signs.join('')}</em>`,
+            );
+            const allowed = aim === 'truck' ? owner === 0 : g?.s === 0 || sector === 0;
+            const choosing = aim === 'truck' || aim === 'rally';
+            b.className = [
+              ['mine', 'foe'][owner] ?? '',
+              choosing && allowed ? 'pick' : '',
+              choosing && !allowed ? 'dim' : '',
+              Math.abs(camera.z - middle) < Math.max(18, half * 0.6) ? 'view' : '',
+            ].join(' ');
+          }
+        }
+        function refreshCards(side) {
+          const empty = freeSlots();
+          cardButtons.forEach((b, i) => {
+            b.hidden = i >= G.num.squadLimit;
+            const u = Sim.get(G, slots[i]);
+            const queued = u ? null : side.q[empty.indexOf(i)];
+            b.disabled = !u && !queued;
+            b.className = '';
+            if (u) {
+              const share = Math.max(0, u.hp / CFG.U[u.k].hp);
+              html(
+                b,
+                `${icon(u.k)}<span>${i + 1}<br>${squadText(u)}</span><b style="width:${Math.round(share * 100)}%"></b>`,
+              );
+              b.className = `${selected.has(u.id) ? 'on' : ''} ${G.t - u.hit < 1.5 ? 'hurt' : ''}`;
+            } else if (queued)
+              html(b, `${icon(queued.k)}<span>${Math.ceil(queued.t)} dtk<br>Batalkan</span>`);
+            else html(b, '<span>Kosong</span>');
+          });
+        }
+        function refreshState(side) {
+          const foe = G.sd[1];
+          const garrisonState = (g) => {
+            if (g.razed > 0) return `dihancurkan ${Math.floor(g.razed * 100)}%`;
+            return g.locked ? 'terkunci' : 'terbuka';
+          };
+          const garrisons = G.garrisons
+            .filter((g) => g.s === 0)
+            .map((g) => `${sectors[g.sector]}: ${garrisonState(g)}`);
+          const crates = G.crates
+            .filter((c) => G.own[c.sector] === 0)
+            .map((c) => `${sectors[c.sector]}: ${Math.floor(c.built * 100)}%`);
+          const rows = [
+            ['Sektor', `Anda ${Sim.held(G, 0)}, musuh ${Sim.held(G, 1)}`],
+            ['Pindah garis depan', G.frontMoves],
+            ['Truk', truckText()],
+            ['Titik kumpul', rallyText()],
+            ['Peti', crates.join('<br>') || 'Tidak ada'],
+            ['Garnisun', garrisons.join('<br>') || 'Tidak ada'],
+            ['Garnisun dibangun', side.tally.built],
+            ['Garnisun hilang', side.tally.garrisonsLost],
+            ['Truk hilang', side.tally.trucksLost],
+            ['Garnisun musuh hancur', foe.tally.garrisonsLost],
+            ['Truk musuh hancur', foe.tally.trucksLost],
+          ];
+          html(
+            $('state'),
+            `<dl>${rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('')}</dl>`,
+          );
+        }
+
+        function command(place, foe) {
+          const squads = able();
+          if (!squads.length) return;
+          const assault = aim === 'assault';
+          aim = '';
+          if (foe) {
+            squads.forEach((u) => Sim.attack(G, u, foe.id));
+            float('Serang', foe.x, foe.z);
+            refresh();
+            return;
+          }
+          const crate = G.crates.find((c) => Sim.D(c, place) < 5);
+          const builder =
+            crate &&
+            squads
+              .filter((u) => u.k === 'inf')
+              .sort((a, b) => Sim.D(a, crate) - Sim.D(b, crate))[0];
+          if (builder) {
+            Sim.move(G, builder, crate.x + 3, crate.z + 2, false);
+            float(G.own[crate.sector] ? 'Jarah peti' : 'Bangun garnisun', crate.x, crate.z);
+          }
+          squads
+            .filter((u) => u !== builder)
+            .sort((a, b) => a.x - b.x)
+            .forEach((u, i, all) => {
+              const x = clamp(place.x + (i - (all.length - 1) / 2) * 4.5, -27, 27);
+              const z = clamp(place.z, -87, 87);
+              (assault ? Sim.attackMove : Sim.move)(G, u, x, z);
+            });
+          if (!builder) float(assault ? 'Serbu' : 'Maju', place.x, place.z);
+          refresh();
+        }
+        function throwGrenade(place) {
+          const thrower = able()
+            .filter((u) => u.k === 'inf' && u.gcd <= 0)
+            .sort((a, b) => Sim.D(a, place) - Sim.D(b, place))[0];
+          if (thrower) Sim.grenade(G, thrower, place.x, place.z);
+          aim = '';
+          refresh();
+        }
+        function unitUnder(x, y) {
+          let best = null;
+          let nearest = 30;
+          for (const u of G.units) {
+            if (u.s && !u.vis) continue;
+            if (!u.s && !Sim.isSquad(u)) continue;
+            const [ux, uy] = toScreen(u.x, u.z);
+            const plate = uy - (CFG.U[u.k].r + 1.2) * scale() - 9;
+            const d =
+              Math.min(Math.hypot(ux - x, uy - y), Math.hypot(ux - x, plate - y)) +
+              (selected.has(u.id) ? 6 : 0);
+            if (d < nearest) {
+              nearest = d;
+              best = u;
+            }
+          }
+          return best;
+        }
+        function aimed(place, hit) {
+          if (aim === 'truck') sendTruck(MAP.sectorAt(place.z));
+          else if (aim === 'rally') rallyAt(MAP.sectorAt(place.z));
+          else if (aim === 'grenade') throwGrenade(hit?.s ? hit : place);
+          else if (aim === 'assault') command(place, hit?.s ? hit : null);
+          else return false;
+          refresh();
+          return true;
+        }
+        let lastChoice = { id: 0, at: 0 };
+        function choose(u) {
+          const again = lastChoice.id === u.id && performance.now() - lastChoice.at < 380;
+          selected = new Set(
+            again
+              ? mine()
+                  .filter((o) => o.k === u.k)
+                  .map((o) => o.id)
+              : [u.id],
+          );
+          lastChoice = { id: u.id, at: performance.now() };
+          refresh();
+        }
+        function tapNewGarrison(place) {
+    const g = G.garrisons.find((o) => o.s === 0 && Sim.D(o, place) < 3);
+    if (!g || g.id === G.sd[0].rally || selected.size) return false;
+    setRally(g);
+    refresh();
+    return true;
+  }
+  function tapBuilding(place) {
+          const g = G.garrisons.find((o) => o.s === 0 && Sim.D(o, place) < 5);
+          if (g) setRally(g);
+          else if (Sim.D(headquarters[0], place) < 5) setRally(null);
+          else return false;
+          refresh();
+          return true;
+        }
+        function tap(x, y) {
+          const place = toGround(x, y);
+          const hit = unitUnder(x, y);
+          if (aimed(place, hit)) return;
+          if (tapNewGarrison(place)) return;
+if (hit && !hit.s) choose(hit);
+else if (able().length) command(place, hit);
+          else if (!tapBuilding(place)) float('Pilih regu dulu', place.x, place.z);
+        }
+        function leftClick(x, y) {
+          const place = toGround(x, y);
+          const hit = unitUnder(x, y);
+          if (aimed(place, hit)) return;
+          if (tapNewGarrison(place)) return;
+if (hit && !hit.s) choose(hit);
+else if (!tapBuilding(place) && selected.size)
+            float('Klik kanan untuk memberi perintah', place.x, place.z);
+        }
+        function rightClick(x, y) {
+          if (aim) {
+            aim = '';
+            refresh();
+            return;
+          }
+          const hit = unitUnder(x, y);
+          const place = toGround(x, y);
+          if (able().length) command(place, hit?.s ? hit : null);
+          else float('Pilih regu dulu', place.x, place.z);
+        }
+
+        let box = null;
+        let press = null;
+        const fingers = new Map();
+        let travelled = 0;
+        let spread = 0;
+        const spot = (e) => {
+          const area = canvas.getBoundingClientRect();
+          return [e.clientX - area.left, e.clientY - area.top];
+        };
+        canvas.addEventListener('pointerdown', (e) => {
+          canvas.setPointerCapture(e.pointerId);
+          const at = spot(e);
+          if (e.pointerType === 'mouse') {
+            const right = e.button === 2 || (e.button === 0 && e.ctrlKey);
+            press = right ? null : { at, last: at, middle: e.button === 1 };
+            if (right) rightClick(...at);
+            return;
+          }
+          fingers.set(e.pointerId, at);
+          if (fingers.size === 1) travelled = 0;
+          spread = 0;
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          const at = spot(e);
+          const pan = ([x, y]) => {
+            camera.x -= (at[0] - x) / scale();
+            camera.z -= (at[1] - y) / scale();
+            limitCamera();
+          };
+          if (e.pointerType === 'mouse') {
+            if (!press) return;
+            if (press.middle) pan(press.last);
+            else if (!aim && (box || Math.hypot(at[0] - press.at[0], at[1] - press.at[1]) > 6))
+              box = [...press.at, ...at];
+            press.last = at;
+            return;
+          }
+          const before = fingers.get(e.pointerId);
+          if (!before) return;
+          travelled += Math.abs(at[0] - before[0]) + Math.abs(at[1] - before[1]);
+          fingers.set(e.pointerId, at);
+          if (fingers.size === 1) {
+            if (travelled > 10) pan(before);
+            return;
+          }
+          const [a, b] = [...fingers.values()];
+          const apart = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (spread) camera.zoom *= apart / spread;
+          spread = apart;
+          travelled = 99;
+          limitCamera();
+        });
+        const release = (e) => {
+          const at = spot(e);
+          if (e.pointerType === 'mouse') {
+            if (press && !press.middle && e.type === 'pointerup') {
+              if (box) lasso();
+              else leftClick(...at);
+            }
+            press = null;
+            box = null;
+            return;
+          }
+          const known = fingers.delete(e.pointerId);
+          if (known && !fingers.size && travelled <= 10 && e.type === 'pointerup') tap(...at);
+          spread = 0;
+        };
+        canvas.addEventListener('pointerup', release);
+        canvas.addEventListener('pointercancel', release);
+        function lasso() {
+          const [x0, y0, x1, y1] = box;
+          const inside = mine().filter((u) => {
+            const [x, y] = toScreen(u.x, u.z);
+            return (
+              x > Math.min(x0, x1) &&
+              x < Math.max(x0, x1) &&
+              y > Math.min(y0, y1) &&
+              y < Math.max(y0, y1)
+            );
+          });
+          if (inside.length) selected = new Set(inside.map((u) => u.id));
+          refresh();
+        }
+        canvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            if (e.ctrlKey) camera.zoom *= e.deltaY > 0 ? 0.92 : 1.09;
+            else camera.z += clamp(e.deltaY, -120, 120) / scale();
+            limitCamera();
+          },
+          { passive: false },
+        );
+        document.addEventListener('contextmenu', (e) => e.preventDefault());
+        document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+        const held = new Set();
+        const KEYS = {
+          e: () => able().length && startAim('assault'),
+          g: () => able().length && startAim('grenade'),
+          f: () => orderButtons.stop.click(),
+          r: () => orderButtons.retreat.click(),
+          q: pickAll,
+          t: () => startAim('truck'),
+          k: () => startAim('rally'),
+          p: () => openMenu(),
+          ' ': () => lastPlace && lookAt(lastPlace),
+          escape: () => (aim || selected.size ? back() : openMenu()),
+        };
+        window.addEventListener('keydown', (e) => {
+          if (mode !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
+          const key = e.key.toLowerCase();
+          held.add(key);
+          if (e.repeat) return;
+          const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+          if (digit) tapCard(digit - 1);
+          else if (KEYS[key]) {
+            e.preventDefault();
+            KEYS[key]();
+          }
+        });
+        window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
+        window.addEventListener('blur', () => held.clear());
+
+        $('pause').onclick = () => openMenu();
+        $('speed').onclick = () => {
+          speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+          refresh();
+        };
+        $('stateToggle').onclick = () => {
+          $('state').hidden = !$('state').hidden;
+        };
+
+        function begin(match) {
+          G = match;
+          selected = new Set();
+          slots = [];
+          effects = [];
+          aim = '';
+          started = true;
+          lastIntrusion = -99;
+          $('messages').replaceChildren();
+          mode = 'play';
+          $('menu').hidden = true;
+          $('scenario').hidden = !scene;
+          refresh();
+        }
+        function startMatch() {
+          scene = null;
+          begin(Sim.newGame(Math.floor(Math.random() * 1e9), numbers));
+          lookAt({ x: 0, z: 62 });
+        }
+
+        const squadAt = (side, kind, x, z) => Sim.spawn(G, side, kind, { x, z });
+        const ordersTo = (side, x, z, filter = () => true) =>
+          Sim.squads(G, side)
+            .filter(filter)
+            .forEach((u, i) => Sim.attackMove(G, u, x + i * 4, z));
+        const setOwners = (owners) => {
+          G.own = owners;
+          G.pt.forEach((p, i) => {
+            p.own = owners[points[i].sector];
+          });
+        };
+        const SCENES = [
+          {
+            name: 'Truk disergap di jalan',
+            about: 'Satu regu musuh menunggu di tepi jalan antara Markas dan Tembok laut.',
+            view: { x: 0, z: 62 },
+            setup() {
+              squadAt(0, 'inf', -12, 38);
+              squadAt(0, 'inf', -5, 78);
+              squadAt(1, 'inf', 9, 59);
+            },
+            steps: [
+              [
+                'Kirim truk ke Tembok laut',
+                () => Sim.sendTruck(G, 0, 1),
+                'Truk berjalan ke arah musuh. Anda masih sempat menariknya.',
+              ],
+              [
+                'Tarik truk pulang',
+                () => Sim.recallTruck(G, 0),
+                'Truk yang selamat kembali. Kalau hancur, tunggu penggantinya.',
+              ],
+              [
+                'Bersihkan jalan dengan dua regu',
+                () => ordersTo(0, 5, 56),
+                'Tunggu sampai musuh kalah.',
+              ],
+              [
+                'Kirim truk lagi',
+                () => Sim.sendTruck(G, 0, 1),
+                'Setelah jalan aman, peti sampai di Tembok laut.',
+              ],
+            ],
+          },
+          {
+            name: 'Garnisun terkunci saat regu akan tiba',
+            about: 'Titik kumpul ada di garnisun Tembok laut. Regu baru muncul di sana.',
+            view: { x: 0, z: 50 },
+            setup() {
+              const g = Sim.placeGarrison(G, 0, 1);
+              G.sd[0].rally = g.id;
+              G.sd[0].sup = 500;
+              squadAt(0, 'inf', -4, 76);
+            },
+            steps: [
+              [
+                'Beli dua regu infanteri',
+                () => ['inf', 'inf'].forEach((k) => Sim.buy(G, 0, k)),
+                'Regu pertama tiba 5 detik lagi. Sebelum itu, datangkan musuh.',
+              ],
+              [
+                'Musuh mendekati garnisun',
+                () => {
+                  squadAt(1, 'inf', 12, 42);
+                  squadAt(1, 'inf', -11, 41);
+                },
+                'Garnisun terkunci. Regu tiba di Markas, dan pesan merah menjelaskannya.',
+              ],
+              [
+                'Kirim semua regu mengusir musuh',
+                () => ordersTo(0, -4, 48),
+                'Setelah musuh pergi, garnisun terbuka dan titik kumpul berlaku lagi.',
+              ],
+            ],
+          },
+          {
+            name: 'Sektor jatuh bersama garnisunnya',
+            about:
+              'Musuh sudah memegang satu titik di Tembok laut dan berdiri dekat titik terakhir.',
+            view: { x: 0, z: 42 },
+            setup() {
+              setOwners([0, 0, 1, 1, 1]);
+              G.pt[3].own = 1;
+              const g = Sim.placeGarrison(G, 0, 1);
+              G.sd[0].rally = g.id;
+              G.sd[0].sup = 400;
+              squadAt(1, 'inf', -16, 22);
+              squadAt(1, 'inf', -21, 21);
+              squadAt(0, 'inf', -6, 77);
+              squadAt(0, 'inf', 4, 77);
+            },
+            steps: [
+              [
+                'Biarkan musuh merebut titik terakhir',
+                () => ordersTo(1, -17, 32),
+                'Saat titik jatuh, sektor lepas dan garnisun langsung hancur.',
+              ],
+              [
+                'Beli satu regu infanteri',
+                () => Sim.buy(G, 0, 'inf'),
+                'Titik kumpul hilang, jadi regu tiba di Markas.',
+              ],
+              [
+                'Serang balik ke Tembok laut',
+                () => ordersTo(0, -16, 38),
+                'Garnisun tidak kembali. Truk harus mengirim peti baru.',
+              ],
+            ],
+          },
+          {
+            name: 'Kedua pihak sampai di peti yang sama',
+            about: 'Peti Anda ada di Tembok laut. Satu regu musuh sama dekatnya dengan regu Anda.',
+            view: { x: 0, z: 48 },
+            setup() {
+              Sim.placeCrate(G, 0, 1);
+              squadAt(0, 'inf', 1, 63);
+              squadAt(0, 'inf', -5, 78);
+              squadAt(1, 'inf', 0, 29);
+            },
+            steps: [
+              [
+                'Kedua regu lari ke peti',
+                () => {
+                  const [ours] = Sim.squads(G, 0);
+                  const [theirs] = Sim.squads(G, 1);
+                  Sim.move(G, ours, 1.5, 49, false);
+                  Sim.move(G, theirs, -1.5, 45, false);
+                },
+                'Selama keduanya di samping peti, tidak ada yang bisa membangun atau menjarah.',
+              ],
+              [
+                'Kirim regu kedua membantu',
+                () => ordersTo(0, 3, 50),
+                'Pihak yang bertahan mendapat peti.',
+              ],
+              [
+                'Bangun garnisun dari peti',
+                () => {
+                  const [ours] = Sim.squads(G, 0);
+                  if (ours) Sim.move(G, ours, 1.5, 48.5, false);
+                },
+                'Regu harus diam 10 detik. Kalau musuh yang menang, peti hilang dan musuh mendapat pasokan.',
+              ],
+            ],
+          },
+          {
+            name: 'Mundur saat semua garnisun terkunci',
+            about: 'Dua garnisun Anda, di Tebing dan Tembok laut, terkunci oleh musuh.',
+            view: { x: 0, z: 30 },
+            setup() {
+              setOwners([0, 0, 0, 1, 1]);
+              Sim.placeGarrison(G, 0, 1);
+              Sim.placeGarrison(G, 0, 2);
+              squadAt(0, 'inf', -20, -6).hp = 60;
+              squadAt(0, 'inf', -23, -9).hp = 60;
+              squadAt(0, 'inf', -6, 74);
+              squadAt(0, 'mg', 6, 74);
+              squadAt(1, 'inf', 14, 5);
+              squadAt(1, 'inf', 12, 44);
+            },
+            steps: [
+              [
+                'Mundurkan satu regu dari depan',
+                () => Sim.retreat(G, Sim.squads(G, 0)[0]),
+                'Tidak ada garnisun terbuka, jadi regu lari sampai Markas.',
+              ],
+              [
+                'Usir musuh dari Tembok laut',
+                () => ordersTo(0, 8, 50, (u) => u.z > 65 && u.st !== 'retreat'),
+                'Tunggu sampai garnisun Tembok laut terbuka.',
+              ],
+              [
+                'Mundurkan regu kedua',
+                () => {
+                  const front = Sim.squads(G, 0).sort((a, b) => a.z - b.z)[0];
+                  if (front) Sim.retreat(G, front);
+                },
+                'Regu ini berhenti di garnisun terbuka terdekat dan pulih di sana.',
+              ],
+            ],
+          },
+          {
+            name: 'Perintah yang ditolak atau tertunda',
+            about:
+              'Truk hanya melayani sektor sendiri. Garnisun terkunci boleh menjadi titik kumpul, tetapi belum berlaku.',
+            view: { x: 0, z: 40 },
+            setup() {
+              Sim.placeGarrison(G, 0, 1);
+              G.sd[0].sup = 300;
+              squadAt(0, 'inf', -5, 76);
+              squadAt(1, 'inf', 12, 42);
+            },
+            steps: [
+              [
+                'Kirim truk ke Desa Vierville',
+                () => sendTruck(3),
+                'Ditolak, dan pesannya memberi jalan keluar.',
+              ],
+              [
+                'Pasang titik kumpul di Tembok laut',
+                () => rallyAt(1),
+                'Diterima dengan peringatan.',
+              ],
+              [
+                'Beli satu regu infanteri',
+                () => Sim.buy(G, 0, 'inf'),
+                'Regu tiba di Markas selama garnisun terkunci.',
+              ],
+            ],
+          },
+        ];
+        function startScene(index) {
+          scene = { index, step: 0, note: SCENES[index].about };
+          G = Sim.newGame(7, numbers, true);
+          SCENES[index].setup();
+          begin(G);
+          lookAt(SCENES[index].view);
+          showScene();
+        }
+        function showScene() {
+          const { name, steps } = SCENES[scene.index];
+          const text = document.createElement('p');
+          const title = document.createElement('b');
+          title.textContent = `${name}. `;
+          text.append(title, scene.note);
+          const row = document.createElement('div');
+          row.className = 'row';
+          const next = steps[scene.step];
+          if (next)
+            row.append(
+              button(
+                `${scene.step + 1}/${steps.length} ${next[0]}`,
+                () => {
+                  next[1]();
+                  scene.note = next[2];
+                  scene.step++;
+                  showScene();
+                  refresh();
+                },
+                'main',
+              ),
+            );
+          else
+            row.append(
+              button('Ulangi', () => startScene(scene.index)),
+              button('Lanjut lawan musuh', () => {
+                G.hold = 0;
+                scene = null;
+                $('scenario').hidden = true;
+              }),
+            );
+          row.append(button('Keluar', () => openMenu('scenes')));
+          $('scenario').replaceChildren(text, row);
+          $('scenario').hidden = false;
+        }
+
+        const changedNumbers = (used) =>
+          DIALS.filter(([key]) => used[key] !== NUMBERS[key]).map(
+            ([key, name, , , , unit]) =>
+              `${name}: ${dialText(key, NUMBERS[key], unit)} → ${dialText(key, used[key], unit)}`,
+          );
+        const outcome = ({ win, why }) => {
+          if (win < 0) return 'Seri: jumlah sektor sama saat waktu habis';
+          const reason =
+            why === 'all' ? 'kelima sektor direbut' : 'sektor lebih banyak saat waktu habis';
+          return `${win ? 'Kalah' : 'Menang'}: ${reason}`;
+        };
+        const RESULT_ROWS = [
+          ['Garnisun dibangun', (t) => t.built],
+          ['Garnisun hilang', (t) => t.garrisonsLost],
+          ['Truk hilang', (t) => t.trucksLost],
+          ['Peti dijarah', (t) => t.looted],
+          ['Regu tiba di garnisun', (t) => t.arrivedForward],
+          ['Regu tiba di Markas', (t) => t.arrivedHome],
+          ['Mundur ke garnisun', (t) => t.recoveredForward],
+          ['Garnisun terkunci', (t) => minutes(t.lockedSeconds)],
+        ];
+        const reportText = () =>
+          log
+            .map((m, i) =>
+              [
+                `Match ${i + 1}: ${outcome(m.over)}, ${minutes(m.over.t)}, musuh ${CFG.diff[m.num.enemyLevel].n}`,
+                `Sektor akhir ${m.held.join('-')}, garis depan pindah ${m.moves} kali`,
+                ...RESULT_ROWS.map(
+                  ([name, read]) => `${name}: ${read(m.tally[0])} (musuh ${read(m.tally[1])})`,
+                ),
+                `Perintah truk ${m.tally[0].truckOrders}, titik kumpul ${m.tally[0].rallyOrders}`,
+                `Angka diubah: ${changedNumbers(m.num).join('; ') || 'tidak ada'}`,
+              ].join('\n'),
+            )
+            .join('\n\n');
+        function finish() {
+          if (scene) return;
+          log.push({
+            over: G.over,
+            num: { ...G.num },
+            moves: G.frontMoves,
+            held: [Sim.held(G, 0), Sim.held(G, 1)],
+            history: G.history,
+            tally: G.sd.map((side) => side.tally),
+          });
+          openMenu('result');
+        }
+
+        const chart = ({ history, over }) => {
+          const bars = history.map(({ t, held: [ours, theirs] }, i) => {
+            const until = history[i + 1]?.t ?? over.t;
+            const x = (t / over.t) * 600;
+            const w = Math.max(1, ((until - t) / over.t) * 600);
+            return `<rect x="${x}" y="${100 - ours * 20}" width="${w}" height="${ours * 20}" fill="var(--mine)"/><rect x="${x}" y="0" width="${w}" height="${theirs * 20}" fill="var(--bad)"/>`;
+          });
+          const lines = [20, 40, 60, 80].map(
+            (y) => `<path d="M0 ${y}H600" stroke="#d6d0b6" stroke-opacity=".5"/>`,
+          );
+          return `<svg id="chart" viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Garis depan sepanjang match"><rect width="600" height="100" fill="#f1ecd6"/>${bars.join('')}${lines.join('')}</svg><p class="quiet">Biru dari bawah: sektor Anda. Merah dari atas: sektor musuh. Kiri mulai, kanan akhir (${minutes(over.t)}).</p>`;
+        };
+        const PANELS = {
+          match: () => `
+      <h1>Garis depan dan pasokan</h1>
+      <p><b>Pertanyaannya: apakah mendorong garis depan sambil memasok truk dan garnisun itu seru, atau merepotkan?</b> Mainkan 2 sampai 3 match, lalu jawab pertanyaan di layar hasil.</p>
+      <h2>Tujuan</h2>
+      <p>Rebut semua titik di sektor terdepan, maka garis depan maju. Kuasai kelima sektor, atau lebih banyak sektor saat waktu habis.</p>
+      <h2>Pasokan</h2>
+      <ol>
+        <li>Tekan <b>Truk</b>, lalu ketuk sektor biru. Truk menurunkan peti di sana.</li>
+        <li>Suruh infanteri berdiri di samping peti selama ${numbers.buildSeconds} detik. Garnisun berdiri.</li>
+        <li>Ketuk garnisun itu saat tidak ada regu terpilih. Regu baru tiba di sana, dan regu yang mundur pulih di sana.</li>
+        <li>Musuh dalam ${numbers.lockRadius} m menguncinya. Usir mereka sebelum garnisun hancur.</li>
+      </ol>
+      <h2>Kendali</h2>
+      <p><b>HP:</b> ketuk regu, lalu ketuk tujuan atau musuh. Geser untuk menggulir, cubit untuk memperbesar, ketuk daftar sektor di kanan untuk melompat.</p>
+      <p><b>Laptop:</b> klik kiri memilih, seret untuk memilih banyak, klik kanan memberi perintah, roda tetikus menggulir. Tombol: 1–8 regu, Q semua, E serbu, G granat, F stop, R mundur, T truk, K titik kumpul, P menu.</p>
+      <p class="quiet">Purwarupa sekali pakai. Tidak ada yang tersimpan setelah halaman ditutup.</p>`,
+          scenes: () =>
+            `<h1>Coba satu keadaan</h1><p>Setiap skenario punya beberapa langkah. Tekan tombol kuning dan lihat petanya. Musuh hanya bergerak kalau disuruh.</p>`,
+          dials: () =>
+            `<h1>Ubah angkanya</h1><p>Perubahan langsung berlaku, juga di match yang sedang berjalan.</p>`,
+          result() {
+            const m = log[log.length - 1];
+            if (!m) return '<h1>Belum ada hasil</h1><p>Selesaikan satu match dulu.</p>';
+            return `
+        <h1>${outcome(m.over)}</h1>
+        <p>Garis depan pindah <b>${m.moves} kali</b> dalam ${minutes(m.over.t)}. Sektor akhir: Anda ${m.held[0]}, musuh ${m.held[1]}.</p>
+        ${chart(m)}
+        <table><tr><th></th><th>Anda</th><th>Musuh</th></tr>${RESULT_ROWS.map(([name, read]) => `<tr><td>${name}</td><td>${read(m.tally[0])}</td><td>${read(m.tally[1])}</td></tr>`).join('')}</table>
+        <h2>Setelah 2 sampai 3 match, jawab ini</h2>
+        <ol>
+          <li>Apakah truk memberi Anda keputusan, atau hanya pekerjaan tambahan?</li>
+          <li>Apakah Anda sadar saat garnisun terkunci, dan tahu harus berbuat apa?</li>
+          <li>Apakah garnisun mengubah tempat Anda bertempur?</li>
+          <li>Apakah garis depan bergerak, atau diam?</li>
+          <li>Apakah ${m.num.squadLimit} regu terlalu banyak untuk dikendalikan di HP?</li>
+          <li>Angka mana yang Anda ubah, dan menjadi berapa?</li>
+        </ol>
+        <h2>Catatan ${log.length} match</h2>
+        <textarea id="report" readonly></textarea>`;
+          },
+        };
+        const TABS = { match: 'Main', scenes: 'Skenario', dials: 'Angka', result: 'Hasil' };
+        function openMenu(which = tab === 'result' ? 'match' : tab) {
+          mode = 'menu';
+          held.clear();
+          tab = which;
+          const sheet = $('sheet');
+          const tabs = document.createElement('div');
+          tabs.id = 'tabs';
+          tabs.className = 'row';
+          Object.entries(TABS).forEach(([key, name]) =>
+            tabs.append(button(name, () => openMenu(key), key === tab ? 'on' : '')),
+          );
+          const section = document.createElement('section');
+          section.innerHTML = PANELS[tab]();
+          const running = started && !G.over;
+          if (tab === 'scenes')
+            SCENES.forEach(({ name, about }, i) =>
+              section.append(
+                button(`${name}<small>${about}</small>`, () => startScene(i), 'scene'),
+              ),
+            );
+          if (tab === 'dials') addDials(section);
+          if (tab === 'result' && log.length) {
+            const area = section.querySelector('#report');
+            area.value = reportText();
+            const copy = button('Salin catatan', async () => {
+              try {
+                await navigator.clipboard.writeText(area.value);
+                copy.textContent = 'Tersalin';
+              } catch {
+                area.select();
+                copy.textContent = 'Tekan lama teks di atas untuk menyalin';
+              }
+            });
+            section.append(copy);
+          }
+          const actions = [
+            button(
+              log.length || running ? 'Mulai match baru' : 'Mulai match',
+              startMatch,
+              running ? '' : 'main',
+            ),
+          ];
+          if (running)
+            actions.unshift(
+              button(scene ? 'Kembali ke skenario' : 'Lanjutkan match', resume, 'main'),
+            );
+          if (tab === 'result') section.append(...actions);
+          else section.querySelector('p').after(...actions);
+          sheet.replaceChildren(tabs, section);
+          $('menu').hidden = false;
+          $('menu').scrollTop = 0;
+        }
+        function resume() {
+          mode = 'play';
+          $('menu').hidden = true;
+          refresh();
+        }
+        function addDials(section) {
+          for (const [key, name, low, high, step, unit] of DIALS) {
+            const row = document.createElement('label');
+            row.className = 'dial';
+            const title = document.createElement('span');
+            title.textContent = name;
+            const value = document.createElement('output');
+            const slider = document.createElement('input');
+            Object.assign(slider, { type: 'range', id: `dial-${key}`, min: low, max: high, step });
+            slider.value = numbers[key];
+            const show = () => {
+              value.textContent = dialText(key, numbers[key], unit);
+            };
+            slider.oninput = () => {
+              numbers[key] = +slider.value;
+              G.num[key] = +slider.value;
+              show();
+            };
+            show();
+            row.append(title, value, slider);
+            section.append(row);
+          }
+          section.append(
+            button('Kembali ke angka awal', () => {
+              numbers = { ...NUMBERS };
+              G.num = { ...NUMBERS };
+              openMenu('dials');
+            }),
+          );
+        }
+
+        const MOST_STEPS_PER_FRAME = 12;
+        let previous = performance.now();
+        let owed = 0;
+        let sinceRefresh = 0;
+        function frame(now) {
+          const passed = Math.min(0.2, (now - previous) / 1000);
+          previous = now;
+          if (mode === 'play' && !G.over) {
+            owed += passed * speed;
+            for (let i = 0; owed >= CFG.dt && i < MOST_STEPS_PER_FRAME; i++) {
+              Sim.step(G);
+              owed -= CFG.dt;
+            }
+            owed = Math.min(owed, CFG.dt);
+            report();
+            const up = held.has('w') || held.has('arrowup');
+            const down = held.has('s') || held.has('arrowdown');
+            if (up !== down) {
+              camera.z += (up ? -70 : 70) * passed;
+              limitCamera();
+            }
+            sinceRefresh += passed;
+            if (sinceRefresh > 0.15) {
+              sinceRefresh = 0;
+              refresh();
+            }
+            if (G.over) finish();
+          }
+          draw(clamp(owed / CFG.dt, 0, 1), now);
+          requestAnimationFrame(frame);
+        }
+
+        const hot = window.claude?.hot;
+        hot?.snapshot?.(() => ({ numbers, log, G: scene ? null : G, started: started && !scene }));
+        const boot = (saved) => {
+          if (saved?.numbers) numbers = { ...NUMBERS, ...saved.numbers };
+          if (saved?.log) log = saved.log;
+          if (saved?.G?.v === 1 && saved.started) {
+            G = saved.G;
+            started = true;
+          }
+          refresh();
+          openMenu('match');
+          requestAnimationFrame(frame);
+        };
+        if (hot?.ready) hot.ready(boot);
+        else boot(hot?.data);
+      }
+    </script>
+  </body>
+</html>
