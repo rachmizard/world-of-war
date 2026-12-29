@@ -56,7 +56,7 @@ const LAYOUTS = {
   },
   C: {
     name: 'Buka saat perlu',
-    line: 'Hanya satu bar bawah. Regu dan Logistik terbuka sebagai lembar di atas medan, lalu menutup sendiri.',
+    line: 'Hanya satu bar bawah. Regu dan Logistik terbuka sebagai lembar di atas medan. Lembar Regu menutup setelah kamu memilih.',
     cost: 'Satu ketukan lebih banyak, dan saat lembar terbuka medan tertutup separuh.',
   },
 };
