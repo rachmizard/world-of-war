@@ -31,7 +31,7 @@
   },
   "src/game/loop.ts": {
     "local/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "src/game/main.ts": {
@@ -61,12 +61,12 @@
   },
   "src/game/soldier.ts": {
     "local/no-comments": {
-      "count": 35
+      "count": 33
     }
   },
   "src/game/state.ts": {
     "local/no-comments": {
-      "count": 16
+      "count": 15
     }
   },
   "src/game/steps.ts": {
@@ -86,7 +86,7 @@
   },
   "src/game/world.ts": {
     "local/no-comments": {
-      "count": 62
+      "count": 61
     }
   },
   "src/scene/Scene.tsx": {
@@ -131,12 +131,7 @@
   },
   "tests/visual/harness.ts": {
     "local/no-comments": {
-      "count": 12
-    }
-  },
-  "tests/visual/perf.ts": {
-    "local/no-comments": {
-      "count": 3
+      "count": 8
     }
   },
   "tests/visual/playwright.config.ts": {

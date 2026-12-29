@@ -8,6 +8,7 @@ import {
   barG,
   hAt,
   hullG,
+  isInView,
   linkI,
   tankG,
   trackPath,
@@ -179,6 +180,7 @@ function smoulder(t: Tank, dt: number) {
 }
 
 // --- tracks and wheels ---
+const REACH_WITH_SHADOW_METRES = 8;
 const LINKS = 38;
 const STEPS = 456;
 const LEN = (() => {
@@ -213,6 +215,7 @@ function tracks(list: Tank[]) {
   let n = 0;
   const w = [0, 0];
   for (const t of list) {
+    if (!isInView(t.x, t.y ?? 0, t.z, REACH_WITH_SHADOW_METRES)) continue;
     if (!t.g.visible || n + LINKS * 2 > TANKS * LINKS * 2) continue;
     t.g.updateMatrix();
     HULL.makeRotationY(t.a).premultiply(t.g.matrix);
