@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { useStore } from 'zustand';
 import type { Kind } from '../../sim.ts';
 import { open } from '../../game/menu.ts';
+import { field } from '../../game/core.ts';
 import { ui } from '../../game/state.ts';
 import { Icon } from '../Icon.tsx';
 import { ON_PAPER, Sheet } from './kit.tsx';
@@ -11,6 +12,10 @@ const UNITS: [Kind, string][] = [
   ['inf', 'Infanteri merebut titik dan menyerang dari samping.'],
   ['tank', 'Tank melibas senapan mesin, tapi pelat belakangnya tipis.'],
 ];
+const pointsWithKey = field.points
+  .slice(0, 3)
+  .map(({ n }) => n)
+  .join(' ');
 const KEYS = [
   ['Klik, tarik', 'Pilih regu'],
   ['Klik kanan', 'Bergerak, serang'],
@@ -18,7 +23,7 @@ const KEYS = [
   ['F', 'Berhenti'],
   ['G, lalu klik', 'Granat'],
   ['R', 'Mundur'],
-  ['Z X C', 'Ke titik A B C'],
+  ['Z X C', `Ke titik ${pointsWithKey}`],
   ['Q', 'Pilih semua'],
   ['1–6', 'Regu atau grup'],
   ['Shift+1–6', 'Simpan grup'],

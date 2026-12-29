@@ -277,7 +277,8 @@ function Side({ h }: { h: HudView }) {
       <canvas
         ref={ref}
         id="mini"
-        className="h-[100px] w-[68px] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] full:h-[153px] full:w-[104px]"
+        className="h-[100px] w-[round(100px*var(--width-per-depth),1px)] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] full:h-[153px] full:w-[round(153px*var(--width-per-depth),1px)]"
+        style={{ '--width-per-depth': field.width / field.depth } as CSSProperties}
         width={miniSize.width}
         height={miniSize.height}
         role="img"

@@ -51,6 +51,7 @@ const WY = -0.45;
 const { width, depth, halfWidth, halfDepth } = field;
 const groundReach = { x: halfWidth + 25, z: halfDepth + 31 };
 const glslFloat = (value: number) => value.toFixed(2);
+const SEA_SHARE = `sst(${glslFloat(halfDepth - 8)},${glslFloat(halfDepth - 2)},p.y)`;
 const SUN = new T.Vector3(-0.62, 0.6, -0.4).normalize();
 const SUNC = new T.Color(1, 0.9, 0.77);
 const smooth = (a: number, b: number, v: number) => {
@@ -432,7 +433,7 @@ function groundMat() {
         '#include <aomap_fragment>',
         `${LIT}
       { float oc=(1.-mk.b)*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc;reflectedLight.directDiffuse*=mix(1.,oc,.35);
-        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(${glslFloat(halfDepth - 8)},${glslFloat(halfDepth - 2)},p.y));} }`,
+        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,${SEA_SHARE});} }`,
       );
   };
   m.customProgramCacheKey = () => 'ground';
@@ -476,7 +477,7 @@ const waterMat = new T.ShaderMaterial({
   vertexShader:
     'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
   fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon,uTurn;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
-  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz*uTurn;float sea=sst(${glslFloat(halfDepth - 8)},${glslFloat(halfDepth - 2)},p.y);
+  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz*uTurn;float sea=${SEA_SHARE};
     vec2 a=texture(uDet,vec3(p*.10+vec2(uT*.018,-uT*.03),8.)).rg*2.-1.,b=texture(uDet,vec3(p*.27+vec2(-uT*.035,-uT*.022),8.)).rg*2.-1.,c=texture(uDet,vec3(p*.8+uT*.05,8.)).rg*2.-1.;
     vec2 w=(a*.55+b*.5+c*.25)*mix(.16,.62,sea);vec3 N=normalize(vec3(w.x*uTurn,1.,w.y*uTurn)),V=normalize(cameraPosition-vWP),R=reflect(-V,N);R.y=abs(R.y);
     float F=.10+.90*pow(1.-max(dot(N,V),0.),4.);F=mix(max(F,.34),F*.72,sea);

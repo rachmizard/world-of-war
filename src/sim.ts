@@ -270,46 +270,58 @@ const Sim = (() => {
   }
   const fieldOf = (G: Match) => field(G.map);
 
-  const cellAt = (F: Battlefield, x: number, z: number) =>
-    clamp(Math.floor(x + F.halfWidth), 0, F.width - 1) +
-    clamp(Math.floor(z + F.halfDepth), 0, F.depth - 1) * F.width;
-  const free = (F: Battlefield, k: Kind, x: number, z: number) => !F.walkGrid[k][cellAt(F, x, z)];
-  function clear(F: Battlefield, k: Kind, x0: number, z0: number, x1: number, z1: number) {
+  const cellAt = (battlefield: Battlefield, x: number, z: number) =>
+    clamp(Math.floor(x + battlefield.halfWidth), 0, battlefield.width - 1) +
+    clamp(Math.floor(z + battlefield.halfDepth), 0, battlefield.depth - 1) * battlefield.width;
+  const free = (battlefield: Battlefield, k: Kind, x: number, z: number) =>
+    !battlefield.walkGrid[k][cellAt(battlefield, x, z)];
+  function clear(
+    battlefield: Battlefield,
+    k: Kind,
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+  ) {
     const n = Math.ceil(hyp(x1 - x0, z1 - z0) / 0.5);
     for (let i = 1; i <= n; i++)
-      if (!free(F, k, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+      if (!free(battlefield, k, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
     return true;
   }
-  function nearFree(F: Battlefield, kind: Kind, wantedX: number, wantedZ: number): XZ {
-    const { halfWidth, halfDepth } = F;
+  function nearFree(battlefield: Battlefield, kind: Kind, wantedX: number, wantedZ: number): XZ {
+    const { halfWidth, halfDepth } = battlefield;
     const x = clamp(wantedX, -halfWidth + 2, halfWidth - 2);
     const z = clamp(wantedZ, -halfDepth + 3, halfDepth - 3);
-    if (free(F, kind, x, z)) return [x, z];
+    if (free(battlefield, kind, x, z)) return [x, z];
     for (let r = 1; r < 9; r += 0.7)
       for (let k = 0; k < 12; k++) {
         const a = k * 0.5236;
         const u = x + Math.sin(a) * r;
         const v = z + Math.cos(a) * r;
-        if (Math.abs(u) < halfWidth - 1.6 && Math.abs(v) < halfDepth - 2.1 && free(F, kind, u, v))
+        if (
+          Math.abs(u) < halfWidth - 1.6 &&
+          Math.abs(v) < halfDepth - 2.1 &&
+          free(battlefield, kind, u, v)
+        )
           return [u, v];
       }
     return [x, z];
   }
   function path(
-    F: Battlefield,
+    battlefield: Battlefield,
     kind: Kind,
     x0: number,
     z0: number,
     wantedX: number,
     wantedZ: number,
   ): XZ[] {
-    const g = F.walkGrid[kind];
-    const { width: W, depth, halfWidth, halfDepth } = F;
+    const g = battlefield.walkGrid[kind];
+    const { width: W, depth, halfWidth, halfDepth } = battlefield;
     const N = W * depth;
-    const [x1, z1] = nearFree(F, kind, wantedX, wantedZ);
-    if (clear(F, kind, x0, z0, x1, z1)) return [[x1, z1]];
-    const s = cellAt(F, ...nearFree(F, kind, x0, z0));
-    const e = cellAt(F, x1, z1);
+    const [x1, z1] = nearFree(battlefield, kind, wantedX, wantedZ);
+    if (clear(battlefield, kind, x0, z0, x1, z1)) return [[x1, z1]];
+    const s = cellAt(battlefield, ...nearFree(battlefield, kind, x0, z0));
+    const e = cellAt(battlefield, x1, z1);
     const ex = e % W;
     const ez = (e / W) | 0;
     const cost = new Float32Array(N).fill(1e9);
@@ -380,7 +392,7 @@ const Sim = (() => {
     let pz = z0;
     for (let i = 0; i < pts.length;) {
       let j = pts.length - 1;
-      while (j > i && !clear(F, kind, px, pz, ...pts[j])) j--;
+      while (j > i && !clear(battlefield, kind, px, pz, ...pts[j])) j--;
       out.push(pts[j]);
       [px, pz] = pts[j];
       i = j + 1;
@@ -501,11 +513,11 @@ const Sim = (() => {
   function slotNear(G: Match, u: Unit, x: number, z: number, r: number, facing?: number) {
     let best: Slot | null = null;
     let m = r;
-    const F = fieldOf(G);
-    for (const q of F.slots) {
+    const battlefield = fieldOf(G);
+    for (const q of battlefield.slots) {
       if (
         G.units.some((o) => o.id !== u.id && (o.cov === q.id || o.goal === q.id)) ||
-        !free(F, 'inf', q.x, q.z)
+        !free(battlefield, 'inf', q.x, q.z)
       )
         continue;
       let d = hyp(q.x - x, q.z - z);
@@ -782,8 +794,8 @@ const Sim = (() => {
   };
   function unit(G: Match, u: Unit, dt: number, tk: number) {
     const S = U[u.k];
-    const F = fieldOf(G);
-    const b = F.headquarters[u.s];
+    const battlefield = fieldOf(G);
+    const b = battlefield.headquarters[u.s];
     for (const k of ['cd', 'cx', 'gcd', 'acd'] as const) if (u[k] > 0) u[k] -= dt;
     if (G.t - u.sh > 1.2) u.sup = Math.max(0, u.sup - 17 * dt);
     const pinned = u.sup >= C.pin && u.st !== 'retreat';
@@ -812,7 +824,7 @@ const Sim = (() => {
         }
       } else if (repathDue(u, dt)) {
         u.rp = 1;
-        u.path = path(fieldOf(G), u.k, u.x, u.z, x, z);
+        u.path = path(battlefield, u.k, u.x, u.z, x, z);
         u.st = 'move';
         u.cov = -1;
         u.goal = -1;
@@ -830,7 +842,7 @@ const Sim = (() => {
           u.goal = -1;
         }
       } else if (!(u.k === 'mg' && u.set > 0 && e.vis && D(u, e) < S.rng && los(G, u, e))) {
-        u.path = path(fieldOf(G), u.k, u.x, u.z, e.x, e.z);
+        u.path = path(battlefield, u.k, u.x, u.z, e.x, e.z);
         u.st = 'move';
         u.cov = -1;
         u.goal = -1;
@@ -890,7 +902,7 @@ const Sim = (() => {
         if (!u.path.length) {
           if (u.goal >= 0) {
             u.cov = u.goal;
-            const q = fieldOf(G).slots[u.cov];
+            const q = battlefield.slots[u.cov];
             u.a = Math.atan2(-q.nx, -q.nz);
           } else if (u.k === 'mg') u.a = homeFace(u.s);
           u.goal = -1;
@@ -909,7 +921,7 @@ const Sim = (() => {
             const p = (r - d) * (o.k === 'tank' && u.k !== 'tank' ? 0.3 : 0.12);
             const nx = u.x + ((u.x - o.x) / d) * p;
             const nz = u.z + ((u.z - o.z) / d) * p;
-            if (free(F, u.k, nx, nz)) {
+            if (free(battlefield, u.k, nx, nz)) {
               u.x = nx;
               u.z = nz;
             }

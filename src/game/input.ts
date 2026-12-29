@@ -255,7 +255,7 @@ document.documentElement.addEventListener('pointerleave', still);
 // --- keyboard ---
 // W, A, S, D and the arrows move the camera (loop.ts), so no order may use them. Z, X, C: points A, B, C
 const keys = new Set<string>();
-const POINT = 'zxc';
+const POINT_KEYS = 'zxc'.slice(0, field.points.length);
 const KEY: Record<string, () => void> = {
   e: aimGo,
   f: stop,
@@ -272,7 +272,7 @@ window.addEventListener('keydown', (e) => {
   if (app.mode !== 'play' || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
-  const i = POINT.indexOf(k); // e.code, because Shift+1 types "!"
+  const i = POINT_KEYS.indexOf(k); // e.code, because Shift+1 types "!"
   if (n) {
     e.preventDefault();
     if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n);

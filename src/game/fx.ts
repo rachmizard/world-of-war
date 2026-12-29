@@ -4,7 +4,7 @@ import type { Kind, Pos, Proj, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
-import { debI, flags, foot, hAt, nadeI, tankG, traI } from './world.ts';
+import { burningBunkers, debI, flags, foot, hAt, nadeI, tankG, traI } from './world.ts';
 import {
   decay,
   dismiss,
@@ -476,9 +476,9 @@ function formation(u: Unit, i: number, crew = 0): [number, number] {
   return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f];
 }
 const armour: Tank[] = [];
-const BURNING_BUNKERS = [
-  { sceneryX: 13, sceneryZ: field.headquarters[1].z - 4, height: 3.6, spread: 1.6, strength: 1.25 },
-  { sceneryX: -14, sceneryZ: field.headquarters[1].z - 5, height: 3.3, spread: 1.4, strength: 1 },
+const BUNKER_FIRES = [
+  { ...burningBunkers[0], height: 3.6, spread: 1.6, strength: 1.25 },
+  { ...burningBunkers[1], height: 3.3, spread: 1.4, strength: 1 },
 ];
 function world(dt: number, al: number, now: number) {
   const live = new Set();
@@ -733,7 +733,7 @@ function world(dt: number, al: number, now: number) {
       wrecks.splice(i, 1);
     }
   }
-  for (const { sceneryX, sceneryZ, height, spread, strength } of BURNING_BUNKERS) {
+  for (const { sceneryX, sceneryZ, height, spread, strength } of BUNKER_FIRES) {
     const x = sceneryX * UU.uTurn.value;
     const z = sceneryZ * UU.uTurn.value;
     fire(x, hAt(x, z) + height, z, spread, strength);

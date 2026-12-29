@@ -142,7 +142,7 @@ function hud() {
 }
 const MINI = MARK.map((d) => new Path2D(d));
 const MINI_PIXELS_PER_METRE = 2;
-const MINI_BEACH = 18;
+const MINI_BEACH_PIXELS = 18;
 const miniSize = {
   width: field.width * MINI_PIXELS_PER_METRE,
   height: field.depth * MINI_PIXELS_PER_METRE,
@@ -154,8 +154,8 @@ function drawMini(cv: HTMLCanvasElement) {
   m.fillStyle = '#566a35';
   m.fillRect(0, 0, miniSize.width, miniSize.height);
   m.fillStyle = '#d2ba80';
-  const beachTop = UU.uTurn.value > 0 ? miniSize.height - MINI_BEACH : 0;
-  m.fillRect(0, beachTop, miniSize.width, MINI_BEACH);
+  const beachTop = UU.uTurn.value > 0 ? miniSize.height - MINI_BEACH_PIXELS : 0;
+  m.fillRect(0, beachTop, miniSize.width, MINI_BEACH_PIXELS);
   m.fillStyle = '#3c4629';
   field.obstacles.forEach((o) => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4));
   const shape = (own: number, x: number, z: number, r: number) => {
@@ -239,6 +239,7 @@ function cancel(i: number, k: Kind) {
   }
 }
 // Nobody can take the order: say why, at the squad or at the place pointed to
+const ORDER_MARGIN = 3;
 function refuse(p?: Pos) {
   const u = picked()[0];
   if (u) float('Sedang mundur', u.x, u.z);
@@ -260,8 +261,12 @@ function order(p: Pos, foe?: Unit | null, go = false) {
       (go ? Sim.attackMove : Sim.move)(
         app.G,
         u,
-        clamp(p.x + (i - (a.length - 1) / 2) * 4.5, 3 - field.halfWidth, field.halfWidth - 3),
-        clamp(p.z, 3 - field.halfDepth, field.halfDepth - 3),
+        clamp(
+          p.x + (i - (a.length - 1) / 2) * 4.5,
+          -field.halfWidth + ORDER_MARGIN,
+          field.halfWidth - ORDER_MARGIN,
+        ),
+        clamp(p.z, -field.halfDepth + ORDER_MARGIN, field.halfDepth - ORDER_MARGIN),
       ),
     );
     const c =

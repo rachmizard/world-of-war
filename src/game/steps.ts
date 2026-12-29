@@ -20,6 +20,8 @@ interface Step {
   time?: number;
   go?: number;
 }
+const [firstPoint, secondPoint] = field.points;
+const majority = Math.floor(field.points.length / 2) + 1;
 const STEP: Step[] = [
   {
     t: ['Klik regu infanterimu.', 'Ketuk regu infanterimu.'],
@@ -28,24 +30,24 @@ const STEP: Step[] = [
   },
   {
     t: [
-      'Klik kanan titik A untuk mengirim mereka ke sana. Kalau belum kelihatan, geser kamera dengan tombol W, A, S, D.',
-      'Ketuk titik A untuk mengirim mereka ke sana. Kalau belum kelihatan, geser layarnya.',
+      `Klik kanan titik ${firstPoint.n} untuk mengirim mereka ke sana. Kalau belum kelihatan, geser kamera dengan tombol W, A, S, D.`,
+      `Ketuk titik ${firstPoint.n} untuk mengirim mereka ke sana. Kalau belum kelihatan, geser layarnya.`,
     ],
-    at: () => field.points[0],
+    at: () => firstPoint,
     ok: () => mine('inf').some((u) => toP(u, 0)),
   },
   {
-    t: 'Regumu akan berlindung sendiri di balik karung pasir. Tunggu sampai bendera A jadi biru.',
+    t: `Regumu akan berlindung sendiri di balik karung pasir. Tunggu sampai bendera ${firstPoint.n} jadi biru.`,
     ok: () => app.G.pt[0].own === 0,
   },
   {
-    t: 'Beli Senapan mesin di bawah untuk menjaga titik B.',
+    t: `Beli Senapan mesin di bawah untuk menjaga titik ${secondPoint.n}.`,
     el: 'mg',
     ok: () => mine('mg').length || app.G.sd[0].q.some((q) => q.k === 'mg'),
   },
   {
-    t: 'Senapan mesinmu segera tiba di markas. Pilih, lalu kirim ke titik B.',
-    at: () => (mine('mg').some((u) => app.sel.has(u.id)) ? field.points[1] : mine('mg')[0]),
+    t: `Senapan mesinmu segera tiba di markas. Pilih, lalu kirim ke titik ${secondPoint.n}.`,
+    at: () => (mine('mg').some((u) => app.sel.has(u.id)) ? secondPoint : mine('mg')[0]),
     ok: () => mine('mg').some((u) => toP(u, 1)),
   },
   {
@@ -53,7 +55,7 @@ const STEP: Step[] = [
     ok: () => mine('mg').some((u) => u.set >= 1 && nearP(u, 1)),
   },
   {
-    t: 'Musuh mulai menyerang. Kuasai minimal 2 dari 3 titik sampai poin merah habis.',
+    t: `Musuh mulai menyerang. Kuasai minimal ${majority} dari ${field.points.length} titik sampai poin merah habis.`,
     time: 9,
     go: 1,
   },

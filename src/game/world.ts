@@ -103,9 +103,9 @@ const foot = (x: number, z: number) => Math.max(hAt(x, z), WY - 0.3); // foot he
 // ground mix map: R road, G crater, B baked contact shadow
 let roadAt: (x: number, z: number) => number;
 {
-  const S = 8;
-  const W = groundReach.x * 2 * S;
-  const H = groundReach.z * 2 * S;
+  const PIXELS_PER_METRE = 8;
+  const W = groundReach.x * 2 * PIXELS_PER_METRE;
+  const H = groundReach.z * 2 * PIXELS_PER_METRE;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -119,7 +119,7 @@ let roadAt: (x: number, z: number) => number;
   g.lineJoin = 'round';
   const road = (w: number, c: string, { from, bends }: Road) => {
     g.strokeStyle = c;
-    g.lineWidth = w * S;
+    g.lineWidth = w * PIXELS_PER_METRE;
     g.beginPath();
     g.moveTo(X(from[0]), Z(from[1]));
     for (const [controlX, controlZ, x, z] of bends)
@@ -137,7 +137,7 @@ let roadAt: (x: number, z: number) => number;
     g.save();
     g.translate(X(x), Z(z));
     g.rotate(a);
-    g.scale(rx * S, rz * S);
+    g.scale(rx * PIXELS_PER_METRE, rz * PIXELS_PER_METRE);
     const q = g.createRadialGradient(0, 0, 0.1, 0, 0, 1);
     q.addColorStop(0, c);
     q.addColorStop(0.55, c);
@@ -957,6 +957,10 @@ const M: Record<string, () => Part[]> = {
     return o;
   },
 };
+const burningBunkers = [
+  { sceneryX: 13, sceneryZ: northHq.z - 4, size: 1.2 },
+  { sceneryX: -14, sceneryZ: northHq.z - 5, size: 1.1 },
+];
 const ALLOBJ: Part[] = [];
 {
   const all = ALLOBJ;
@@ -1169,16 +1173,17 @@ const ALLOBJ: Part[] = [];
   all.push(
     ...at(k7, -7.6, G0(-7.6, northHq.z + 1), northHq.z + 1),
     ...at(k8, 7.6, G0(7.6, northHq.z + 1), northHq.z + 1),
-    ...at(M.oiltank(), 13, G0(13, northHq.z - 4), northHq.z - 4, Math.PI, 1.2),
-    ...at(M.oiltank(), -14, G0(-14, northHq.z - 5), northHq.z - 5, Math.PI, 1.1),
+    ...burningBunkers.flatMap(({ sceneryX, sceneryZ, size }) =>
+      at(M.oiltank(), sceneryX, G0(sceneryX, sceneryZ), sceneryZ, Math.PI, size),
+    ),
   );
   const powerPoles = [
-    [3 - halfWidth, 20, 0.05],
-    [2.5 - halfWidth, 2, -0.08],
-    [3.5 - halfWidth, -18, 0.12],
-    [halfWidth - 2.5, 22, -0.05],
-    [halfWidth - 3, -2, 0.1],
-    [halfWidth - 2, -22, -0.22],
+    [3 - halfWidth, halfDepth - 24, 0.05],
+    [2.5 - halfWidth, halfDepth - 42, -0.08],
+    [3.5 - halfWidth, 26 - halfDepth, 0.12],
+    [halfWidth - 2.5, halfDepth - 22, -0.05],
+    [halfWidth - 3, 42 - halfDepth, 0.1],
+    [halfWidth - 2, 22 - halfDepth, -0.22],
   ];
   for (const [x, z, r] of powerPoles)
     all.push(
@@ -2183,6 +2188,7 @@ function setTeam(t: Team) {
 setTeam(app.team);
 
 export {
+  burningBunkers,
   setTeam,
   propG,
   plantG,
