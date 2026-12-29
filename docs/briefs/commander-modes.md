@@ -1,6 +1,6 @@
 # Brief: commander modes
 
-Status: waiting for confirmation. Terms are defined in `GLOSSARY.md`.
+Status: confirmed on 29 December 2026. Terms are defined in `GLOSSARY.md`.
 
 ## Job and audience
 
@@ -104,13 +104,14 @@ Stages: crate, half built, open with the flag up, locked with the flag down, smo
 
 ## Order of work
 
-One issue and one pull request per stage. The live game keeps the old mode until stage 2 ships.
+One issue and one pull request per stage. Nothing is deployed until stage 2 is done, so the live game keeps the old mode until then.
 
-1. Omaha map at 180 m, then a test on a real phone. If it is too slow, map size and squad limit are reconsidered.
-2. Territory, the new HUD, Pilih operasi, saved matches.
-3. Truck, garrisons, rally point, enemy supply, guide.
-4. Supply drop and Peta komando.
-5. Offensive and Defence, with nests and headquarters instructions.
+0. Steady frame rate on real phones (#34).
+1. Omaha map at 180 m, then a test on a real phone. If it is too slow, map size and squad limit are reconsidered (#36).
+2. Territory, the new HUD, Pilih operasi, saved matches (#37).
+3. Truck, garrisons, rally point, enemy supply, guide (#38).
+4. Supply drop and Peta komando (#39).
+5. Offensive and Defence, with nests and headquarters instructions (#40).
 
 ## Open
 
