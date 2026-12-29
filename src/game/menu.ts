@@ -70,10 +70,9 @@ function clearView() {
   for (const a of [wrecks, parts, debris, tracers, corpses, floats, stampQ]) a.length = 0;
   clearStamps();
 }
-function begin(g: boolean) {
+function clearMatch() {
   clearView();
   stopFilm();
-  app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, g, field.id);
   app.sel.clear();
   Object.assign(app, {
     aim: '',
@@ -83,17 +82,21 @@ function begin(g: boolean) {
     alert: null,
     ahead: 0,
     behind: 0,
+    tipEnd: 0,
+    stepT: 0,
   });
   app.tips.clear();
-  app.tipEnd = 0;
+  ui.setState({ msgs: [], guide: null });
+}
+function begin(g: boolean) {
+  clearMatch();
+  app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, g, field.id);
   app.step = g ? 0 : -1;
-  app.stepT = 0;
   play();
   wake();
   cam.x = 0;
   cam.z = field.headquarters[0].z - 13;
   cam.h = 42;
-  ui.setState({ msgs: [], guide: null });
   if (g) showGuide();
 }
 function play() {
@@ -153,6 +156,7 @@ document.addEventListener('visibilitychange', () => {
 
 export {
   begin,
+  clearMatch,
   demo,
   finish,
   mute,

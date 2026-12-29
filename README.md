@@ -38,6 +38,8 @@ Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Ti
 
 Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
 
+Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, pilih **Lanjutkan** di menu utama. Match dibuka dalam keadaan jeda. Untuk membuangnya, jeda match, pilih **Keluar ke menu**, lalu **Hapus dan keluar**. Memulai match baru juga menghapus simpanan yang lama.
+
 ## Tim
 
 | | Amerika | Jerman |
@@ -101,6 +103,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |
 | `src/game/menu.ts` | Mulai, jeda, dan akhiri match, ganti pengaturan |
+| `src/game/save.ts` | Simpan, lanjutkan, dan hapus match |
 | `src/game/loop.ts` | Putaran utama, tingkat grafis otomatis |
 | `src/game/main.ts` | Titik masuk |
 

@@ -12,6 +12,7 @@ import { guide, tipsRun } from './tutorial.ts';
 import { edge, keys } from './input.ts';
 import { direct } from './film.ts';
 import { finish } from './menu.ts';
+import { autosave, discardSave } from './save.ts';
 
 // --- main loop ---
 let ht = 0;
@@ -38,9 +39,13 @@ function frame(dt: number, now: number) {
       guide();
       tipsRun();
       for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id);
-      if (app.G.over) finish();
+      if (app.G.over) {
+        finish();
+        discardSave();
+      }
     }
   }
+  autosave(dt);
   if (app.mode === 'play') {
     const s = cam.h * dt * 0.9 * app.cameraSpeed;
     const on = (k: string, w: string) => +(keys.has(`arrow${k}`) || keys.has(w));

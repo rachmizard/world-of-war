@@ -1,5 +1,6 @@
 import { useStore } from 'zustand';
 import { demo, open, resume } from '../../game/menu.ts';
+import { discardMatch } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import { MenuItem, MenuList } from './kit.tsx';
 
@@ -8,17 +9,27 @@ const HEADING =
 
 function Pause() {
   const leaving = useStore(ui, (state) => state.screen === 'leave');
+  const isSaved = useStore(ui, (state) => state.savedAt !== null);
   if (leaving) {
     return (
       <>
         <h1 id="mt" className={HEADING}>
           Keluar?
         </h1>
-        <p className="mt-2 mb-6 text-lg short:mb-3">Pertempuran ini tidak disimpan.</p>
+        <p className="mt-2 mb-6 text-lg short:mb-3">
+          {isSaved
+            ? 'Pertempuran ini tersimpan. Lanjutkan kapan saja dari menu.'
+            : 'Pertempuran ini tidak disimpan.'}
+        </p>
         <MenuList key="leave" first="b2">
           <MenuItem id="b1" go={() => demo()}>
             Ya, keluar
           </MenuItem>
+          {isSaved && (
+            <MenuItem id="discard" go={discardMatch}>
+              Hapus dan keluar
+            </MenuItem>
+          )}
           <MenuItem id="b2" go={() => open('root')}>
             Batal
           </MenuItem>
