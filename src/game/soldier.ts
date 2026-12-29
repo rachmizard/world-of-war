@@ -1,8 +1,7 @@
 import * as T from 'three';
 import type { Side } from '../sim.ts';
-import { TAU, cam3, clamp, hyp, lerp, wrap } from './core.ts';
-import { WY } from './materials.ts';
-import { LIMB, MEN, foot, hAt, manI, mgI, rifleI, triI } from './world.ts';
+import { TAU, clamp, hyp, lerp, wrap } from './core.ts';
+import { LIMB, MEN, aimView, foot, hAt, isInView, manI, mgI, rifleI, triI } from './world.ts';
 
 // --- soldier rig ---
 // Every soldier is posed from code each frame: feet and hands get targets, two-bone IK finds the knees and elbows.
@@ -200,16 +199,7 @@ const LH = v3();
 const FT = [v3(), v3()];
 const TMP = v3();
 const NM = v3();
-const VIEW = new T.Frustum();
-const VIEW_PROJECTION = new T.Matrix4();
-const REACH_WITH_SHADOW = 6;
-const FIGURE = new T.Sphere(v3(), REACH_WITH_SHADOW);
-function isInView(x: number, y: number, z: number) {
-  FIGURE.center.set(x, y, z);
-  if (VIEW.intersectsSphere(FIGURE)) return true;
-  FIGURE.center.y = 2 * WY - y;
-  return VIEW.intersectsSphere(FIGURE);
-}
+const REACH_WITH_SHADOW_METRES = 6;
 let isDrawn = true;
 const n = [0, 0];
 let nr = 0;
@@ -259,15 +249,14 @@ function rifle(at: P3, dir: P3) {
   L.makeBasis(X, Y, Z).setPosition(at);
   put(rifleI, nr++);
 }
-// Root matrix. lie: 0 upright, 1 along the slope of the ground
-function root(x: number, y: number, z: number, a: number, lie: number) {
-  isDrawn = isInView(x, y, z);
+function placeMan(x: number, y: number, z: number, a: number, lieAlongGround: number) {
+  isDrawn = isInView(x, y, z, REACH_WITH_SHADOW_METRES);
   Q.setFromAxisAngle(UP, a);
-  if (lie > 0.01) {
+  if (lieAlongGround > 0.01) {
     const e = 0.7;
     NM.set(hAt(x - e, z) - hAt(x + e, z), 2 * e, hAt(x, z - e) - hAt(x, z + e))
       .normalize()
-      .lerp(UP, 1 - lie)
+      .lerp(UP, 1 - lieAlongGround)
       .normalize();
     Q.premultiply(Q2.setFromUnitVectors(UP, NM));
   }
@@ -278,8 +267,7 @@ const torso = (pitch: number, yaw: number, roll: number) => {
   TM.setPosition(PV.x, PV.y, PV.z).multiply(L.makeTranslation(0, -HIP, 0));
 };
 const onTorso = (o: P3, x: number, y: number, z: number) => o.set(x, y, z).applyMatrix4(TM);
-// Draw torso, head, arms and legs from the targets PV (hips), TM (torso), RH, LH (hands), FT (ankles)
-function body(
+function drawBodyFromTargets(
   s: Side,
   hipYaw: number,
   hp: number,
@@ -339,7 +327,7 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
   const rn = m.rn * (1 - cr * 0.6);
   const am = m.am * (1 - m.dk * 0.7);
   const fast = clamp((v - 1.5) / 3.5, 0, 1) * rn;
-  root(m.x, y0, m.z, m.a, pr);
+  placeMan(m.x, y0, m.z, m.a, pr);
   const cyc = m.ph * TAU;
   const L0 = cycle(v);
   const sw = Math.min(0.62, (L0 / SZ) * 0.56);
@@ -499,7 +487,7 @@ function pose(m: Soldier, s: Side, now: number, role: Role, pitch: number, grip:
     m.ay,
     am,
   );
-  body(
+  drawBodyFromTargets(
     s,
     yaw * 0.3 + Math.sin(cyc) * 0.1 * rn,
     lerp(0.04 + fast * 0.06, 0.14, am) + hk * 0.45 + m.dk * 0.35 - pr * 0.12,
@@ -523,7 +511,7 @@ function fall(c: Corpse) {
   const after = Math.max(0, c.t - span);
   const jolt = after < 0.3 ? Math.sin((after / 0.3) * Math.PI) * 0.045 * (1 - after / 0.3) : 0;
   const sink = Math.max(0, c.t - 14) * 0.35;
-  root(c.x, foot(c.x, c.z) + c.h - sink, c.z, c.a, e);
+  placeMan(c.x, foot(c.x, c.z) + c.h - sink, c.z, c.a, e);
   const buckle = ease(q * 2.4);
   const stand = lerp(0.79, 0.47, c.cr);
   const k = c.kind;
@@ -572,7 +560,7 @@ function fall(c: Corpse) {
   );
   const low = 0.06 * e;
   for (const h of [RH, LH]) h.y = lerp(Math.max(h.y, low), clamp(h.y, low, 0.3), e);
-  body(
+  drawBodyFromTargets(
     c.s,
     0,
     hp,
@@ -666,9 +654,7 @@ const tripod = (from: T.Matrix4, to: T.Matrix4, t: number) => {
 };
 
 const muster = () => {
-  VIEW.setFromProjectionMatrix(
-    VIEW_PROJECTION.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse),
-  );
+  aimView();
   n[0] = 0;
   n[1] = 0;
   nr = 0;

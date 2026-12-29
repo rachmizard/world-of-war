@@ -20,6 +20,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 - Butuh Node.js 22.18 atau lebih baru selain Bun. Pembulatan angka di Bun sedikit beda dari Chrome, jadi sim yang harus sama persis dijalankan dengan Node.
 - Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
 - `GAME_URL` mengarahkan uji ke build lain. `MAX_DIFF` mengatur bagian piksel yang boleh beda (bawaan 0,001), `THRESHOLD` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.
+- `baseline:perf` menghitung jumlah frame genap, karena Sedang menggambar pantulan tiap dua frame. Panggilan gambar dan segitiga tidak bergantung pada mesin.
 - Tim pemain datang dari `team` pada state yang disuntikkan (`'america'` atau `'germany'`). Tanpa itu, game membaca `localStorage` kunci `wow.team`, lalu memakai Amerika.
 - Uji menyuntik state match lewat `window.claude.hot`. Build baru harus tetap mendukung `data` dan `snapshot`, dan memakai id elemen yang sama.
 - Saat ada perbedaan, gambar bandingan ada di `test-results/`. Perbarui patokan hanya kalau perubahannya disengaja: `bun run baseline:visual --update-snapshots`.
@@ -28,8 +29,12 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 
 Buka menu jeda saat match berjalan. Angka fps ada di sebelah **Grafis**.
 
-| Perangkat | Ringan | Sedang | Tinggi |
-|---|---|---|---|
-| Laptop | belum diukur | belum diukur | belum diukur |
-| iPhone 17 Pro, sebelum #44 (Lower the largest rendering cost) | 57–60 | 25–30, kadang 20 | 20–25 saat perang |
-| iPhone 17 Pro, sesudah #44 (Lower the largest rendering cost) | belum diukur | belum diukur | belum diukur |
+Catat saat tenang (awal match) dan saat perang (kedua pihak saling tembak di layar).
+
+| Perangkat | Saat | Ringan | Sedang | Tinggi |
+|---|---|---|---|---|
+| iPhone 17 Pro, sebelum #44 (Lower the largest rendering cost) | tenang | belum diukur | belum diukur | lancar, angka belum dicatat |
+| iPhone 17 Pro, sebelum #44 (Lower the largest rendering cost) | perang | 57–60 | 25–30, kadang 20 | 20–25 |
+| iPhone 17 Pro, sesudah #44 (Lower the largest rendering cost) | tenang | belum diukur | belum diukur | belum diukur |
+| iPhone 17 Pro, sesudah #44 (Lower the largest rendering cost) | perang | belum diukur | belum diukur | belum diukur |
+| Laptop | | belum diukur | belum diukur | belum diukur |

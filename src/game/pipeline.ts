@@ -3,7 +3,15 @@ import { V, cam3, ren, scene, sun } from './core.ts';
 import { app } from './state.ts';
 import type { Tier } from './state.ts';
 import { NOISE, QS, SST, UU, WY, mats, partM, skyM, stampRun } from './materials.ts';
-import { eachWaterPatchInView, fogT, grassI, groundM, waterM } from './world.ts';
+import {
+  aimView,
+  eachWaterPatchInView,
+  fogT,
+  grassI,
+  groundM,
+  waterM,
+  waterPatches,
+} from './world.ts';
 
 // --- post-processing ---
 const HF =
@@ -222,20 +230,16 @@ function mirror() {
   p[14] = rv.w;
   rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
 }
-const view = new T.Frustum();
-const viewProjection = new T.Matrix4();
 const waterOnMirror = new T.Box2();
 const pointOnMirror = new T.Vector2();
 const corner = new T.Vector4();
 const cropToWater = new T.Matrix4();
-const WAVE_DISTORTION = 0.04;
+const WAVE_SHIFT_SHARE_OF_MIRROR = 0.04;
 function measureWaterOnMirror() {
   waterOnMirror.makeEmpty();
-  view.setFromProjectionMatrix(
-    viewProjection.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse),
-  );
+  aimView();
   const include = (u: number, v: number) => waterOnMirror.expandByPoint(pointOnMirror.set(u, v));
-  eachWaterPatchInView(view, ({ min, max }) => {
+  eachWaterPatchInView(({ min, max }) => {
     for (const x of [min.x, max.x])
       for (const z of [min.z, max.z]) {
         const { x: u, y: v, w } = corner.set(x, WY, z, 1).applyMatrix4(UU.uRM.value);
@@ -247,7 +251,7 @@ function measureWaterOnMirror() {
       }
   });
   if (waterOnMirror.isEmpty()) return;
-  waterOnMirror.expandByScalar(WAVE_DISTORTION);
+  waterOnMirror.expandByScalar(WAVE_SHIFT_SHARE_OF_MIRROR);
   waterOnMirror.min.clampScalar(0, 1);
   waterOnMirror.max.clampScalar(0, 1);
 }
@@ -256,47 +260,86 @@ function cropMirrorToWater({ width, height, viewport }: T.WebGLRenderTarget) {
   const bottom = Math.floor(waterOnMirror.min.y * height);
   const right = Math.ceil(waterOnMirror.max.x * width);
   const top = Math.ceil(waterOnMirror.max.y * height);
-  const w = right - left;
-  const h = top - bottom;
-  if (w <= 0 || h <= 0) return false;
-  viewport.set(left, bottom, w, h);
-  cropToWater.set(
-    width / w,
-    0,
-    0,
-    (width - right - left) / w,
-    0,
-    height / h,
-    0,
-    (height - top - bottom) / h,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-  );
+  const croppedWidth = right - left;
+  const croppedHeight = top - bottom;
+  if (croppedWidth <= 0 || croppedHeight <= 0) return false;
+  viewport.set(left, bottom, croppedWidth, croppedHeight);
+  cropToWater
+    .makeScale(width / croppedWidth, height / croppedHeight, 1)
+    .setPosition((width - right - left) / croppedWidth, (height - top - bottom) / croppedHeight, 0);
   rc.projectionMatrix.premultiply(cropToWater);
   rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
   return true;
 }
-function aimMirrorAtWater() {
-  const isDue = !isReflectionFresh || fno % q.every === 0;
-  if (!RT.r || !sun.shadow.map || !isDue) return false;
+const waterMask = (() => {
+  const geometry = new T.InstancedBufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3),
+  );
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const patches = waterPatches.flatMap(({ min, max }) => [
+    (min.x + max.x) / 2,
+    (min.z + max.z) / 2,
+    (max.x - min.x) / 2,
+    (max.z - min.z) / 2,
+  ]);
+  geometry.setAttribute('patchArea', new T.InstancedBufferAttribute(new Float32Array(patches), 4));
+  geometry.instanceCount = waterPatches.length;
+  const mask = new T.Mesh(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms: { uRM: UU.uRM, uTurn: UU.uTurn, uCrop: { value: cropToWater } },
+      side: T.DoubleSide,
+      colorWrite: false,
+      depthFunc: T.AlwaysDepth,
+      vertexShader: `attribute vec4 patchArea;uniform mat4 uRM,uCrop;uniform float uTurn;
+vec4 onMirror(vec2 p){return uRM*vec4(p.x*uTurn,${WY.toFixed(2)},p.y*uTurn,1.);}
+void main(){vec4 p=onMirror(patchArea.xy+position.xz*patchArea.zw),middle=onMirror(patchArea.xy);
+  if(p.w>0.&&middle.w>0.)p.xy+=sign(p.xy*middle.w-middle.xy*p.w)*p.w*${WAVE_SHIFT_SHARE_OF_MIRROR.toFixed(2)};
+  gl_Position=uCrop*vec4(p.xy*2.-p.w,0.,p.w);gl_Position.z=gl_Position.w;}`,
+      fragmentShader: 'void main(){gl_FragColor=vec4(0.);}',
+    }),
+  );
+  mask.frustumCulled = false;
+  return mask;
+})();
+function openMirrorWhereWaterIs() {
+  const { depth } = ren.state.buffers;
+  ren.setClearColor(0, 0);
+  depth.setClear(0);
+  ren.clear();
+  depth.setClear(1);
+  ren.render(waterMask, rc);
+}
+function drawReflection(target: T.WebGLRenderTarget) {
   mirror();
   measureWaterOnMirror();
-  isReflectionFresh = !waterOnMirror.isEmpty() && cropMirrorToWater(RT.r);
-  return isReflectionFresh;
+  if (waterOnMirror.isEmpty() || !cropMirrorToWater(target)) return false;
+  const hidden = [waterM, grassI, groundM].map((o): [T.Object3D, boolean] => [o, o.visible]);
+  hidden.forEach(([o]) => {
+    o.visible = false;
+  });
+  ren.shadowMap.autoUpdate = false;
+  ren.autoClear = false;
+  ren.setRenderTarget(target);
+  openMirrorWhereWaterIs();
+  ren.render(scene, rc);
+  ren.autoClear = true;
+  ren.shadowMap.autoUpdate = true;
+  hidden.forEach(([o, wasVisible]) => {
+    o.visible = wasVisible;
+  });
+  return true;
 }
 function drawSmoke(target: T.WebGLRenderTarget) {
   UU.uSceneDepth.value = RT.s.depthTexture;
   UU.uSmokePixel.value.set(1 / target.width, 1 / target.height);
+  UU.uTestsSceneDepth.value = true;
   ren.setRenderTarget(target);
   ren.setClearColor(0, 0);
   ren.render(partM, cam3);
-  UU.uSmokePixel.value.set(0, 0);
+  UU.uTestsSceneDepth.value = false;
   UU.uSceneDepth.value = null;
 }
 function draw(now: number) {
@@ -304,21 +347,8 @@ function draw(now: number) {
   fno++;
   UU.uT.value = (now / 1000) % 3600;
   stampRun();
-  if (aimMirrorAtWater()) {
-    const h = [waterM, grassI, groundM].map((o): [T.Object3D, boolean] => [o, o.visible]);
-    h.forEach(([o]) => {
-      o.visible = false;
-    });
-    ren.shadowMap.autoUpdate = false;
-    ren.setRenderTarget(RT.r!);
-    ren.setClearColor(0, 0);
-    ren.clear();
-    ren.render(scene, rc);
-    ren.shadowMap.autoUpdate = true;
-    h.forEach(([o, v]) => {
-      o.visible = v;
-    });
-  }
+  const isReflectionDue = !isReflectionFresh || fno % q.every === 0;
+  if (RT.r && sun.shadow.map && isReflectionDue) isReflectionFresh = drawReflection(RT.r);
   skyM.visible = app.mode === 'menu';
   ren.setRenderTarget(RT.s);
   ren.setClearColor(0x8c969c, 1);

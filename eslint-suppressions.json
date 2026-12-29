@@ -61,7 +61,7 @@
   },
   "src/game/soldier.ts": {
     "local/no-comments": {
-      "count": 35
+      "count": 33
     }
   },
   "src/game/state.ts": {
@@ -86,7 +86,7 @@
   },
   "src/game/world.ts": {
     "local/no-comments": {
-      "count": 67
+      "count": 66
     }
   },
   "src/scene/Scene.tsx": {
@@ -131,7 +131,7 @@
   },
   "tests/visual/harness.ts": {
     "local/no-comments": {
-      "count": 12
+      "count": 11
     }
   },
   "tests/visual/playwright.config.ts": {

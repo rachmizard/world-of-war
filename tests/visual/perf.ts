@@ -7,10 +7,16 @@ import type { Tier } from './harness.ts';
 
 const MATCH_SEED = 424242;
 const CAMERA = { x: 0, z: 6, h: 34 };
-const SCENES = { quiet: state(MATCH_SEED, 4), firefight: state(MATCH_SEED, 345) };
+const QUIET_SECOND = 4;
+const FIREFIGHT_SECOND = 345;
+const SCENES = {
+  quiet: state(MATCH_SEED, QUIET_SECOND),
+  firefight: state(MATCH_SEED, FIREFIGHT_SECOND),
+};
 const TIERS: Tier[] = ['low', 'mid', 'high'];
 const FRAMES_UNTIL_SMOKE_BUILDS_UP = 60;
-const FRAMES_MEASURED = 4;
+const FRAMES_UNTIL_TARGETS_EXIST = 2;
+const EVEN_FRAMES_MEASURED = 4;
 
 interface Load {
   drawCalls: number;
@@ -24,7 +30,7 @@ async function measure(scene: keyof typeof SCENES, tier: Tier): Promise<Load> {
   await page.addStyleTag({ content: '#hud>*{display:none!important}' });
   await page.click('#b1');
   await runWithoutDrawing(page, FRAMES_UNTIL_SMOKE_BUILDS_UP);
-  await run(page, 2);
+  await run(page, FRAMES_UNTIL_TARGETS_EXIST);
   const load = await page.evaluate(
     async ([frames, ms]) => {
       const gl = (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!;
@@ -45,7 +51,7 @@ async function measure(scene: keyof typeof SCENES, tier: Tier): Promise<Load> {
         msPerFrame: times.sort((a, b) => a - b)[Math.floor(frames / 2)],
       };
     },
-    [FRAMES_MEASURED, FRAME],
+    [EVEN_FRAMES_MEASURED, FRAME],
   );
   if (errors.length) throw new Error(`${tier} ${scene}: ${errors.join('\n')}`);
   await page.close();

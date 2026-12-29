@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { AUTO, C, SC, TAU, U, clamp, hyp, lerp, rr } from './core.ts';
+import { AUTO, C, SC, TAU, U, clamp, hyp, lerp, rr, cam3 } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
 import { QS, UU, WY, groundMat, smooth, uber, waterMat } from './materials.ts';
@@ -168,10 +168,25 @@ let roadAt: (x: number, z: number) => number;
 // ground mesh is dense on the battlefield and sparse outside. Water uses the same mesh so the edges fit
 let groundM: T.Mesh;
 let waterM: T.Mesh;
+const view = new T.Frustum();
+const viewProjection = new T.Matrix4();
+const surroundings = new T.Sphere();
+const aimView = () =>
+  view.setFromProjectionMatrix(
+    viewProjection.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse),
+  );
+function isInView(x: number, y: number, z: number, reachMetres: number) {
+  surroundings.center.set(x, y, z);
+  surroundings.radius = reachMetres;
+  if (view.intersectsSphere(surroundings)) return true;
+  const heightInMirror = 2 * WY - y;
+  surroundings.center.y = heightInMirror;
+  return view.intersectsSphere(surroundings);
+}
 const WATER_PATCH_METRES = 4;
 const waterPatches: T.Box3[] = [];
 const patchInWorld = new T.Box3();
-function eachWaterPatchInView(view: T.Frustum, visit: (patch: T.Box3) => void) {
+function eachWaterPatchInView(visit: (patch: T.Box3) => void) {
   for (const patch of waterPatches) {
     patchInWorld.copy(patch);
     if (UU.uTurn.value < 0) {
@@ -414,8 +429,13 @@ const limb = (a: P3, b: P3, r: number, col: string, mat: Mat, n = 6): Part => {
     ),
   };
 };
-function joinParts(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => number } = {}) {
-  // o.ao: height of the dark gradient near the ground, o.y: ground height
+function joinParts(
+  ps: Part[],
+  {
+    ao: darkBelowMetres,
+    gy: groundHeight,
+  }: { ao?: number; gy?: (x: number, z: number) => number } = {},
+) {
   let n = 0;
   const gs = ps.map((p) => {
     const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
@@ -449,8 +469,8 @@ function joinParts(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => 
       col[q + 1] = c.g * s;
       col[q + 2] = c.b * s;
       am.set(mt, (k + j) * 4);
-      const y = a[j * 3 + 1] - (o.gy ? o.gy(a[j * 3], a[j * 3 + 2]) : 0);
-      an[(k + j) * 2] = o.ao ? 0.4 + 0.6 * smooth(0, o.ao, y) : (p.ao ?? 1);
+      const y = a[j * 3 + 1] - (groundHeight ? groundHeight(a[j * 3], a[j * 3 + 2]) : 0);
+      an[(k + j) * 2] = darkBelowMetres ? 0.4 + 0.6 * smooth(0, darkBelowMetres, y) : (p.ao ?? 1);
       an[(k + j) * 2 + 1] = w ? w[j] : p.em || 0;
     }
     k += L;
@@ -463,9 +483,11 @@ function joinParts(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => 
   g.setAttribute('aN', new T.BufferAttribute(an, 2));
   return g;
 }
+const HASH_MULTIPLIER = 0x9e3779b1;
+const HASH_SHIFT = 15;
 const hashWord = (hash: number, word: number) => {
-  const mixed = Math.imul(hash ^ word, 0x9e3779b1);
-  return mixed ^ (mixed >>> 15);
+  const mixed = Math.imul(hash ^ word, HASH_MULTIPLIER);
+  return mixed ^ (mixed >>> HASH_SHIFT);
 };
 function shareEqualVertices(geometry: T.BufferGeometry) {
   const attributes = Object.entries(geometry.attributes).map(([name, attribute]) => {
@@ -2257,6 +2279,9 @@ export {
   tankG,
   grassI,
   waterM,
+  aimView,
+  isInView,
+  waterPatches,
   eachWaterPatchInView,
   groundM,
   fogT,

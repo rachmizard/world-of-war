@@ -36,7 +36,7 @@ interface Fake {
   faces: Face[];
 }
 interface Rig {
-  gpu: { calls: number; tris: number; isIdle: boolean };
+  gpu: { calls: number; tris: number; skipsDraws: boolean };
   seed(n: number): void;
   run(n: number, ms: number): Promise<void>;
   settle(): Promise<void>;
@@ -171,8 +171,7 @@ function fake({ gfx, hot, faces }: Fake) {
   window.clearTimeout = (id) => {
     if (!timers.delete(id as number)) ct(id);
   };
-  // Count GPU work. These numbers do not depend on machine speed
-  const gpu = { calls: 0, tris: 0, isIdle: false };
+  const gpu = { calls: 0, tris: 0, skipsDraws: false };
   const P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: number[]) => void>;
   for (const [k, n, i] of [
     ['drawArrays', 2, -1],
@@ -182,7 +181,7 @@ function fake({ gfx, hot, faces }: Fake) {
   ] as const) {
     const o = P[k];
     P[k] = function counted(...a: number[]) {
-      if (gpu.isIdle) return undefined;
+      if (gpu.skipsDraws) return undefined;
       gpu.calls++;
       if (a[0] === 4) gpu.tris += (a[n] / 3) * (i < 0 ? 1 : a[i]);
       return o.apply(this, a);
@@ -263,13 +262,13 @@ export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
 export const run = (page: Page, n: number) =>
   page.evaluate(([frames, ms]) => window.rig.run(frames, ms), [n, FRAME]);
 export async function runWithoutDrawing(page: Page, frames: number) {
-  const setIdle = (isIdle: boolean) =>
-    page.evaluate((idle) => {
-      window.rig.gpu.isIdle = idle;
-    }, isIdle);
-  await setIdle(true);
+  const setSkipsDraws = (skipsDraws: boolean) =>
+    page.evaluate((skips) => {
+      window.rig.gpu.skipsDraws = skips;
+    }, skipsDraws);
+  await setSkipsDraws(true);
   await run(page, frames);
-  await setIdle(false);
+  await setSkipsDraws(false);
 }
 export const snap = (page: Page): Promise<Snap> =>
   page.evaluate(() => JSON.parse(JSON.stringify(window.rig.snap!())));

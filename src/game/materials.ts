@@ -278,6 +278,7 @@ const UU: Record<string, T.IUniform> = {
   uTurn: { value: 1 },
   uSceneDepth: { value: null },
   uSmokePixel: { value: new T.Vector2() },
+  uTestsSceneDepth: { value: false },
 };
 type StdMat = T.MeshStandardMaterial & { defines: Record<string, unknown> }; // the typings leave out defines
 const mats: StdMat[] = []; // materials that change with the graphics tier
@@ -516,8 +517,8 @@ const partM = new T.Mesh(
     vertexShader: `attribute vec4 iP,iC,iR;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;void main(){vC=iC;vR=iR.xyz;float c=cos(iR.x),s=sin(iR.x);vQ=position.xy;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=mat2(c,s,-s,c)*position.xy*iP.w;vec3 l=(viewMatrix*vec4(${SUN.toArray()
       .map((v) => v.toFixed(4))
       .join()},0.)).xyz;vL=vec3(mat2(c,-s,s,c)*l.xy,l.z);gl_Position=projectionMatrix*m;}`,
-    fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform vec3 uSunC;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;uniform sampler2D uSceneDepth;uniform vec2 uSmokePixel;
-  ${SST}void main(){float r=length(vQ);if(r>1.)discard;if(uSmokePixel.x>0.&&texture2D(uSceneDepth,gl_FragCoord.xy*uSmokePixel).r<gl_FragCoord.z)discard;float n=texture(uDet,vec3(vQ*.17+vR.zz*vec2(.37,.71),8.)).a;
+    fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform vec3 uSunC;varying vec4 vC;varying vec3 vR;varying vec2 vQ;varying vec3 vL;uniform sampler2D uSceneDepth;uniform vec2 uSmokePixel;uniform bool uTestsSceneDepth;
+  ${SST}void main(){float r=length(vQ);if(r>1.)discard;if(uTestsSceneDepth&&texture2D(uSceneDepth,gl_FragCoord.xy*uSmokePixel).r<gl_FragCoord.z)discard;float n=texture(uDet,vec3(vQ*.17+vR.zz*vec2(.37,.71),8.)).a;
     if(vR.y<.5){float a=clamp(sst(1.,.35,r+(n-.72)*.95)*vC.a*1.25,0.,1.);vec3 N=normalize(vec3(vQ+(n-.5)*.5,sqrt(max(1.-r*r,.02))));float l=max(dot(N,vL)*.65+.35,0.);gl_FragColor=vec4(vC.rgb*(vec3(.42,.46,.52)+uSunC*l*.62)*(.65+.5*n)*a,a);}
     else if(vR.y<1.5){float a=sst(.95,.1,r+n*.75-.3)*vC.a;vec3 c=mix(vC.rgb,vC.rgb*vec3(1.4,1.3,.9)+vec3(.45,.26,.05),sst(.6,.0,r));gl_FragColor=vec4(c*a*3.4,a*.35);}
     else{float a=pow(1.-r,2.2)*vC.a;gl_FragColor=vec4(vC.rgb*a*6.,0.);} }`,
