@@ -18,13 +18,13 @@ const MK = MARK.map((d) => new Path2D(d));
 const FOE = new Path2D('M-24 0L-15 -11H15L24 0L15 11H-15z');
 const OWN = new Path2D('M-20 -11H20V11H-20z');
 // What a squad is doing, for its plate and its card
-const busy = (u: Unit) => app.G.t - (u.fire ?? -9) < 3.5 || app.G.t - u.hit < 2;
+const isFighting = (u: Unit) => app.G.t - (u.fire ?? -9) < 3.5 || app.G.t - u.hit < 2;
 const status = (u: Unit): Stat => {
   if (u.st === 'retreat') return 'back';
   if (u.sup >= C.pin) return 'pin';
   if (u.sup >= C.prone) return 'prone';
   if (u.k === 'mg' && u.st === 'idle' && u.set < 1) return 'setup';
-  if (busy(u)) return 'fight';
+  if (isFighting(u)) return 'fight';
   return u.st === 'move' ? 'move' : 'ready';
 };
 const STAT: Record<Stat, string> = {
@@ -365,4 +365,4 @@ function overlay(now: number, dt: number) {
   }
 }
 
-export { STAT, letters, overlay, status };
+export { STAT, isFighting, letters, overlay, status };

@@ -1,14 +1,13 @@
 import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
-import { AUTO, cam, field, ren } from './core.ts';
+import { cam, field, ren } from './core.ts';
 import { app, store, ui } from './state.ts';
 import type { Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
 import { fogPaint, setTeam, tankG } from './world.ts';
-import { setQ } from './pipeline.ts';
 import { tone, wake } from './audio.ts';
 import { corpses, debris, floats, parts, tracers, view, wrecks } from './fx.ts';
-import { size } from './camera.ts';
+import { startGraphics } from './autoGraphics.ts';
 import { hud } from './hud.ts';
 import { showGuide } from './tutorial.ts';
 import { stageScene, stopFilm } from './film.ts';
@@ -22,11 +21,7 @@ function setGfx(k: Tier | 'auto') {
   if (k === 'auto') store.set('auto', null);
   app.gset = k;
   store.set('gfx', k);
-  app.qual = 1;
-  app.slow = 1 / 50;
-  app.warm = 0;
-  setQ(k === 'auto' ? AUTO : k);
-  size();
+  startGraphics();
 }
 function mute() {
   app.muted = !app.muted;

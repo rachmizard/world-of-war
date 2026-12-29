@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { FRAME, LAUNCH, open, run, runWithoutDrawing, state } from './harness.ts';
+import { FRAME, LAUNCH, open, run, runUndrawn, state } from './harness.ts';
 import type { Tier } from './harness.ts';
 
 const MATCH_SEED = 424242;
@@ -14,7 +14,7 @@ const SCENES = {
   firefight: state(MATCH_SEED, FIREFIGHT_SECOND),
 };
 const TIERS: Tier[] = ['low', 'mid', 'high'];
-const FRAMES_UNTIL_SMOKE_BUILDS_UP = 60;
+const SECONDS_UNTIL_SMOKE_BUILDS_UP = (60 * FRAME) / 1000;
 const FRAMES_UNTIL_TARGETS_EXIST = 2;
 const EVEN_FRAMES_MEASURED = 4;
 
@@ -29,7 +29,7 @@ async function measure(scene: keyof typeof SCENES, tier: Tier): Promise<Load> {
   const errors = await open(page, tier, { G: SCENES[scene], cam: CAMERA });
   await page.addStyleTag({ content: '#hud>*{display:none!important}' });
   await page.click('#b1');
-  await runWithoutDrawing(page, FRAMES_UNTIL_SMOKE_BUILDS_UP);
+  await runUndrawn(page, SECONDS_UNTIL_SMOKE_BUILDS_UP, FRAME);
   await run(page, FRAMES_UNTIL_TARGETS_EXIST);
   const load = await page.evaluate(
     async ([frames, ms]) => {
