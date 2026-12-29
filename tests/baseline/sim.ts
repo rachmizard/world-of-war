@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { MAPS } from '../../src/maps.ts';
 import { CFG, Sim, type Diff } from '../../src/sim.ts';
 
 if (process.versions.bun) {
@@ -38,9 +39,14 @@ function trace(seed: number, diff: Diff) {
 type Trace = ReturnType<typeof trace>;
 interface Prints {
   cfg: string;
+  maps: Record<string, string>;
   runs: Record<string, Trace>;
 }
-const now: Prints = { cfg: hash(CFG), runs: {} };
+const now: Prints = {
+  cfg: hash(CFG),
+  maps: Object.fromEntries(Object.entries(MAPS).map(([id, map]) => [id, hash(map)])),
+  runs: {},
+};
 for (const diff of Object.keys(CFG.diff) as Diff[])
   for (const seed of [1, 7919, 424242, 987654321]) now.runs[`${diff}/${seed}`] = trace(seed, diff);
 if (update) {
@@ -58,6 +64,11 @@ let bad = 0;
 if (old.cfg !== now.cfg) {
   bad++;
   console.error('DIFF  CFG');
+}
+for (const id of new Set([...Object.keys(old.maps ?? {}), ...Object.keys(now.maps)])) {
+  if (old.maps?.[id] === now.maps[id]) continue;
+  bad++;
+  console.error(`DIFF  map ${id}`);
 }
 for (const k of new Set([...Object.keys(old.runs), ...Object.keys(now.runs)])) {
   const a: Trace | undefined = old.runs[k];

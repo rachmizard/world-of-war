@@ -1,10 +1,10 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
 import type { Kind, Pos, Proj, Unit } from '../sim.ts';
-import { C, SC, TAU, U, cam, clamp, hyp, lerp, wrap } from './core.ts';
+import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
-import { debI, flags, foot, hAt, nadeI, tankG, traI } from './world.ts';
+import { burningBunkers, debI, flags, foot, hAt, nadeI, tankG, traI } from './world.ts';
 import {
   decay,
   dismiss,
@@ -412,13 +412,15 @@ function events() {
       }
     } else if (e.k === 'cap' && app.mode !== 'menu') {
       say(
-        e.s ? `Musuh merebut titik ${C.points[e.i].n}` : `Kamu merebut titik ${C.points[e.i].n}`,
-        C.points[e.i],
+        e.s
+          ? `Musuh merebut titik ${field.points[e.i].n}`
+          : `Kamu merebut titik ${field.points[e.i].n}`,
+        field.points[e.i],
         !!e.s,
       );
       tone(e.s ? [330, 247] : [392, 523, 659]);
     } else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') {
-      say(`${U[e.u].n} siap di markas`, C.base[0]);
+      say(`${U[e.u].n} siap di markas`, field.headquarters[0]);
       tone([523]);
     }
     if (e.k === 'gone' && !e.s && app.mode !== 'menu')
@@ -454,7 +456,7 @@ const GRIP = new T.Vector3();
 // crew: the machine gunner kneels behind the gun once it is on the ground
 function formation(u: Unit, i: number, crew = 0): [number, number] {
   if (u.cov >= 0) {
-    const c = Sim.SLOT[u.cov];
+    const c = field.slots[u.cov];
     const o =
       (u.k === 'mg' ? [0, -0.95, 0.95][i] : ((i % 3) * 2 + (i > 2 ? 1 : 0) - 2.5) * 0.82) *
       (c.id % 2 ? 1 : -1);
@@ -474,10 +476,9 @@ function formation(u: Unit, i: number, crew = 0): [number, number] {
   return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f];
 }
 const armour: Tank[] = [];
-// The burning bunkers behind the headquarters, in scenery coordinates: x, z, height, spread, strength
-const HQ_FIRES = [
-  [13, -41, 3.6, 1.6, 1.25],
-  [-14, -42, 3.3, 1.4, 1],
+const BUNKER_FIRES = [
+  { ...burningBunkers[0], height: 3.6, spread: 1.6, strength: 1.25 },
+  { ...burningBunkers[1], height: 3.3, spread: 1.4, strength: 1 },
 ];
 function world(dt: number, al: number, now: number) {
   const live = new Set();
@@ -591,7 +592,7 @@ function world(dt: number, al: number, now: number) {
       v.gk += dt;
       v.ga +=
         wrap((aimed && !go ? Math.atan2(f.x - x, f.z - z) : u.a) - v.ga) * (1 - Math.exp(-7 * dt));
-      const c = u.cov >= 0 ? Sim.SLOT[u.cov] : null;
+      const c = u.cov >= 0 ? field.slots[u.cov] : null;
       const s = Math.sin(v.ga);
       const k = Math.cos(v.ga);
       const gx = x + (c ? -c.nx * 0.4 : Math.sin(u.a) * 0.4);
@@ -732,10 +733,10 @@ function world(dt: number, al: number, now: number) {
       wrecks.splice(i, 1);
     }
   }
-  for (const [x, z, h, r, k] of HQ_FIRES) {
-    const X = x * UU.uTurn.value;
-    const Z = z * UU.uTurn.value;
-    fire(X, hAt(X, Z) + h, Z, r, k);
+  for (const { sceneryX, sceneryZ, height, spread, strength } of BUNKER_FIRES) {
+    const x = sceneryX * UU.uTurn.value;
+    const z = sceneryZ * UU.uTurn.value;
+    fire(x, hAt(x, z) + height, z, spread, strength);
   }
   dismiss();
   tracks(armour);

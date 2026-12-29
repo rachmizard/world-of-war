@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { C, FREE, MARK, SD, U, cam, mark } from '../game/core.ts';
+import { C, FREE, MARK, SD, U, cam, field, mark } from '../game/core.ts';
 import { ui } from '../game/state.ts';
 import type { Card, Danger, HudView, Queued, Stat, Txt } from '../game/state.ts';
 import { STAT } from '../game/overlay.ts';
@@ -13,6 +13,7 @@ import {
   cancel,
   drawMini,
   lastAlert,
+  miniSize,
   pick,
   pickAll,
   retreat,
@@ -120,7 +121,7 @@ function Score({ h }: { h: HudView }) {
           id="pts"
           className="flex items-center gap-1.5 border-x border-dashed border-print/35 px-2 pb-1 @max-[330px]:gap-0.5 @max-[330px]:px-1 full:gap-2.5 full:px-3"
         >
-          {C.points.map((p, i) => (
+          {field.points.map((p, i) => (
             <Mark key={p.n} n={p.n} {...h.pt[i]} />
           ))}
         </div>
@@ -243,8 +244,8 @@ function Side({ h }: { h: HudView }) {
     if (!e.buttons && e.type !== 'pointerdown') return;
     const { offsetX: x, offsetY: y } = e.nativeEvent;
     const c = e.currentTarget;
-    cam.x = (x / c.clientWidth) * C.W - C.W / 2;
-    cam.z = (y / c.clientHeight) * C.H - C.H / 2;
+    cam.x = (x / c.clientWidth) * field.width - field.halfWidth;
+    cam.z = (y / c.clientHeight) * field.depth - field.halfDepth;
   };
   return (
     <div
@@ -276,9 +277,10 @@ function Side({ h }: { h: HudView }) {
       <canvas
         ref={ref}
         id="mini"
-        className="h-[100px] w-[68px] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] full:h-[153px] full:w-[104px]"
-        width="120"
-        height="176"
+        className="h-[100px] w-[round(100px*var(--width-per-depth),1px)] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] full:h-[153px] full:w-[round(153px*var(--width-per-depth),1px)]"
+        style={{ '--width-per-depth': field.width / field.depth } as CSSProperties}
+        width={miniSize.width}
+        height={miniSize.height}
         role="img"
         aria-label="Peta kecil"
         onPointerDown={go}

@@ -30,9 +30,11 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - `#gl`, `#ov` and the SVG icons stay in `src/index.html`.
 - Sim reports one-off happenings by pushing to `G.ev`; `events()` in `fx.ts` turns them into effects, sound and messages, then empties it. A new event kind needs a handler there.
 - Sim is deterministic: use `rnd(G)` for randomness and `G.t` for time. `Math.random` and `performance.now` belong to the view.
-- `G` is plain JSON, because `save.ts` stores and restores it. `fitsThisVersion()` in `save.ts` is the only version check, and it accepts only `G.v === 2`. When the state shape changes, bump `v` in `sim.ts` and in that function.
+- `G` is plain JSON, because `save.ts` stores and restores it. `fitsThisVersion()` in `save.ts` is the only version check, and it accepts only `G.v === 3` on the map the view was built for (`G.map === field.id`). When the state shape changes, bump `v` in `sim.ts` and in that function.
 - `save.ts` keeps one match in `localStorage` under `wow.match`. It saves every 5 seconds of play, on pause, and when the page is hidden or closed. `ui.savedAt` is the match time of that save, or `null` when there is none. A match that ends or is discarded removes it. `snapshot()` and `restore()` also serve `window.claude.hot`, and an injected match wins over the stored one.
-- All balance numbers go in `CFG`. `CFG.obst` and `CFG.cover` list half the map; the other half is mirrored from them.
+- All balance numbers go in `CFG`. No map data goes there.
+- **Maps** (`src/maps.ts`) are data: size, headquarters, points, obstacles, cover and roads. Obstacles and cover list the southern half; the other half is mirrored from them. `G.map` names the map of the match. `Sim.field(id)` adds what is derived from it, once per map: half sizes, cover slots and walk grids.
+- The view is built at load for one map, `field` in `core.ts`. Read every size and place from it, never write one by hand: scenery is placed from the edges (`halfWidth`, `halfDepth`) or from a headquarters. `groundReach` in `materials.ts` is how far the terrain goes past the centre. Choosing between maps in one page load would need the world rebuilt.
 
 ### Modules in `src/game/`
 
@@ -69,6 +71,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 ## Verify
 
 - Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `broken` (NaN or out-of-bounds units) must be `0`.
+- Map or sim rule: `bun run test:sim` plays the public interface of the sim on a second, longer map.
 - Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Identical`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
 - View change: run `bun run baseline:visual` (about 5 min; add `scenes -g "low tank"` for one scene, `controls` for controls). Setup and notes: `tests/baseline/README.md`.
 - **One browser test run at a time on the VPS**, across all agents and worktrees. It has 4 CPUs and no GPU, so Chrome draws WebGL on the CPU. Three parallel runs once pushed the load to 27 and slowed everything on the machine. Start every Playwright or `baseline:perf` run through the shared lock, in the background because it may wait its turn: `flock -o /tmp/wow-visual.lock bun run baseline:visual controls`. Never split a suite into parallel `playwright test` processes or raise `workers`. To save time, run only the scenes the change touches.

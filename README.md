@@ -72,6 +72,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | Berkas | Isi |
 |---|---|
 | `src/index.html` | Halaman, kanvas, dan ikon |
+| `src/maps.ts` | Data tiap peta: ukuran, markas, titik, rintangan, perlindungan, dan jalan |
 | `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |

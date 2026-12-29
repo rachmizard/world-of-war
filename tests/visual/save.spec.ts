@@ -126,7 +126,7 @@ test('a save from an older version is dropped with a message', async ({ page }) 
   const errors = await startMatch(page);
   await page.click('#pause');
   await run(page, 2);
-  await changeStoredMatch(page, { v: 1 });
+  await changeStoredMatch(page, { v: 2, map: undefined });
   await reloadToMenu(page);
   await expect(page.locator('#dropped')).toContainText('versi ini');
   await expect(page.locator('#continue')).toHaveCount(0);
