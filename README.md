@@ -99,8 +99,9 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |
 | `src/game/menu.ts` | Mulai, jeda, dan akhiri match, ganti pengaturan |
+| `src/game/autoGraphics.ts` | Tingkat grafis otomatis |
 | `src/game/save.ts` | Simpan, lanjutkan, dan hapus match |
-| `src/game/loop.ts` | Putaran utama, tingkat grafis otomatis |
+| `src/game/loop.ts` | Putaran utama |
 | `src/game/main.ts` | Titik masuk |
 
 Vite menggabungkan semuanya, termasuk React, React Three Fiber, dan Three.js, menjadi satu `index.html`. Rekaman suara tetap berkas terpisah di `dist/`.
@@ -127,7 +128,7 @@ Gambar patokan, kontrol, dan beban render ada di `tests/baseline/`. Cara pakainy
 
 Normal map, roughness map, noise prosedural, ambient occlusion, bayangan lembut (PCSS), subsurface scattering, pantulan planar, Fresnel rim light, caustics, kabut volumetrik, bloom, dan ACES Filmic.
 
-Ada tiga tingkat: Ringan, Sedang, dan Tinggi. Mode Otomatis menurunkan tingkat kalau frame rate rendah. Mode Ringan mematikan pantulan planar, kabut volumetrik, dan ambient occlusion layar.
+Ada tiga tingkat: Ringan, Sedang, dan Tinggi. Mode Otomatis menurunkan tingkat kalau frame rate tertahan di bawah sekitar 48 fps, lalu menaikkannya lagi setelah game lancar dan pertempuran sepi. Mode Ringan mematikan pantulan planar, kabut volumetrik, dan ambient occlusion layar.
 
 ## Suara
 

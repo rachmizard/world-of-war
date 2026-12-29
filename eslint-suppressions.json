@@ -31,7 +31,7 @@
   },
   "src/game/loop.ts": {
     "local/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "src/game/main.ts": {
@@ -66,7 +66,7 @@
   },
   "src/game/state.ts": {
     "local/no-comments": {
-      "count": 16
+      "count": 15
     }
   },
   "src/game/steps.ts": {
@@ -131,7 +131,7 @@
   },
   "tests/visual/harness.ts": {
     "local/no-comments": {
-      "count": 12
+      "count": 8
     }
   },
   "tests/visual/perf.ts": {

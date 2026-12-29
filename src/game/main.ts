@@ -1,8 +1,6 @@
-import { AUTO } from './core.ts';
-import { app, store } from './state.ts';
-import type { Tier } from './state.ts';
-import { setQ } from './pipeline.ts';
+import { app } from './state.ts';
 import { ov, size } from './camera.ts';
+import { startGraphics } from './autoGraphics.ts';
 import { demo } from './menu.ts';
 import { canContinue, checkSave, restore, snapshot } from './save.ts';
 import type { Save } from './save.ts';
@@ -11,8 +9,7 @@ import { mountScene } from '../scene/Scene.tsx';
 
 const roV = new ResizeObserver(size);
 roV.observe(ov);
-setQ(app.gset === 'auto' ? store.get<Tier>('auto') || AUTO : app.gset);
-size();
+startGraphics();
 // State storage owned by Claude Artifacts. The visual tests also use it to inject a match
 const hot = (
   window as {
