@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Side } from '../sim.ts';
-import { TAU, clamp, hyp, lerp, wrap } from './core.ts';
+import { TAU, cam3, clamp, hyp, lerp, wrap } from './core.ts';
+import { WY } from './materials.ts';
 import { LIMB, MEN, foot, hAt, manI, mgI, rifleI, triI } from './world.ts';
 
 // --- soldier rig ---
@@ -199,6 +200,17 @@ const LH = v3();
 const FT = [v3(), v3()];
 const TMP = v3();
 const NM = v3();
+const VIEW = new T.Frustum();
+const VIEW_PROJECTION = new T.Matrix4();
+const REACH_WITH_SHADOW = 6;
+const FIGURE = new T.Sphere(v3(), REACH_WITH_SHADOW);
+function isInView(x: number, y: number, z: number) {
+  FIGURE.center.set(x, y, z);
+  if (VIEW.intersectsSphere(FIGURE)) return true;
+  FIGURE.center.y = 2 * WY - y;
+  return VIEW.intersectsSphere(FIGURE);
+}
+let isDrawn = true;
 const n = [0, 0];
 let nr = 0;
 let nm = 0;
@@ -238,7 +250,7 @@ function limb2(
   bone(k2, i, K, E);
 }
 function rifle(at: P3, dir: P3) {
-  if (nr >= MEN * 2) return;
+  if (!isDrawn || nr >= MEN * 2) return;
   Z.copy(dir).normalize();
   X.crossVectors(UP, Z);
   if (X.lengthSq() < 1e-4) X.set(1, 0, 0);
@@ -249,6 +261,7 @@ function rifle(at: P3, dir: P3) {
 }
 // Root matrix. lie: 0 upright, 1 along the slope of the ground
 function root(x: number, y: number, z: number, a: number, lie: number) {
+  isDrawn = isInView(x, y, z);
   Q.setFromAxisAngle(UP, a);
   if (lie > 0.01) {
     const e = 0.7;
@@ -275,6 +288,7 @@ function body(
   legPole: (k: number) => void,
   armPole: (k: number) => void,
 ) {
+  if (!isDrawn) return;
   const i = n[s]++;
   L.copy(TM);
   put(manI.body[s], i);
@@ -652,6 +666,9 @@ const tripod = (from: T.Matrix4, to: T.Matrix4, t: number) => {
 };
 
 const muster = () => {
+  VIEW.setFromProjectionMatrix(
+    VIEW_PROJECTION.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse),
+  );
   n[0] = 0;
   n[1] = 0;
   nr = 0;

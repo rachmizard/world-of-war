@@ -2,8 +2,8 @@ import * as T from 'three';
 import { V, cam3, ren, scene, sun } from './core.ts';
 import { app } from './state.ts';
 import type { Tier } from './state.ts';
-import { NOISE, QS, SST, UU, WY, mats, skyM, stampRun } from './materials.ts';
-import { fogT, grassI, groundM, waterM } from './world.ts';
+import { NOISE, QS, SST, UU, WY, mats, partM, skyM, stampRun } from './materials.ts';
+import { eachWaterPatchInView, fogT, grassI, groundM, waterM } from './world.ts';
 
 // --- post-processing ---
 const HF =
@@ -35,6 +35,8 @@ const PU: Record<string, T.IUniform> = {
   tA: { value: null },
   tB: { value: null },
   tF: { value: null },
+  tSmoke: { value: null },
+  uSmokeOn: { value: 0 },
   tSh: { value: null },
   uSM: { value: new T.Matrix4() },
   uIVP: { value: new T.Matrix4() },
@@ -51,6 +53,8 @@ const PU: Record<string, T.IUniform> = {
 };
 const WPOS =
   'uniform sampler2D tD;uniform mat4 uIVP;uniform vec3 uCam;vec3 wpos(vec2 u,float d){vec4 q=uIVP*vec4(vec3(u,d)*2.-1.,1.);return q.xyz/q.w;}\n';
+const WITH_SMOKE =
+  'uniform sampler2D tSmoke;uniform float uSmokeOn;vec3 withSmoke(vec3 c,vec2 u){if(uSmokeOn<.5)return c;vec4 k=texture2D(tSmoke,u);return c*(1.-k.a)+k.rgb;}\n';
 // screen AO + volumetric fog with light shafts, half resolution
 const aoMat = fsm(
   PU,
@@ -75,9 +79,9 @@ const blMat = fsm(
 );
 const brMat = fsm(
   PU,
-  `${
-    SST
-  }uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 q=min(texture2D(tS,vUv+(vec2(i&1,i>>1)-.5)*e).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}`,
+  `${SST}${
+    WITH_SMOKE
+  }uniform sampler2D tS;uniform vec2 uPx;void main(){vec2 e=1./uPx;vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 u=vUv+(vec2(i&1,i>>1)-.5)*e;vec3 q=min(withSmoke(texture2D(tS,u).rgb,u),vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*sst(1.25,2.6,m),1.);}`,
 );
 const dnMat = fsm(
   PU,
@@ -91,9 +95,9 @@ const upMat = fsm(
 // final composite: AO, fog, fog of war, bloom, then ACES Filmic. Alpha carries luma for FXAA, but must be 1 on the canvas
 const coMat = fsm(
   PU,
-  `${NOISE}${WPOS}uniform sampler2D tS,tA,tB,tF;uniform float uFow,uAOn,uT,uBl,uFx,uTurn;uniform vec3 uSunC;uniform vec2 uPx;
+  `${NOISE}${WPOS}${WITH_SMOKE}uniform sampler2D tS,tA,tB,tF;uniform float uFow,uAOn,uT,uBl,uFx,uTurn;uniform vec3 uSunC;uniform vec2 uPx;
 vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
-void main(){vec3 c=texture2D(tS,vUv).rgb;float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float l=dot(c,vec3(.3,.6,.1));
+void main(){vec3 c=withSmoke(texture2D(tS,vUv).rgb,vUv);float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float l=dot(c,vec3(.3,.6,.1));
   vec3 fA=vec3(.54,.60,.66),fS=uSunC*vec3(.56,.56,.55);
   if(uAOn>.5){vec4 a=texture2D(tA,vUv);c*=mix(mix(a.r*a.r,1.,.12),1.,clamp(l*.55,0.,.8));c=c*(1.-a.g)+fA*a.g*.62+fS*a.b*.62;}
   else{float D=distance(P,uCam),f=(1.-exp(-D*.0035))*exp(-max(P.y,0.)*.12);f=clamp(f+sst(26.,60.,abs(P.x))*.22+sst(-38.,-80.,P.z*uTurn)*.35,0.,.8);c=mix(c,fA*.5+fS*.35,f);}
@@ -119,12 +123,15 @@ interface Targets {
   a2?: T.WebGLRenderTarget;
   r?: T.WebGLRenderTarget;
   l?: T.WebGLRenderTarget;
+  smoke?: T.WebGLRenderTarget;
 }
 let RT = {} as Targets;
 let q = QS.mid;
 let rw = 1;
 let rh = 1;
 let fno = 0;
+let isReflectionFresh = false;
+const DENSE_SCREEN_PIXEL_RATIO = 2;
 function targets() {
   Object.values(RT)
     .flat()
@@ -140,15 +147,18 @@ function targets() {
   };
   const n = { ...o, depthBuffer: false };
   const h = (v: number) => Math.max(2, Math.round(v));
-  RT = { s: new T.WebGLRenderTarget(rw, rh, { ...o, samples: q.msaa ? 4 : 0 }), b: [] };
+  const isMultisampled = q.msaa > 0 && ren.getPixelRatio() < DENSE_SCREEN_PIXEL_RATIO;
+  isReflectionFresh = false;
+  RT = { s: new T.WebGLRenderTarget(rw, rh, { ...o, samples: isMultisampled ? 4 : 0 }), b: [] };
   RT.s.depthTexture = new T.DepthTexture(rw, rh, T.UnsignedIntType);
   if (q.fog) {
     const p = { ...n, type: T.UnsignedByteType };
     RT.a = new T.WebGLRenderTarget(h(rw / 2), h(rh / 2), p);
     RT.a2 = new T.WebGLRenderTarget(h(rw / 2), h(rh / 2), p);
   }
+  if (q.smoke < 1) RT.smoke = new T.WebGLRenderTarget(h(rw * q.smoke), h(rh * q.smoke), n);
   if (q.refl) RT.r = new T.WebGLRenderTarget(h(rw * q.refl), h(rh * q.refl), o);
-  if (!q.msaa) RT.l = new T.WebGLRenderTarget(rw, rh, { ...n, type: T.UnsignedByteType });
+  if (!isMultisampled) RT.l = new T.WebGLRenderTarget(rw, rh, { ...n, type: T.UnsignedByteType });
   for (let i = 0, a = rw / 2, b = rh / 2; i < q.bloom; i++, a /= 2, b /= 2)
     RT.b.push(new T.WebGLRenderTarget(h(a), h(b), n));
   UU.uRefl.value = RT.r ? RT.r.texture : null;
@@ -212,19 +222,95 @@ function mirror() {
   p[14] = rv.w;
   rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
 }
+const view = new T.Frustum();
+const viewProjection = new T.Matrix4();
+const waterOnMirror = new T.Box2();
+const pointOnMirror = new T.Vector2();
+const corner = new T.Vector4();
+const cropToWater = new T.Matrix4();
+const WAVE_DISTORTION = 0.04;
+function measureWaterOnMirror() {
+  waterOnMirror.makeEmpty();
+  view.setFromProjectionMatrix(
+    viewProjection.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse),
+  );
+  const include = (u: number, v: number) => waterOnMirror.expandByPoint(pointOnMirror.set(u, v));
+  eachWaterPatchInView(view, ({ min, max }) => {
+    for (const x of [min.x, max.x])
+      for (const z of [min.z, max.z]) {
+        const { x: u, y: v, w } = corner.set(x, WY, z, 1).applyMatrix4(UU.uRM.value);
+        const isBehindCamera = w < cam3.near;
+        if (isBehindCamera) {
+          include(0, 0);
+          include(1, 1);
+        } else include(u / w, v / w);
+      }
+  });
+  if (waterOnMirror.isEmpty()) return;
+  waterOnMirror.expandByScalar(WAVE_DISTORTION);
+  waterOnMirror.min.clampScalar(0, 1);
+  waterOnMirror.max.clampScalar(0, 1);
+}
+function cropMirrorToWater({ width, height, viewport }: T.WebGLRenderTarget) {
+  const left = Math.floor(waterOnMirror.min.x * width);
+  const bottom = Math.floor(waterOnMirror.min.y * height);
+  const right = Math.ceil(waterOnMirror.max.x * width);
+  const top = Math.ceil(waterOnMirror.max.y * height);
+  const w = right - left;
+  const h = top - bottom;
+  if (w <= 0 || h <= 0) return false;
+  viewport.set(left, bottom, w, h);
+  cropToWater.set(
+    width / w,
+    0,
+    0,
+    (width - right - left) / w,
+    0,
+    height / h,
+    0,
+    (height - top - bottom) / h,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+  );
+  rc.projectionMatrix.premultiply(cropToWater);
+  rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
+  return true;
+}
+function aimMirrorAtWater() {
+  const isDue = !isReflectionFresh || fno % q.every === 0;
+  if (!RT.r || !sun.shadow.map || !isDue) return false;
+  mirror();
+  measureWaterOnMirror();
+  isReflectionFresh = !waterOnMirror.isEmpty() && cropMirrorToWater(RT.r);
+  return isReflectionFresh;
+}
+function drawSmoke(target: T.WebGLRenderTarget) {
+  UU.uSceneDepth.value = RT.s.depthTexture;
+  UU.uSmokePixel.value.set(1 / target.width, 1 / target.height);
+  ren.setRenderTarget(target);
+  ren.setClearColor(0, 0);
+  ren.render(partM, cam3);
+  UU.uSmokePixel.value.set(0, 0);
+  UU.uSceneDepth.value = null;
+}
 function draw(now: number) {
   if (rw < 2) return;
   fno++;
   UU.uT.value = (now / 1000) % 3600;
   stampRun();
-  if (RT.r && fno % q.every === 0 && sun.shadow.map) {
-    mirror();
+  if (aimMirrorAtWater()) {
     const h = [waterM, grassI, groundM].map((o): [T.Object3D, boolean] => [o, o.visible]);
     h.forEach(([o]) => {
       o.visible = false;
     });
     ren.shadowMap.autoUpdate = false;
-    ren.setRenderTarget(RT.r);
+    ren.setRenderTarget(RT.r!);
     ren.setClearColor(0, 0);
     ren.clear();
     ren.render(scene, rc);
@@ -236,8 +322,13 @@ function draw(now: number) {
   skyM.visible = app.mode === 'menu';
   ren.setRenderTarget(RT.s);
   ren.setClearColor(0x8c969c, 1);
+  partM.visible = !RT.smoke;
   ren.render(scene, cam3);
+  partM.visible = true;
   skyM.visible = true;
+  if (RT.smoke) drawSmoke(RT.smoke);
+  PU.tSmoke.value = RT.smoke?.texture ?? null;
+  PU.uSmokeOn.value = RT.smoke ? 1 : 0;
   PU.tD.value = RT.s.depthTexture;
   PU.uIVP.value.copy(cam3.projectionMatrix).multiply(cam3.matrixWorldInverse).invert();
   PU.uCam.value.copy(cam3.position);

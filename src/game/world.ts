@@ -168,6 +168,19 @@ let roadAt: (x: number, z: number) => number;
 // ground mesh is dense on the battlefield and sparse outside. Water uses the same mesh so the edges fit
 let groundM: T.Mesh;
 let waterM: T.Mesh;
+const WATER_PATCH_METRES = 4;
+const waterPatches: T.Box3[] = [];
+const patchInWorld = new T.Box3();
+function eachWaterPatchInView(view: T.Frustum, visit: (patch: T.Box3) => void) {
+  for (const patch of waterPatches) {
+    patchInWorld.copy(patch);
+    if (UU.uTurn.value < 0) {
+      patchInWorld.min.set(-patch.max.x, patch.min.y, -patch.max.z);
+      patchInWorld.max.set(-patch.min.x, patch.max.y, -patch.min.z);
+    }
+    if (view.intersectsBox(patchInWorld)) visit(patchInWorld);
+  }
+}
 {
   const axis = (a: number, b: number, st: number, far: number, n: number) => {
     const o: number[] = [];
@@ -223,6 +236,16 @@ let waterM: T.Mesh;
   groundM = new T.Mesh(g, groundMat());
   groundM.receiveShadow = true;
   groundM.frustumCulled = false;
+  const patchByCell = new Map<string, T.Box3>();
+  const corner = new T.Vector3();
+  for (let i = 0; i < wi.length; i += 3) {
+    const first = wi[i] * 3;
+    const cell = `${Math.floor(wp[first] / WATER_PATCH_METRES)},${Math.floor(wp[first + 2] / WATER_PATCH_METRES)}`;
+    const patch = patchByCell.get(cell) ?? new T.Box3();
+    patchByCell.set(cell, patch);
+    for (const vertex of wi.slice(i, i + 3)) patch.expandByPoint(corner.fromArray(wp, vertex * 3));
+  }
+  waterPatches.push(...patchByCell.values());
   const w = new T.BufferGeometry();
   w.setAttribute('position', new T.Float32BufferAttribute(wp, 3));
   w.setAttribute('dep', new T.Float32BufferAttribute(wd, 1));
@@ -391,7 +414,7 @@ const limb = (a: P3, b: P3, r: number, col: string, mat: Mat, n = 6): Part => {
     ),
   };
 };
-function merge(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => number } = {}) {
+function joinParts(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => number } = {}) {
   // o.ao: height of the dark gradient near the ground, o.y: ground height
   let n = 0;
   const gs = ps.map((p) => {
@@ -440,6 +463,58 @@ function merge(ps: Part[], o: { ao?: number; gy?: (x: number, z: number) => numb
   g.setAttribute('aN', new T.BufferAttribute(an, 2));
   return g;
 }
+const hashWord = (hash: number, word: number) => {
+  const mixed = Math.imul(hash ^ word, 0x9e3779b1);
+  return mixed ^ (mixed >>> 15);
+};
+function shareEqualVertices(geometry: T.BufferGeometry) {
+  const attributes = Object.entries(geometry.attributes).map(([name, attribute]) => {
+    const values = attribute.array as Float32Array;
+    return { name, values, bits: new Uint32Array(values.buffer), size: attribute.itemSize };
+  });
+  const cornerCount = geometry.attributes.position.count;
+  const slotCount = 2 ** Math.ceil(Math.log2(cornerCount * 2));
+  const vertexInSlot = new Int32Array(slotCount).fill(-1);
+  const cornerOfVertex = new Uint32Array(cornerCount);
+  const vertexOfCorner = new Uint32Array(cornerCount);
+  let vertexCount = 0;
+  const hashOf = (corner: number) => {
+    let hash = 0;
+    for (const { bits, size } of attributes)
+      for (let i = corner * size; i < (corner + 1) * size; i++) hash = hashWord(hash, bits[i]);
+    return hash >>> 0;
+  };
+  const areEqual = (a: number, b: number) => {
+    for (const { bits, size } of attributes)
+      for (let i = 0; i < size; i++) if (bits[a * size + i] !== bits[b * size + i]) return false;
+    return true;
+  };
+  for (let corner = 0; corner < cornerCount; corner++) {
+    let slot = hashOf(corner) % slotCount;
+    while (vertexInSlot[slot] >= 0 && !areEqual(cornerOfVertex[vertexInSlot[slot]], corner))
+      slot = (slot + 1) % slotCount;
+    if (vertexInSlot[slot] < 0) {
+      vertexInSlot[slot] = vertexCount;
+      cornerOfVertex[vertexCount++] = corner;
+    }
+    vertexOfCorner[corner] = vertexInSlot[slot];
+  }
+  const shared = new T.BufferGeometry();
+  for (const { name, values, size } of attributes) {
+    const kept = new Float32Array(vertexCount * size);
+    for (let vertex = 0; vertex < vertexCount; vertex++) {
+      const from = cornerOfVertex[vertex] * size;
+      kept.set(values.subarray(from, from + size), vertex * size);
+    }
+    shared.setAttribute(name, new T.BufferAttribute(kept, size));
+  }
+  const fitsShortIndex = vertexCount <= 0xffff;
+  shared.setIndex(
+    new T.BufferAttribute(fitsShortIndex ? new Uint16Array(vertexOfCorner) : vertexOfCorner, 1),
+  );
+  return shared;
+}
+const merge = (...parts: Parameters<typeof joinParts>) => shareEqualVertices(joinParts(...parts));
 const VM = uber({ mud: 1, rim: 0.05 });
 const VS = uber({ rim: 0.24, two: 1, rust: 0.1 });
 const VT = uber({ mud: 1, rim: 0.26, env: 1.1, rust: 0.16 });
@@ -1408,6 +1483,7 @@ let grassI: T.Group;
     for (const l of cs.values()) {
       const gg = new T.BufferGeometry();
       for (const k of Object.keys(geo.attributes)) gg.setAttribute(k, geo.attributes[k]);
+      gg.setIndex(geo.index);
       const m = new T.InstancedMesh(gg, VL, l.length);
       l.forEach((o, i) => {
         O.position.set(o.x, o.y, o.z);
@@ -1516,7 +1592,7 @@ const flags = C.points.map((p) => {
   const n = cg.attributes.position.count;
   const wa = new Float32Array(n);
   const cl = new T.Mesh(
-    merge([
+    joinParts([
       (() => {
         for (let i = 0; i < n; i++) wa[i] = 0;
         const q = P(cg, '#ffffff', 'canvas');
@@ -2181,6 +2257,7 @@ export {
   tankG,
   grassI,
   waterM,
+  eachWaterPatchInView,
   groundM,
   fogT,
   hAt,

@@ -6,7 +6,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 |---|---|---|
 | `bun run baseline:sim` | State sim sama persis di 12 match | 3 detik |
 | `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 5 menit |
-| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame | 1 menit |
+| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame, saat tenang dan saat perang | 2 menit |
 
 `duel.txt` dan `balance.txt` adalah keluaran `bun run duel` dan `bun run balance`.
 
@@ -31,4 +31,5 @@ Buka menu jeda saat match berjalan. Angka fps ada di sebelah **Grafis**.
 | Perangkat | Ringan | Sedang | Tinggi |
 |---|---|---|---|
 | Laptop | belum diukur | belum diukur | belum diukur |
-| HP | belum diukur | belum diukur | belum diukur |
+| iPhone 17 Pro, sebelum #44 (Lower the largest rendering cost) | 57–60 | 25–30, kadang 20 | 20–25 saat perang |
+| iPhone 17 Pro, sesudah #44 (Lower the largest rendering cost) | belum diukur | belum diukur | belum diukur |

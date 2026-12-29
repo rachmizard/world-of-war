@@ -134,11 +134,6 @@
       "count": 12
     }
   },
-  "tests/visual/perf.ts": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
   "tests/visual/playwright.config.ts": {
     "local/no-comments": {
       "count": 3
