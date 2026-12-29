@@ -1,6 +1,6 @@
 # Brief: commander modes
 
-Status: confirmed on 29 December 2026. Terms are defined in `GLOSSARY.md`.
+Status: confirmed on 29 December 2026. Terms are defined in `GLOSSARY.md`. Spec: #41.
 
 ## Job and audience
 
@@ -17,7 +17,7 @@ The player picks an operation, reads the front line at a glance, keeps squads co
 | Player | Either team | Attacker (America at Omaha) | Defender (Germany at Omaha) |
 | Start | Two sectors each, the middle one neutral | Enemy holds all five | Player holds all five |
 | Win | Hold all five, or more than the enemy at 20:00 | Take all five before time runs out | Still hold a sector when time runs out |
-| Time | 20 minutes | 8 minutes, plus 4 per sector taken, 24 at most | Same clock |
+| Time | 20 minutes | 8 minutes, plus 4 per sector taken, 24 at most | Same clock, after 60 seconds of preparation |
 | Draw | Equal sectors at 20:00 | None | None |
 
 These replace the A, B, C points and the score. Offensive and Defence share one set of rules, so the computer must be able to attack and to defend.
@@ -36,13 +36,14 @@ About 60 × 180 m, five sectors from the sea inland. The layout is mirrored (ADR
 
 - Only sectors on the front line can be taken. A sector falls when the attacker holds all its strongpoints.
 - A captured strongpoint stays captured after the squads leave, until the enemy takes it.
+- In Offensive and Defence a fallen sector stays with the attacker for the rest of the match. In Territory it can be retaken.
 - In Offensive the attackers land at the waterline, behind sector 1. The player is always at the bottom of the screen.
 - Each headquarters has two nests. Tanks and grenades destroy them. They replace the headquarters gun that cannot be silenced today.
 - Each side may have 8 squads, up from 6.
 
 ## Supply and garrisons
 
-1. **Truck.** One per side, free, not a squad. The player taps a sector, and the truck drives there, sets down a crate and drives home. It can be redirected or recalled. A destroyed truck is replaced after 45 seconds.
+1. **Truck.** One per side, free, not a squad. The player taps a sector, and the truck drives there, sets down a crate and drives home. It keeps serving that sector until the player changes it, and can be redirected or recalled. A destroyed truck is replaced after 45 seconds.
 2. **Supply drop.** Costs supplies, arrives 10 seconds after the call, and can be called every 2 minutes. Only in the player's own sectors or on the front line. Both sides see the parachute.
 3. **Crate.** Either side can take it.
 4. **Garrison.** Infantry next to a crate builds one in 10 seconds. One per sector, only in own sectors.
@@ -58,8 +59,8 @@ The enemy follows the same rules. Difficulty changes only its income and its spe
 - **Pilih operasi**, new: three modes, each with its goal in one sentence, and the map. Only finished maps are listed.
 - **Persiapan**: team, difficulty, guide. In Offensive and Defence the team is fixed, and the screen says why.
 - **Match HUD**: the five sectors and the clock on top. Below, squads and one of three groups: Beli, Logistik, Perintah. From `full:` up, all groups stand side by side. On a narrow phone the 8 cards form two rows of four.
-- **Peta komando**: a paper map drawn from the real battlefield, opened from the small map. The match goes on. A tap on a sector offers Truk, Droping or Titik kumpul.
-- **Hasil**: the reason for the result, sectors held, garrisons built and lost, trucks lost.
+- **Peta komando**: a paper map drawn from the real battlefield, opened from the small map. The match goes on. A tap on a sector offers Truk, Droping or Titik kumpul. On Mudah, time slows while it is open.
+- **Hasil**: the reason for the result, sectors held, garrisons built and lost, trucks lost, and a chart of the front line over the match.
 
 Structure: the front line is the spine of the HUD, the small map and Peta komando, in the same order and direction. The paper, metal and yellow language stays. Three HUD mockups at 390 × 700, 844 × 390 and 1280 × 720 come before any HUD code, and the user picks one.
 
@@ -105,6 +106,8 @@ Stages: crate, half built, open with the flag up, locked with the flag down, smo
 ## Order of work
 
 One issue and one pull request per stage. Nothing is deployed until stage 2 is done, so the live game keeps the old mode until then.
+
+A throwaway prototype of the front line, truck and garrison comes first, and the user plays it before stage 3 is built.
 
 0. Steady frame rate on real phones (#34).
 1. Omaha map at 180 m, then a test on a real phone. If it is too slow, map size and squad limit are reconsidered (#36).
