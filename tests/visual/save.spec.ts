@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FRAME, open, run, snap } from './harness.ts';
 
+const VERSION_ON_THE_88_M_MAP = 3;
+
 test.use({ viewport: { width: 640, height: 600 } });
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -122,13 +124,14 @@ test('a finished match leaves no save', async ({ page }) => {
   await expect(page.locator('#continue')).toHaveCount(0);
 });
 
-test('a save from an older version is dropped with a message', async ({ page }) => {
+test('a save from the 88 m map is dropped with a message', async ({ page }) => {
   const errors = await startMatch(page);
   await page.click('#pause');
   await run(page, 2);
-  await changeStoredMatch(page, { v: 2, map: undefined });
+  await changeStoredMatch(page, { v: VERSION_ON_THE_88_M_MAP });
   await reloadToMenu(page);
   await expect(page.locator('#dropped')).toContainText('versi ini');
+  expect(await storedMatch(page)).toBeNull();
   await expect(page.locator('#continue')).toHaveCount(0);
   await reloadToMenu(page);
   await expect(button(page, 'Lawan komputer')).toBeVisible();

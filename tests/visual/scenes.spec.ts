@@ -14,10 +14,10 @@ const boom = (G: Match) => {
   return G;
 };
 const SCENE = {
-  firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } }, // machine gun, cover, grenades
-  tank: { G: state(424242, 345), cam: { x: 0, z: 5, h: 34 } }, // two tanks, smoke, wreck
-  explosion: { G: boom(state(424242, 345)), cam: { x: 1, z: 7, h: 26 } },
-  beach: { G: state(424242, 345), cam: { x: 4, z: 38, h: 24 } }, // water, reflection, base
+  firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },
+  tank: { G: state(5959, 206), cam: { x: 0, z: 5, h: 34 } },
+  explosion: { G: boom(state(5959, 206)), cam: { x: 1, z: 7, h: 26 } },
+  beach: { G: state(5959, 206), cam: { x: 4, z: 84, h: 24 } },
 };
 const shot = async (page: Page, name: string) =>
   expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot(`${name}.png`);
@@ -46,7 +46,7 @@ for (const gfx of ['low', 'mid', 'high'] as const)
 // Germany: field grey and Panzer IV for the player, and the scenery turned around, so its beach camera sits in the north
 const GERMANY = {
   tank: { ...SCENE.tank, team: 'germany' },
-  beach: { ...SCENE.beach, cam: { x: -4, z: -38, h: 30 }, team: 'germany' },
+  beach: { ...SCENE.beach, cam: { x: -4, z: -84, h: 30 }, team: 'germany' },
 } satisfies Record<string, Scene>;
 for (const [gfx, k] of [
   ['mid', 'tank'],
@@ -57,6 +57,16 @@ for (const [gfx, k] of [
     await play(page, gfx, GERMANY[k], 6, ONLY3D);
     await shot(page, `${k}-germany-${gfx}`);
   });
+
+for (const team of ['america', 'germany'] as const)
+  for (const [part, z] of [
+    ['south', 45],
+    ['north', -45],
+  ] as const)
+    test(`${part} of the map for ${team}`, async ({ page }) => {
+      await play(page, 'mid', { G: state(5959, 206), cam: { x: 0, z, h: 44 }, team });
+      await shot(page, `${part}-${team}`);
+    });
 
 const MENU_SCREENS: [string, string[]][] = [
   ['title', []],
@@ -129,7 +139,7 @@ test.describe('UI', () => {
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('sideways match', async ({ page }) => {
-    await play(page, 'low', SCENE.tank, 4);
+    await play(page, 'low', SCENE.tank);
     await shot(page, 'sideways-match');
   });
   test('sideways menu', async ({ page }) => {
@@ -144,7 +154,7 @@ test.describe('phone held sideways', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
   test('match', async ({ page }) => {
-    await play(page, 'low', SCENE.tank, 4);
+    await play(page, 'low', SCENE.tank);
     await shot(page, 'phone-match');
   });
   test('menu', async ({ page }) => {

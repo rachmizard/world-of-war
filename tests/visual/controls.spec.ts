@@ -1,6 +1,7 @@
 // Every control from the README, checked through match state, not images.
 import { expect, test, type Page } from '@playwright/test';
 import { CFG as C, Sim, type Match, type Unit } from '../../src/sim.ts';
+import { FIRST_MAP } from '../../src/maps.ts';
 import { open, run, snap, state, type Snap } from './harness.ts';
 
 const G0 = state(7919, 4);
@@ -48,6 +49,14 @@ const field = async (page: Page, foe = { x: 0, z: -34 }) => {
         .evaluateAll((a) => a.map((e) => +(e as HTMLElement).dataset.u!)),
   };
 };
+const clickMinimap = async (page: Page, x: number, z: number) => {
+  const { width, depth } = Sim.field(FIRST_MAP);
+  const mini = page.locator('#mini');
+  const box = (await mini.boundingBox())!;
+  await mini.click({
+    position: { x: (x / width + 0.5) * box.width, y: (z / depth + 0.5) * box.height },
+  });
+};
 test('mouse', async ({ page }) => {
   const { ids, foe, mid, unit, end, picked } = await field(page, { x: 0, z: 8 });
   await page.mouse.click(mid.x, mid.y);
@@ -84,7 +93,7 @@ test('mouse', async ({ page }) => {
   expect((await snap(page)).cam.x).toBeGreaterThan(c.x);
   expect(await picked()).toEqual([ids[2]]);
   // Right click on an enemy attacks it: move the camera until the enemy is in the middle
-  await page.click('#mini', { position: { x: 36, y: ((8 + 44) / 88) * 100 } });
+  await clickMinimap(page, 0, 8);
   await run(page, 6);
   await page.mouse.click(mid.x, mid.y, { button: 'right' });
   expect((await unit(ids[2])).focus).toBe(foe);
@@ -226,7 +235,7 @@ test('a lost squad leaves its number free', async ({ page }) => {
   await page.keyboard.press('1');
   expect(await mark()).toBe(`${a}`);
   // Space goes to the last alert: the place where the squad was lost
-  await page.click('#mini', { position: { x: 58, y: 95 } });
+  await clickMinimap(page, 20, 70);
   await page.keyboard.press(' ');
   const { cam } = await snap(page);
   expect(Math.hypot(cam.x, cam.z)).toBeLessThan(3);
@@ -270,8 +279,8 @@ test('camera', async ({ page }) => {
   const c2 = await cam();
   await run(page, 2);
   expect(await cam()).toEqual(c2);
-  await page.click('#mini', { position: { x: 10, y: 10 } });
-  expect((await cam()).z).toBeLessThan(-20);
+  await clickMinimap(page, 0, -70);
+  expect((await cam()).z).toBeCloseTo(-70, -1);
 });
 test('buttons', async ({ page }) => {
   await start(page);
@@ -404,7 +413,7 @@ test('menu, guide and settings', async ({ page }) => {
   const d = await snap(page);
   const u = mine(d)[0];
   expect(d.cam.x).toBeCloseTo(u.x, 0);
-  expect(d.cam.z).toBeCloseTo(Math.min(38, u.z), 0);
+  expect(d.cam.z).toBeCloseTo(Math.min(84, u.z), 0);
   await page.click('#pause');
   await btn('Pengaturan').click();
   const music = page.getByRole('slider', { name: 'Musik' });
@@ -502,6 +511,36 @@ test('letters are targets', async ({ page }) => {
     const e = mine(await snap(page))[0].path.at(-1)!;
     expect(Math.hypot(e[0] - p.x, e[1] - p.z)).toBeLessThan(C.capR);
   }
+});
+test('a point behind the camera stays off the screen, and the guide arrow points down to it', async ({
+  page,
+}) => {
+  const G = Sim.newGame(5, 'easy', 1);
+  const guideStepToPointA = 1;
+  await open(page, 'low', { G, cam: { x: 0, z: -84, h: 20 }, step: guideStepToPointA });
+  await page.evaluate(() => {
+    const w = window as unknown as { letters: string[]; turns: number[] };
+    const P = CanvasRenderingContext2D.prototype;
+    const { fillText, rotate } = P;
+    Object.assign(w, { letters: [], turns: [] });
+    P.fillText = function recordText(t, x, y, ...rest) {
+      if (y >= 0 && y <= this.canvas.clientHeight) w.letters.push(t);
+      fillText.call(this, t, x, y, ...rest);
+    };
+    P.rotate = function recordTurn(angle) {
+      w.turns.push(angle);
+      rotate.call(this, angle);
+    };
+  });
+  await page.click('#b1');
+  await run(page, 2);
+  const { letters, turns } = await page.evaluate(() => {
+    const w = window as unknown as { letters: string[]; turns: number[] };
+    return { letters: w.letters, turns: w.turns };
+  });
+  expect(letters.filter((t) => 'ABC'.includes(t))).toEqual([]);
+  expect(turns.length).toBeGreaterThan(0);
+  for (const turn of turns) expect(Math.sin(turn)).toBeGreaterThan(0.5);
 });
 test('refusals and tips', async ({ page }) => {
   // A machine gun has no grenades, a tank cannot capture, and a pinned squad does not move
@@ -738,7 +777,7 @@ test('lost graphics', async ({ page }) => {
 // Which end of the minimap is mostly sand: [top, bottom]. Counted over a whole band, because the camera outline crosses the map
 const sand = (page: Page) =>
   page.locator('#mini').evaluate((e: HTMLCanvasElement) =>
-    [0, 158].map(
+    [0, e.height - 18].map(
       (y) =>
         e
           .getContext('2d')!

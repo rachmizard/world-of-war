@@ -86,7 +86,7 @@
   },
   "src/game/world.ts": {
     "local/no-comments": {
-      "count": 62
+      "count": 61
     }
   },
   "src/scene/Scene.tsx": {
@@ -141,7 +141,7 @@
   },
   "tests/visual/scenes.spec.ts": {
     "local/no-comments": {
-      "count": 7
+      "count": 4
     }
   },
   "vite.config.ts": {

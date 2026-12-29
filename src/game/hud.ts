@@ -3,7 +3,7 @@ import type { Kind, Pos, Unit } from '../sim.ts';
 import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, field, hyp, mark } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Danger, Queued } from './state.ts';
-import { UU } from './materials.ts';
+import { UU, sandEdge } from './materials.ts';
 import { tone } from './audio.ts';
 import { float, say, vis } from './fx.ts';
 import { ground, scr, vh, vw } from './camera.ts';
@@ -142,7 +142,7 @@ function hud() {
 }
 const MINI = MARK.map((d) => new Path2D(d));
 const MINI_PIXELS_PER_METRE = 2;
-const MINI_BEACH_PIXELS = 18;
+const MINI_BEACH_PIXELS = (field.halfDepth - sandEdge) * MINI_PIXELS_PER_METRE;
 const miniSize = {
   width: field.width * MINI_PIXELS_PER_METRE,
   height: field.depth * MINI_PIXELS_PER_METRE,

@@ -8,7 +8,7 @@ import type { Tier } from './harness.ts';
 const MATCH_SEED = 424242;
 const CAMERA = { x: 0, z: 6, h: 34 };
 const QUIET_SECOND = 4;
-const FIREFIGHT_SECOND = 345;
+const FIREFIGHT_SECOND = 287;
 const SCENES = {
   quiet: state(MATCH_SEED, QUIET_SECOND),
   firefight: state(MATCH_SEED, FIREFIGHT_SECOND),

@@ -200,8 +200,8 @@ function Guide() {
 }
 const EDGE = {
   l: 'left-0 top-[clamp(170px,var(--at)-22px,100%-var(--dk,0px)-170px)] short:top-[clamp(116px,var(--at)-22px,100%-var(--dk,0px)-52px)] pr-3 pl-[26px] [clip-path:polygon(0_50%,18px_0,100%_0,100%_100%,18px_100%)]',
-  r: 'right-0 top-[clamp(190px,var(--at)-22px,100%-var(--dk,0px)-170px)] short:top-[clamp(116px,var(--at)-22px,100%-var(--dk,0px)-52px)] flex-row-reverse pr-[26px] pl-3 [clip-path:polygon(0_0,calc(100%-18px)_0,100%_50%,calc(100%-18px)_100%,0_100%)]',
-  t: 'top-[170px] row:top-[60px] left-[clamp(8px,var(--at)-60px,100%-200px)] row:left-[clamp(8px,var(--at)-60px,100%-340px)] full:left-[clamp(8px,var(--at)-60px,100%-380px)] h-[52px] px-3 pt-3.5 pb-1 [clip-path:polygon(0_12px,calc(50%-14px)_12px,50%_0,calc(50%+14px)_12px,100%_12px,100%_100%,0_100%)]',
+  r: 'right-0 top-[clamp(262px,var(--at)-22px,100%-var(--dk,0px)-170px)] short:top-[clamp(172px,var(--at)-22px,100%-var(--dk,0px)-52px)] full:top-[clamp(292px,var(--at)-22px,100%-var(--dk,0px)-170px)] flex-row-reverse pr-[26px] pl-3 [clip-path:polygon(0_0,calc(100%-18px)_0,100%_50%,calc(100%-18px)_100%,0_100%)]',
+  t: 'top-[254px] row:top-[60px] left-[clamp(8px,var(--at)-60px,100%-200px)] row:left-[clamp(8px,var(--at)-60px,100%-340px)] full:left-[clamp(8px,var(--at)-60px,100%-380px)] h-[52px] px-3 pt-3.5 pb-1 [clip-path:polygon(0_12px,calc(50%-14px)_12px,50%_0,calc(50%+14px)_12px,100%_12px,100%_100%,0_100%)]',
   b: 'bottom-[calc(var(--dk,0px)+6px)] left-[clamp(8px,var(--at)-60px,100%-200px)] h-[52px] px-3 pt-1 pb-3.5 [clip-path:polygon(0_0,100%_0,100%_calc(100%-12px),calc(50%+14px)_calc(100%-12px),50%_100%,calc(50%-14px)_calc(100%-12px),0_calc(100%-12px))]',
 };
 const CLEAR_OF_GUIDE: Partial<Record<Danger['edge'], string>> = {
@@ -277,7 +277,7 @@ function Side({ h }: { h: HudView }) {
       <canvas
         ref={ref}
         id="mini"
-        className="h-[100px] w-[round(100px*var(--width-per-depth),1px)] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] full:h-[153px] full:w-[round(153px*var(--width-per-depth),1px)]"
+        className="h-[180px] w-[round(180px*var(--width-per-depth),1px)] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] short:h-[150px] short:w-[round(150px*var(--width-per-depth),1px)] full:h-[270px] full:w-[round(270px*var(--width-per-depth),1px)]"
         style={{ '--width-per-depth': field.width / field.depth } as CSSProperties}
         width={miniSize.width}
         height={miniSize.height}

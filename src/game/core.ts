@@ -27,6 +27,9 @@ const FREE = '#4a4e3c';
 const mark = (own: number) => (own < 0 ? 2 : own);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let seedR = 7;
+const reseed = (seed: number) => {
+  seedR = seed;
+};
 const rr = () => {
   const v = Math.sin(seedR++ * 127.1) * 43758.5453;
   return v - Math.floor(v);
@@ -87,6 +90,7 @@ export {
   C,
   field,
   rr,
+  reseed,
   U,
   sun,
   cam3,
