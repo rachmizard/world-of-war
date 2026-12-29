@@ -42,4 +42,4 @@ Buka `index.html` di browser. Tidak perlu server.
 | 8 regu terlalu banyak di HP? | Tidak, asalkan UI-nya muat, misalnya lewat modal |
 | Angka yang diubah | Tidak ada |
 
-Belum terjawab: apakah truk juga membawa pasokan (mata uang). Di purwarupa, truk hanya membawa peti untuk garnisun.
+Diputuskan setelahnya: truk hanya membawa peti untuk garnisun, tidak menambah pasokan (mata uang).
