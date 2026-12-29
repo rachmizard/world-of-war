@@ -163,9 +163,9 @@ function fake({ gfx, hot, faces }: Fake) {
     return seq;
   };
   window.cancelAnimationFrame = (id) => queue.delete(id);
-  // Only the game's long timeouts are faked, short ones from the browser and test tools stay real
+  const SHORTEST_GAME_TIMEOUT_MS = 1000;
   window.setTimeout = ((f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]) => {
-    if (ms < 1000) return st(f, ms, ...a);
+    if (ms < SHORTEST_GAME_TIMEOUT_MS) return st(f, ms, ...a);
     const id = -++seq;
     timers.set(id, { at: now + ms, f: () => f(...a) });
     return id;
@@ -173,7 +173,6 @@ function fake({ gfx, hot, faces }: Fake) {
   window.clearTimeout = (id) => {
     if (!timers.delete(id as number)) ct(id);
   };
-  // Count GPU work. These numbers do not depend on machine speed
   const gpu = { calls: 0, tris: 0 };
   const picture = { drawn: true };
   const P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: number[]) => void>;
@@ -203,11 +202,14 @@ function fake({ gfx, hot, faces }: Fake) {
     queue.clear();
     for (const f of q) f(now);
   };
-  const FRAMES_PER_BROWSER_FRAME = 25;
+  const FRAMES_PER_BROWSER_FRAME = 100;
+  const upload = P.bufferSubData;
+  P.bufferSubData = function uploadWhenDrawn(...a: number[]) {
+    if (picture.drawn) upload.apply(this, a);
+  };
   window.rig = {
     gpu,
     seed,
-    // Real frames without a game frame. The dock mounts, then the canvas resizes, and a resize after the last game frame would leave it blank
     async settle() {
       for (let i = 0; i < 6; i++)
         await new Promise((r) => {
@@ -245,8 +247,8 @@ function fake({ gfx, hot, faces }: Fake) {
   };
 }
 
-// Load the game until it is ready. hot: {G, cam, step} to enter a match, or null for the main menu
-export async function open(page: Page, gfx: Graphics, hot: Scene | null = null) {
+export const MAIN_MENU = null;
+export async function open(page: Page, gfx: Graphics, hot: Scene | null = MAIN_MENU) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {

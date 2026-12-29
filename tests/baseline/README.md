@@ -5,8 +5,8 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 | Perintah | Yang diperiksa | Lama |
 |---|---|---|
 | `bun run baseline:sim` | State sim sama persis di 12 match | 3 detik |
-| `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 5 menit |
-| `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 5 menit |
+| `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 12 menit |
+| `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
 | `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame | 1 menit |
 
 `duel.txt` dan `balance.txt` adalah keluaran `bun run duel` dan `bun run balance`.
@@ -20,6 +20,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 
 - Butuh Node.js 22.18 atau lebih baru selain Bun. Pembulatan angka di Bun sedikit beda dari Chrome, jadi sim yang harus sama persis dijalankan dengan Node.
 - Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
+- `settle()` di `harness.ts` menunggu beberapa frame browser tanpa frame game. HUD bawah dipasang dulu, lalu ukuran kanvas berubah, dan perubahan setelah frame game terakhir akan mengosongkan kanvas.
 - `GAME_URL` mengarahkan uji ke build lain. `MAX_DIFF` mengatur bagian piksel yang boleh beda (bawaan 0,001), `THRESHOLD` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.
 - Tim pemain datang dari `team` pada state yang disuntikkan (`'america'` atau `'germany'`). Tanpa itu, game membaca `localStorage` kunci `wow.team`, lalu memakai Amerika.
 - Uji menyuntik state match lewat `window.claude.hot`. Build baru harus tetap mendukung `data` dan `snapshot`, dan memakai id elemen yang sama.

@@ -131,7 +131,7 @@
   },
   "tests/visual/harness.ts": {
     "local/no-comments": {
-      "count": 12
+      "count": 8
     }
   },
   "tests/visual/perf.ts": {

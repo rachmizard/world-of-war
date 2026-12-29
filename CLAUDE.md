@@ -41,7 +41,11 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 - `W`, `A`, `S`, `D` move the camera, so no order may use them. The browser must not react to touch during a match: `html` and `body` have `touch-action: none`, so a new element that scrolls needs `touch-pan-y`, and `input.ts` cancels `touchstart` outside buttons and `#menu`.
 - `app.slots` holds the squad id per card. A squad keeps its card and number key until it is lost. Squads being built show in the free cards, first to arrive first.
 - `status()` in `overlay.ts` says what a squad is doing, for its plate and its card. `say(…, bad)` marks a loss: red, larger, and shown longer. `letters` is where A, B and C are drawn: they dodge plates and panels, and a tap on one means the point.
-- Otomatis (`autoGraphics.ts`) walks one ladder: Tinggi, Sedang, Ringan, then lower resolutions on Ringan. It goes down when a tier stays under about 48 fps, but lowers the resolution only under 28 fps. If the lower steps bring no gain, the browser caps the frame rate (30 fps in a power-saving mode), so it goes back and stays. Smooth frames on a low step do not prove the next one, because 60 fps is the cap: a step up counts as proven only after 30 s of crowded fighting, and a failed one makes the next wait four times longer. `wow.auto` keeps a lower tier only after a failed step up or a minute of struggling, never after one short slow period.
+- Otomatis (`autoGraphics.ts`) walks one ladder: Tinggi, Sedang, Ringan, then lower resolutions on Ringan. It never climbs above `AUTO`, the first guess for the device.
+  - Down: a tier that stays under about 48 fps for 4 s, or under 28 fps for 1 s. The resolution goes down only under 28 fps.
+  - No gain: when Ringan is not faster than the tier it came from, the browser caps the frame rate (30 fps in a power-saving mode). The old tier comes back, and the cap is checked again after 2 minutes, then four times later each time.
+  - Up: after 30 s of smooth or evenly paced frames, and never in a crowded fight. 60 fps on Ringan proves nothing about Sedang, because the browser stops at 60. So a step up is proven only by 30 s of crowded fighting, and a failed one makes the next wait four times longer.
+  - `wow.auto` keeps a lower tier only after a failed step up or a minute of struggling, never after one short slow period. A step up that holds for 2 minutes replaces it.
 - Short names: `C` = `CFG`, `U` = `CFG.U`, `T` = `THREE`, `q` = active graphics tier, `V` = scratch vector.
 
 ### Code style
@@ -70,7 +74,7 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 
 - Sim or `CFG` change: run `bun run duel` and `bun run balance` before and after, in parallel (balance takes about 25 s), and compare. They print win-rate tables and have no pass/fail; `broken` (NaN or out-of-bounds units) must be `0`.
 - Refactor that must keep sim behaviour: `bun run baseline:sim` must report `Identical`. After an intended sim change, rerun it with `--update`, then retake the screenshots.
-- View change: run `bun run baseline:visual` (about 5 min; add `scenes -g "low tank"` for one scene, `controls` for controls). Setup and notes: `tests/baseline/README.md`.
+- View change: run `bun run baseline:visual` (about 12 min; add `scenes -g "low tank"` for one scene, `controls` for controls, `graphics.spec` for Otomatis). Setup and notes: `tests/baseline/README.md`.
 - **One browser test run at a time on the VPS**, across all agents and worktrees. It has 4 CPUs and no GPU, so Chrome draws WebGL on the CPU. Three parallel runs once pushed the load to 27 and slowed everything on the machine. Start every Playwright or `baseline:perf` run through the shared lock, in the background because it may wait its turn: `flock -o /tmp/wow-visual.lock bun run baseline:visual controls`. Never split a suite into parallel `playwright test` processes or raise `workers`. To save time, run only the scenes the change touches.
 - Any refactor of rendering: compare with `tests/baseline/`. Update its screenshots only for an intended change.
 
