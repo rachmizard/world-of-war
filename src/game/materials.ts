@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { TAU, clamp, hyp, lerp, ren, scene } from './core.ts';
+import { TAU, clamp, field, hyp, lerp, ren, scene } from './core.ts';
 
 // ===== GRAPHICS ENGINE =====
 // Graphics tiers. sq shadows, ao/fog sample counts, refl reflection scale, bloom level count
@@ -51,6 +51,10 @@ const QS = {
   },
 };
 const WY = -0.45;
+const { width, depth, halfWidth, halfDepth } = field;
+const groundReach = { x: halfWidth + 25, z: halfDepth + 31 };
+const glslFloat = (value: number) => value.toFixed(2);
+const SEA_SHARE = `sst(${glslFloat(halfDepth - 8)},${glslFloat(halfDepth - 2)},p.y)`;
 const SUN = new T.Vector3(-0.62, 0.6, -0.4).normalize();
 const SUNC = new T.Color(1, 0.9, 0.77);
 const smooth = (a: number, b: number, v: number) => {
@@ -410,10 +414,10 @@ function groundMat() {
         '#include <color_fragment>',
         `
       // p is the place in the scenery, which is turned around for Germany. Stamps stay in the world
-      vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+55.)/110.,(75.-p.y)/150.));vec4 st=vec4(0.);if(abs(sp.x)<30.&&abs(sp.y)<44.)st=texture2D(uStamp,vec2((sp.x+30.)/60.,(44.-sp.y)/88.));
+      vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+${glslFloat(groundReach.x)})/${glslFloat(2 * groundReach.x)},(${glslFloat(groundReach.z)}-p.y)/${glslFloat(2 * groundReach.z)}));vec4 st=vec4(0.);if(abs(sp.x)<${glslFloat(halfWidth)}&&abs(sp.y)<${glslFloat(halfDepth)})st=texture2D(uStamp,vec2((sp.x+${glslFloat(halfWidth)})/${glslFloat(width)},(${glslFloat(halfDepth)}-sp.y)/${glslFloat(depth)}));
       vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
       float n1=fb(p*.085),n2=fb(p*.37+9.),wd=vWP.y-(${WY.toFixed(2)});
-      float sd=sst(27.,35.,p.y+(n2-.5)*9.+(ds.a-.5)*2.);
+      float sd=sst(${glslFloat(halfDepth - 17)},${glslFloat(halfDepth - 9)},p.y+(n2-.5)*9.+(ds.a-.5)*2.);
       float rd=sst(.34,.62,mk.r*(.72+.5*n2)+(dd.a-dg.a)*.24+sst(.66,.8,n1)*.35);
       vec3 gr=mix(vec3(.052,.088,.024),vec3(.125,.165,.048),n1);gr=mix(gr,vec3(.20,.19,.085),sst(.52,.8,n2)*.6);gr*=mix(.45,1.35,dg.a);
       vec3 di=mix(vec3(.150,.092,.045),vec3(.330,.225,.125),d2.a*.5+n2*.5)*mix(.5,1.3,dd.a);
@@ -435,7 +439,7 @@ function groundMat() {
         '#include <aomap_fragment>',
         `${LIT}
       { float oc=(1.-mk.b)*mix(.5,1.,dt.a);reflectedLight.indirectDiffuse*=oc;reflectedLight.indirectSpecular*=oc;reflectedLight.directDiffuse*=mix(1.,oc,.35);
-        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,sst(36.,42.,p.y));} }`,
+        if(wd<0.){float c=caus(p*1.35,uT)*exp(wd*.75)*sst(0.,-.10,wd);reflectedLight.directDiffuse+=directLight.color*RECIPROCAL_PI*mix(diffuseColor.rgb,vec3(.30,.42,.36),.5)*c*mix(.25,1.05,${SEA_SHARE});} }`,
       );
   };
   m.customProgramCacheKey = () => 'ground';
@@ -479,7 +483,7 @@ const waterMat = new T.ShaderMaterial({
   vertexShader:
     'attribute float dep;varying float vD;varying vec3 vWP;varying vec4 vR;uniform mat4 uRM;void main(){vD=dep;vWP=position;vR=uRM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
   fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray uDet;uniform sampler2D uRefl;uniform float uT,uRon,uTurn;uniform vec3 uSunC;varying float vD;varying vec3 vWP;varying vec4 vR;${NOISE}${SKYF}
-  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz*uTurn;float sea=sst(36.,42.,p.y);
+  void main(){ if(vD<=0.)discard;vec2 p=vWP.xz*uTurn;float sea=${SEA_SHARE};
     vec2 a=texture(uDet,vec3(p*.10+vec2(uT*.018,-uT*.03),8.)).rg*2.-1.,b=texture(uDet,vec3(p*.27+vec2(-uT*.035,-uT*.022),8.)).rg*2.-1.,c=texture(uDet,vec3(p*.8+uT*.05,8.)).rg*2.-1.;
     vec2 w=(a*.55+b*.5+c*.25)*mix(.16,.62,sea);vec3 N=normalize(vec3(w.x*uTurn,1.,w.y*uTurn)),V=normalize(cameraPosition-vWP),R=reflect(-V,N);R.y=abs(R.y);
     float F=.10+.90*pow(1.-max(dot(N,V),0.),4.);F=mix(max(F,.34),F*.72,sea);
@@ -528,13 +532,18 @@ partM.frustumCulled = false;
 partM.renderOrder = 5;
 
 // --- dynamic stamps on the ground: blast scorch (R) and tank tracks (G) ---
-const stampRT = new T.WebGLRenderTarget(720, 1056, {
-  depthBuffer: false,
-  minFilter: T.LinearFilter,
-  magFilter: T.LinearFilter,
-});
+const STAMP_PIXELS_PER_METRE = 12;
+const stampRT = new T.WebGLRenderTarget(
+  width * STAMP_PIXELS_PER_METRE,
+  depth * STAMP_PIXELS_PER_METRE,
+  {
+    depthBuffer: false,
+    minFilter: T.LinearFilter,
+    magFilter: T.LinearFilter,
+  },
+);
 const stampS = new T.Scene();
-const stampC = new T.OrthographicCamera(-30, 30, 44, -44, -1, 1);
+const stampC = new T.OrthographicCamera(-halfWidth, halfWidth, halfDepth, -halfDepth, -1, 1);
 const stampQ: number[][] = [];
 UU.uStamp.value = stampRT.texture;
 const stampM = Array.from({ length: 10 }, () => {
@@ -593,6 +602,8 @@ function stampRun() {
 
 export {
   smooth,
+  groundReach,
+  glslFloat,
   WY,
   UU,
   groundMat,

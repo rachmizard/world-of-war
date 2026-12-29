@@ -2,11 +2,13 @@ import * as T from 'three';
 import { createRoot } from '@react-three/fiber';
 import { CFG, Sim } from '../sim.ts';
 import type { Kind } from '../sim.ts';
+import { FIRST_MAP } from '../maps.ts';
 import type { Tier } from './state.ts';
 
 const $ = <E extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as E;
 const C = CFG;
 const { U } = C;
+const field = Sim.field(FIRST_MAP);
 const SC = ['#4aa8ff', '#ff5b3a'];
 const SD = ['#1d5fa8', '#b0301a'];
 const KS: Kind[] = ['inf', 'mg', 'tank'];
@@ -43,7 +45,7 @@ try {
 }
 const scene = new T.Scene();
 const cam3 = new T.PerspectiveCamera(50, 1, 4, 430);
-const cam = { x: 0, z: 20, h: 44 };
+const cam = { x: 0, z: field.headquarters[0].z - 17, h: 44 };
 // React Three Fiber root on the existing canvas. `legacy` turns colour management off: colours are written in linear light, or converted by hand where they are hex.
 // The camera and frame loop stay ours: look() moves the camera, src/scene/Scene.tsx advances the loop
 Object.assign(cam3, { manual: true });
@@ -83,6 +85,7 @@ export {
   stageState,
   AUTO,
   C,
+  field,
   rr,
   U,
   sun,

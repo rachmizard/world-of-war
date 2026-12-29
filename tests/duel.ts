@@ -1,3 +1,4 @@
+import { FIRST_MAP } from '../src/maps.ts';
 import { Sim, type Kind, type Match, type Side, type Unit } from '../src/sim.ts';
 
 function duel(name: string, setup: (G: Match) => void, N = 40) {
@@ -36,7 +37,9 @@ const put = (G: Match, s: Side, k: Kind, x: number, z: number, f?: Partial<Unit>
   return u;
 };
 const slot = (x: number, z: number) =>
-  Sim.SLOT.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+  Sim.field(FIRST_MAP).slots.reduce((a, b) =>
+    Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
+  );
 const cov = (G: Match, s: Side, k: Kind, x: number, z: number, f?: Partial<Unit>) => {
   const q = slot(x, z);
   return put(G, s, k, q.x, q.z, { cov: q.id, a: Math.atan2(-q.nx, -q.nz), ...f });

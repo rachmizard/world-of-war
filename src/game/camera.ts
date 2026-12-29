@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { $, V, cam, cam3, clamp, lerp, ren, stageState, sun } from './core.ts';
+import { $, V, cam, cam3, clamp, field, lerp, ren, stageState, sun } from './core.ts';
 import { app } from './state.ts';
 import { SUN } from './materials.ts';
 import { hAt } from './world.ts';
@@ -87,8 +87,8 @@ function look() {
     return;
   }
   cam.h = clamp(cam.h, HMIN, HMAX);
-  cam.x = clamp(cam.x, -26, 26);
-  cam.z = clamp(cam.z, -38, 38);
+  cam.x = clamp(cam.x, 4 - field.halfWidth, field.halfWidth - 4);
+  cam.z = clamp(cam.z, 6 - field.halfDepth, field.halfDepth - 6);
   const j = app.shake * 0.5;
   const a = j2();
   const b = j2();

@@ -103,7 +103,7 @@ Stages: crate, half built, open with the flag up, locked with the flag down, smo
 
 ## Constraints
 
-- The size 60 × 88 is fixed in several places outside `CFG`, for example the fog of war canvas and shader. Map data must move out of the global `CFG` so that more maps can follow.
+- Map data lives in `src/maps.ts`, and the sim and the view read sizes from it (#45), so that more maps can follow.
 - The state shape changes, so `G.v` goes up. Screenshots and balance baselines are retaken.
 - The balance tests must cover all three modes, with the computer in both roles.
 - Equal bots finished the prototype in about 5 minutes on average, because the leading side sweeps the map. An even Territory match must last at least 10 minutes at the median. The first remedy to try is a pause of 45 seconds before the next sector opens.

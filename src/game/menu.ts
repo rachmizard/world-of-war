@@ -1,6 +1,6 @@
 import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
-import { AUTO, cam, ren } from './core.ts';
+import { AUTO, cam, field, ren } from './core.ts';
 import { app, store, ui } from './state.ts';
 import type { Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
@@ -73,7 +73,7 @@ function clearView() {
 function begin(g: boolean) {
   clearView();
   stopFilm();
-  app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, g);
+  app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, g, field.id);
   app.sel.clear();
   Object.assign(app, {
     aim: '',
@@ -91,7 +91,7 @@ function begin(g: boolean) {
   play();
   wake();
   cam.x = 0;
-  cam.z = 24;
+  cam.z = field.headquarters[0].z - 13;
   cam.h = 42;
   ui.setState({ msgs: [], guide: null });
   if (g) showGuide();
