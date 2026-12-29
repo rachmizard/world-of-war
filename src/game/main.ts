@@ -1,10 +1,10 @@
 import type { Diff, Match } from '../sim.ts';
-import { AUTO, cam } from './core.ts';
+import { cam } from './core.ts';
 import { setTeam } from './world.ts';
-import { app, store } from './state.ts';
-import type { Team, Tier } from './state.ts';
-import { setQ } from './pipeline.ts';
+import { app } from './state.ts';
+import type { Team } from './state.ts';
 import { ov, size } from './camera.ts';
+import { startGraphics } from './autoGraphics.ts';
 import { showGuide } from './tutorial.ts';
 import { demo, pause, play } from './menu.ts';
 import { mountUi } from '../ui/App.tsx';
@@ -12,8 +12,7 @@ import { mountScene } from '../scene/Scene.tsx';
 
 const roV = new ResizeObserver(size);
 roV.observe(ov);
-setQ(app.gset === 'auto' ? store.get<Tier>('auto') || AUTO : app.gset);
-size();
+startGraphics();
 // State storage owned by Claude Artifacts. The visual tests also use it to inject a match
 interface Save {
   G: Match;

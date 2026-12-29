@@ -365,4 +365,4 @@ function overlay(now: number, dt: number) {
   }
 }
 
-export { STAT, letters, overlay, status };
+export { STAT, busy, letters, overlay, status };

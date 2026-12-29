@@ -170,8 +170,6 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   last: number;
   shake: number;
   qual: number;
-  slow: number;
-  warm: number;
 }
 const app = {
   G: null!,
@@ -192,8 +190,6 @@ const app = {
   last: 0,
   shake: 0,
   qual: 1,
-  slow: 1 / 50,
-  warm: 0, // main loop
 } as unknown as App;
 for (const k of LIVE)
   Object.defineProperty(app, k, {

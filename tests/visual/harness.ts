@@ -30,8 +30,9 @@ interface Face {
   weight: string;
   data: string;
 }
+export type Graphics = Tier | 'auto';
 interface Fake {
-  gfx: Tier;
+  gfx: Graphics;
   hot: object | null;
   faces: Face[];
 }
@@ -39,6 +40,7 @@ interface Rig {
   gpu: { calls: number; tris: number };
   seed(n: number): void;
   run(n: number, ms: number): Promise<void>;
+  runUndrawn(seconds: number, frameMs: number): Promise<void>;
   settle(): Promise<void>;
   snap?: () => Snap;
 }
@@ -173,6 +175,7 @@ function fake({ gfx, hot, faces }: Fake) {
   };
   // Count GPU work. These numbers do not depend on machine speed
   const gpu = { calls: 0, tris: 0 };
+  const picture = { drawn: true };
   const P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: number[]) => void>;
   for (const [k, n, i] of [
     ['drawArrays', 2, -1],
@@ -183,10 +186,24 @@ function fake({ gfx, hot, faces }: Fake) {
     const o = P[k];
     P[k] = function counted(...a: number[]) {
       gpu.calls++;
+      if (!picture.drawn) return undefined;
       if (a[0] === 4) gpu.tris += (a[n] / 3) * (i < 0 ? 1 : a[i]);
       return o.apply(this, a);
     };
   }
+  const gameFrame = (ms: number) => {
+    now += ms;
+    seed(++frame);
+    for (const [id, t] of [...timers])
+      if (t.at <= now) {
+        timers.delete(id);
+        t.f();
+      }
+    const q = [...queue.values()];
+    queue.clear();
+    for (const f of q) f(now);
+  };
+  const FRAMES_PER_BROWSER_FRAME = 25;
   window.rig = {
     gpu,
     seed,
@@ -199,20 +216,23 @@ function fake({ gfx, hot, faces }: Fake) {
     },
     async run(n: number, ms: number) {
       for (let i = 0; i < n; i++) {
-        now += ms;
-        seed(++frame);
-        for (const [id, t] of [...timers])
-          if (t.at <= now) {
-            timers.delete(id);
-            t.f();
-          }
-        const q = [...queue.values()];
-        queue.clear();
-        for (const f of q) f(now);
+        gameFrame(ms);
         await new Promise((r) => {
           raf(() => raf(r));
         });
       }
+    },
+    async runUndrawn(seconds: number, frameMs: number) {
+      picture.drawn = false;
+      const frames = Math.round((seconds * 1000) / frameMs);
+      for (let i = 1; i <= frames; i++) {
+        gameFrame(frameMs);
+        if (i % FRAMES_PER_BROWSER_FRAME === 0 || i === frames)
+          await new Promise((r) => {
+            raf(r);
+          });
+      }
+      picture.drawn = true;
     },
   };
   window.claude = {
@@ -226,7 +246,7 @@ function fake({ gfx, hot, faces }: Fake) {
 }
 
 // Load the game until it is ready. hot: {G, cam, step} to enter a match, or null for the main menu
-export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
+export async function open(page: Page, gfx: Graphics, hot: Scene | null = null) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -261,5 +281,7 @@ export async function open(page: Page, gfx: Tier, hot: Scene | null = null) {
 }
 export const run = (page: Page, n: number) =>
   page.evaluate(([frames, ms]) => window.rig.run(frames, ms), [n, FRAME]);
+export const runUndrawn = (page: Page, seconds: number, frameMs: number) =>
+  page.evaluate(([time, ms]) => window.rig.runUndrawn(time, ms), [seconds, frameMs]);
 export const snap = (page: Page): Promise<Snap> =>
   page.evaluate(() => JSON.parse(JSON.stringify(window.rig.snap!())));

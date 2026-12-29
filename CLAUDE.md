@@ -35,12 +35,13 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
 
 ### Modules in `src/game/`
 
-- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `soldier` → `tank` → `fx` → `camera` → `film` → `steps` → `overlay` → `hud` → `tutorial` → `input` → `menu` → `loop` → `src/ui`, `src/scene` → `main`. A module imports only from modules before it, because much of the code runs at load.
+- Imports go one way, with no cycles: `state` → `core` → `materials` → `world` → `pipeline` → `audio` → `soldier` → `tank` → `fx` → `camera` → `film` → `steps` → `overlay` → `autoGraphics` → `hud` → `tutorial` → `input` → `menu` → `loop` → `src/ui`, `src/scene` → `main`. A module imports only from modules before it, because much of the code runs at load.
 - State that several modules write lives in `app` (`state.ts`): `app.G`, `app.mode`, `app.sel` and so on. An imported `let` is read-only, so add a field to `app` or export a setter (`resize`, `clearStamps`). `app.mode`, `team`, `diff`, `muted`, `gset`, `tier` and `fps` are backed by the `ui` store: assigning one re-renders React.
 - `app.touch` follows the last pointer used. A mouse and a finger have separate handlers in `input.ts`: left selects and right orders with a mouse, one tap does both by touch. Instructions that name the gesture are a `Txt` pair (`['Klik …', 'Ketuk …']`), and shortcut hints (`Cap.tsx`) show only for a mouse.
 - `W`, `A`, `S`, `D` move the camera, so no order may use them. The browser must not react to touch during a match: `html` and `body` have `touch-action: none`, so a new element that scrolls needs `touch-pan-y`, and `input.ts` cancels `touchstart` outside buttons and `#menu`.
 - `app.slots` holds the squad id per card. A squad keeps its card and number key until it is lost. Squads being built show in the free cards, first to arrive first.
 - `status()` in `overlay.ts` says what a squad is doing, for its plate and its card. `say(…, bad)` marks a loss: red, larger, and shown longer. `letters` is where A, B and C are drawn: they dodge plates and panels, and a tap on one means the point.
+- Otomatis (`autoGraphics.ts`) walks one ladder: Tinggi, Sedang, Ringan, then lower resolutions on Ringan. It goes down when a tier stays under about 48 fps, but lowers the resolution only under 28 fps. If the lower steps bring no gain, the browser caps the frame rate (30 fps in a power-saving mode), so it goes back and stays. Smooth frames on a low step do not prove the next one, because 60 fps is the cap: a step up counts as proven only after 30 s of crowded fighting, and a failed one makes the next wait four times longer. `wow.auto` keeps a lower tier only after a failed step up or a minute of struggling, never after one short slow period.
 - Short names: `C` = `CFG`, `U` = `CFG.U`, `T` = `THREE`, `q` = active graphics tier, `V` = scratch vector.
 
 ### Code style
