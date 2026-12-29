@@ -1,5 +1,5 @@
 import type { Pos, Unit } from '../sim.ts';
-import { C, cam, clamp, hyp } from './core.ts';
+import { cam, clamp, field, hyp } from './core.ts';
 import { app, ui } from './state.ts';
 import { tone, wake } from './audio.ts';
 import { float, view, vis } from './fx.ts';
@@ -45,7 +45,7 @@ function under(x: number, y: number) {
 // What is meant at x, y: a point by its letter, else a squad and the ground
 function aimAt(x: number, y: number) {
   const i = letters.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
-  return i < 0 ? { p: ground(x, y), hit: under(x, y) } : { p: C.points[i] as Pos, hit: null };
+  return i < 0 ? { p: ground(x, y), hit: under(x, y) } : { p: field.points[i] as Pos, hit: null };
 }
 // A double click selects every squad of that kind
 function choose(u: Unit) {
@@ -255,7 +255,7 @@ document.documentElement.addEventListener('pointerleave', still);
 // --- keyboard ---
 // W, A, S, D and the arrows move the camera (loop.ts), so no order may use them. Z, X, C: points A, B, C
 const keys = new Set<string>();
-const POINT = 'zxc';
+const POINT_KEYS = 'zxc'.slice(0, field.points.length);
 const KEY: Record<string, () => void> = {
   e: aimGo,
   f: stop,
@@ -272,7 +272,7 @@ window.addEventListener('keydown', (e) => {
   if (app.mode !== 'play' || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
-  const i = POINT.indexOf(k); // e.code, because Shift+1 types "!"
+  const i = POINT_KEYS.indexOf(k); // e.code, because Shift+1 types "!"
   if (n) {
     e.preventDefault();
     if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n);
@@ -288,7 +288,7 @@ window.addEventListener('keydown', (e) => {
     if ((e.target as Element).closest?.('button')) return;
     e.preventDefault();
   } // Space presses a focused button
-  if (i >= 0) order(C.points[i], null, app.aim === 'go');
+  if (i >= 0) order(field.points[i], null, app.aim === 'go');
   else if (Object.hasOwn(KEY, k)) KEY[k]();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));

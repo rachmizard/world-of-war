@@ -1,6 +1,6 @@
 import { Sim } from '../sim.ts';
 import type { Unit } from '../sim.ts';
-import { C, FREE, MARK, SC, SD, TAU, U, calm, clamp, hyp, mark } from './core.ts';
+import { C, FREE, MARK, SC, SD, TAU, U, calm, clamp, field, hyp, mark } from './core.ts';
 import { app } from './state.ts';
 import type { Stat } from './state.ts';
 import { floats, view, vis } from './fx.ts';
@@ -91,7 +91,7 @@ function place() {
   });
   const hides = (x: number, y: number, m = 0) =>
     plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
-  C.points.forEach((p, i) => {
+  field.points.forEach((p, i) => {
     const [x0, y0] = scr(p.x, 8.4, p.z);
     if (y0 < -40 || x0 < -40 || x0 > vw + 40) {
       letters[i] = null;
@@ -134,7 +134,7 @@ function overlay(now: number, dt: number) {
   g2.lineJoin = 'round';
   const my = app.G.units.filter((u) => app.sel.has(u.id));
   const foot = my.some((u) => u.k !== 'tank');
-  C.points.forEach((p, i) => {
+  field.points.forEach((p, i) => {
     const q = app.G.pt[i];
     const c = q.own < 0 ? '#ffffff' : SC[q.own];
     ring(p.x, p.z, C.capR);
@@ -159,7 +159,7 @@ function overlay(now: number, dt: number) {
   });
   // Shields mark cover only where they help: around a selected squad, where it is going, and near the mouse
   if (foot)
-    for (const s of Sim.SLOT) {
+    for (const s of field.slots) {
       if (s.nz < -0.2) continue;
       const [x, y] = scr(s.x, 0, s.z);
       if (x < 0 || y < 0 || x > vw || y > vh) continue;
@@ -312,7 +312,7 @@ function overlay(now: number, dt: number) {
     g2.font = '700 17px "Saira Semi Condensed",Arial';
     g2.textAlign = 'center';
     g2.fillStyle = '#fff';
-    g2.fillText(C.points[i].n, x, y + 6);
+    g2.fillText(field.points[i].n, x, y + 6);
   });
   for (let i = floats.length; i--;) {
     const f = floats[i];

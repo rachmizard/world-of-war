@@ -4,7 +4,8 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 
 | Perintah | Yang diperiksa | Lama |
 |---|---|---|
-| `bun run baseline:sim` | State sim sama persis di 12 match | 3 detik |
+| `bun run baseline:sim` | `CFG`, data peta, dan state sim sama persis di 12 match | 3 detik |
+| `bun run test:sim` | Aturan sim di peta kedua yang lebih panjang | 3 detik |
 | `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 12 menit |
 | `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
 | `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame | 1 menit |

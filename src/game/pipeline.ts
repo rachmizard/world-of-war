@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { V, cam3, ren, scene, sun } from './core.ts';
+import { V, cam3, field, ren, scene, sun } from './core.ts';
 import { app } from './state.ts';
 import type { Tier } from './state.ts';
-import { NOISE, QS, SST, UU, WY, mats, skyM, stampRun } from './materials.ts';
+import { NOISE, QS, SST, UU, WY, glslFloat, mats, skyM, stampRun } from './materials.ts';
 import { fogT, grassI, groundM, waterM } from './world.ts';
 
 // --- post-processing ---
@@ -49,6 +49,7 @@ const PU: Record<string, T.IUniform> = {
   uFx: { value: 0 },
   uTurn: UU.uTurn,
 };
+const { width, depth, halfWidth, halfDepth } = field;
 const WPOS =
   'uniform sampler2D tD;uniform mat4 uIVP;uniform vec3 uCam;vec3 wpos(vec2 u,float d){vec4 q=uIVP*vec4(vec3(u,d)*2.-1.,1.);return q.xyz/q.w;}\n';
 // screen AO + volumetric fog with light shafts, half resolution
@@ -63,7 +64,7 @@ void main(){float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float D=distance(P,uC
     ao=clamp(1.-o*1.55/float(NA),0.,1.);}
   #endif
   vec3 dir=(P-uCam)/D;float t0=max((uCam.y-10.)/max(-dir.y,.05),0.),t1=min(D,230.),ds=max(t1-t0,0.)/float(NV),T=1.,sc=0.;
-  for(int i=0;i<NV;i++){vec3 q=uCam+dir*(t0+(float(i)+j)*ds);float e=1.+sst(26.,50.,abs(q.x))*2.2+sst(-38.,-70.,q.z*uTurn)*2.6;
+  for(int i=0;i<NV;i++){vec3 q=uCam+dir*(t0+(float(i)+j)*ds);float e=1.+sst(${glslFloat(halfWidth - 4)},${glslFloat(halfWidth + 20)},abs(q.x))*2.2+sst(${glslFloat(6 - halfDepth)},${glslFloat(-halfDepth - 26)},q.z*uTurn)*2.6;
     float dn=.0094*e*exp(-max(q.y,0.)*.24)*(.25+1.6*sst(.3,.8,vn(q.xz*.085+vec2(uT*.09,uT*.04))*.7+vn(q.xz*.24-uT*.06+q.y*.3)*.3));
     vec4 s=uSM*vec4(q,1.);float v=1.;if(all(greaterThan(s.xy,vec2(0.)))&&all(lessThan(s.xy,vec2(1.))))v=step(s.z-.002,unpackRGBAToDepth(texture2D(tSh,s.xy)));
     float a=1.-exp(-dn*ds);sc+=T*a*v;T*=1.-a;}
@@ -96,8 +97,8 @@ vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566
 void main(){vec3 c=texture2D(tS,vUv).rgb;float d=texture2D(tD,vUv).r;vec3 P=wpos(vUv,d);float l=dot(c,vec3(.3,.6,.1));
   vec3 fA=vec3(.54,.60,.66),fS=uSunC*vec3(.56,.56,.55);
   if(uAOn>.5){vec4 a=texture2D(tA,vUv);c*=mix(mix(a.r*a.r,1.,.12),1.,clamp(l*.55,0.,.8));c=c*(1.-a.g)+fA*a.g*.62+fS*a.b*.62;}
-  else{float D=distance(P,uCam),f=(1.-exp(-D*.0035))*exp(-max(P.y,0.)*.12);f=clamp(f+sst(26.,60.,abs(P.x))*.22+sst(-38.,-80.,P.z*uTurn)*.35,0.,.8);c=mix(c,fA*.5+fS*.35,f);}
-  if(uFow>.5){vec2 u=vec2((P.x+30.)/60.,(44.-P.z)/88.);float w=texture2D(tF,clamp(u,.01,.99)).r;float g=dot(c,vec3(.3,.6,.1));c=mix(c,mix(vec3(g),c,.45)*vec3(.37,.43,.51),w*.85);}
+  else{float D=distance(P,uCam),f=(1.-exp(-D*.0035))*exp(-max(P.y,0.)*.12);f=clamp(f+sst(${glslFloat(halfWidth - 4)},${glslFloat(halfWidth + 30)},abs(P.x))*.22+sst(${glslFloat(6 - halfDepth)},${glslFloat(-halfDepth - 36)},P.z*uTurn)*.35,0.,.8);c=mix(c,fA*.5+fS*.35,f);}
+  if(uFow>.5){vec2 u=vec2((P.x+${glslFloat(halfWidth)})/${glslFloat(width)},(${glslFloat(halfDepth)}-P.z)/${glslFloat(depth)});float w=texture2D(tF,clamp(u,.01,.99)).r;float g=dot(c,vec3(.3,.6,.1));c=mix(c,mix(vec3(g),c,.45)*vec3(.37,.43,.51),w*.85);}
   c+=texture2D(tB,vUv).rgb*.17*uBl;
   c=aces(c*1.28);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.09);c=mix(c,c*c*(3.-2.*c),.25);c*=mix(vec3(.93,.99,1.07),vec3(1.,1.,.98),sst(.05,.5,dot(c,vec3(.33))));
   vec2 q=vUv-.5;c*=1.-dot(q,q)*.42;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));

@@ -493,7 +493,7 @@ test('letters are targets', async ({ page }) => {
   await page.click('#b1');
   await run(page, 3);
   await page.keyboard.press('1');
-  for (const p of C.points) {
+  for (const p of Sim.field(G.map).points) {
     const [x, y] = await page.evaluate(
       (n) => (window as unknown as { at: Record<string, number[]> }).at[n],
       p.n,

@@ -1,7 +1,7 @@
 {
   "src/game/audio.ts": {
     "local/no-comments": {
-      "count": 17
+      "count": 16
     }
   },
   "src/game/camera.ts": {
@@ -16,12 +16,12 @@
   },
   "src/game/fx.ts": {
     "local/no-comments": {
-      "count": 17
+      "count": 16
     }
   },
   "src/game/hud.ts": {
     "local/no-comments": {
-      "count": 17
+      "count": 16
     }
   },
   "src/game/input.ts": {
@@ -86,7 +86,7 @@
   },
   "src/game/world.ts": {
     "local/no-comments": {
-      "count": 67
+      "count": 63
     }
   },
   "src/scene/Scene.tsx": {
@@ -96,7 +96,7 @@
   },
   "src/sim.ts": {
     "local/no-comments": {
-      "count": 22
+      "count": 15
     }
   },
   "src/ui/Cap.tsx": {
