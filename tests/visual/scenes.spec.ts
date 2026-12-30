@@ -57,12 +57,31 @@ async function finish(page: Page, scene: Scene) {
   await run(page, 8);
   await expect(page.locator('#front')).toBeVisible();
 }
+const PHONES_UPRIGHT = [
+  [390, 664],
+  [402, 680],
+  [430, 740],
+];
+const PHONES_SIDEWAYS = [
+  [667, 331],
+  [740, 320],
+  [844, 340],
+  [874, 350],
+  [932, 380],
+];
+async function fitsEveryPhone(page: Page, phones: number[][]) {
+  for (const [width, height] of phones) {
+    await page.setViewportSize({ width, height });
+    await fitsTheScreen(page);
+  }
+}
 async function fitsTheScreen(page: Page) {
+  const size = page.viewportSize()!;
   const { overflowX, overflowY } = await page.locator('#menu').evaluate((menu) => ({
     overflowX: menu.scrollWidth - menu.clientWidth,
     overflowY: menu.scrollHeight - menu.clientHeight,
   }));
-  expect([overflowX, overflowY]).toEqual([0, 0]);
+  expect([overflowX, overflowY], `${size.width} x ${size.height}`).toEqual([0, 0]);
   for (const id of ['#mt', '#ms', '#front', '#b1', '#b3'])
     await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
 }
@@ -136,7 +155,7 @@ for (const team of ['america', 'germany'] as const)
 const MENU_STATIONS: [string, string[]][] = [
   ['title', []],
   ['root', ['#b1']],
-  ['setup', ['#b1', '#b1']],
+  ['setup', ['#b1', '#b1', '#b1']],
   ['aside', ['#b1', '#b2']],
 ];
 const SECONDS_UNTIL_CAMERA_ARRIVES = 3;
@@ -155,7 +174,8 @@ for (const team of ['america', 'germany'] as const)
 const MENU_SCREENS: [string, string[]][] = [
   ['title', []],
   ['main', ['#b1']],
-  ['setup', ['#b1', '#b1']],
+  ['operation', ['#b1', '#b1']],
+  ['setup', ['#b1', '#b1', '#b1']],
   ['manual', ['#b1', '#b2']],
   ['settings', ['#b1', '#b3']],
   ['credits', ['#b1', '#b4']],
@@ -176,7 +196,7 @@ test.describe('UI', () => {
   test('guide', async ({ page }) => {
     await open(page, 'low');
     await page.evaluate(() => window.rig.seed(77));
-    for (let i = 0; i < 3; i++) await page.click('#b1');
+    for (let i = 0; i < 4; i++) await page.click('#b1');
     await run(page, 4);
     await shot(page, 'ui-guide');
   });
@@ -235,7 +255,9 @@ test.describe('UI', () => {
     ]);
   });
   test('play again starts the same mode, difficulty and team', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('wow.battleMode', '"territory"'));
     await finish(page, { ...LOST, team: 'germany' });
+    const battleMode = () => page.evaluate(() => localStorage.getItem('wow.battleMode'));
     await run(page, 24);
     await page.click('#b1');
     await run(page, 2);
@@ -243,6 +265,7 @@ test.describe('UI', () => {
     expect(G.over).toBeNull();
     expect(G.t).toBeLessThan(1);
     expect([G.diff, G.map, team]).toEqual([LOST.G.diff, LOST.G.map, 'germany']);
+    expect(await battleMode()).toBe('"territory"');
     expect(G.front).toEqual([{ t: 0, own: [0, 0, -1, 1, 1] }]);
     await expect(page.locator('#mt')).toBeHidden();
     await expect(page.locator('#clock')).toContainText('tersisa');
@@ -267,6 +290,7 @@ test.describe('phone held sideways', () => {
       await finish(page, scene);
       await shot(page, `sideways-result-${name}`);
       await fitsTheScreen(page);
+      await fitsEveryPhone(page, PHONES_SIDEWAYS);
     });
   test('sideways match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
@@ -282,6 +306,8 @@ test.describe('phone held sideways', () => {
     await page.tap('#b1');
     await shot(page, 'sideways-menu');
     await page.tap('#b1');
+    await shot(page, 'sideways-operation');
+    await page.tap('#b1');
     await shot(page, 'sideways-setup');
   });
 });
@@ -292,6 +318,7 @@ test.describe('phone', () => {
       await finish(page, scene);
       await shot(page, `phone-result-${name}`);
       await fitsTheScreen(page);
+      await fitsEveryPhone(page, PHONES_UPRIGHT);
     });
   test('match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
@@ -306,6 +333,8 @@ test.describe('phone', () => {
     await page.addStyleTag({ content: ONLYUI });
     await page.tap('#b1');
     await shot(page, 'phone-menu');
+    await page.tap('#b1');
+    await shot(page, 'phone-operation');
     await page.tap('#b1');
     await shot(page, 'phone-setup');
   });

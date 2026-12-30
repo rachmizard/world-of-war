@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FREE, MARK, SD, field, mark } from '../../game/core.ts';
 import { sandEdge } from '../../game/materials.ts';
 import type { Team } from '../../game/state.ts';
@@ -51,83 +52,96 @@ function Shore({ atBottom }: { atBottom: boolean }) {
   );
 }
 
+interface MapDrawingProps {
+  team: Team;
+  className: string;
+  children?: ReactNode;
+}
+function MapDrawing({ team, className, children }: MapDrawingProps) {
+  return (
+    <svg
+      viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
+      className={className}
+      role="img"
+      aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai."
+    >
+      <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
+      <g
+        transform={team === 'america' ? undefined : 'rotate(180)'}
+        fill="none"
+        stroke="#cbb98a"
+        strokeWidth="3.6"
+      >
+        {field.roads.map(outline).map((road) => (
+          <path key={road} d={road} />
+        ))}
+      </g>
+      <Shore atBottom={team === 'america'} />
+      {field.obstacles.map(({ x, z, w, d }) => (
+        <rect key={`${x},${z}`} x={x - w} y={z - d} width={w * 2} height={d * 2} fill="#4b4f38" />
+      ))}
+      {field.cover.map(([x, z, angle]) => (
+        <path
+          key={`${x},${z}`}
+          d="M-2.6 0H2.6"
+          stroke="#5b4a30"
+          strokeWidth="1.1"
+          transform={`translate(${x} ${z}) rotate(${(angle * 180) / Math.PI})`}
+        />
+      ))}
+      <path
+        d="M0 -9V-34M-4.4 -29L0 -34.6L4.4 -29"
+        fill="none"
+        stroke={SD[0]}
+        strokeWidth="2.4"
+        transform={`translate(${mine.x} ${mine.z})`}
+      />
+      {borders.map((z) => (
+        <path
+          key={z}
+          d={`M${-halfWidth} ${z}H${halfWidth}`}
+          stroke="#1e2216"
+          strokeWidth=".7"
+          strokeDasharray="2.4 1.8"
+        />
+      ))}
+      {field.strongpoints.map(({ x, z }, i) => {
+        const { own } = START.pt[i];
+        return (
+          <path
+            key={`${x},${z}`}
+            d={MARK[mark(own)]}
+            fill={own < 0 ? FREE : SD[own]}
+            stroke="#fff"
+            strokeWidth="2.5"
+            transform={`translate(${x - 3.5} ${z - 3.5}) scale(.22)`}
+          />
+        );
+      })}
+      <g transform={`translate(${mine.x - 3.5} ${mine.z - 6}) scale(.22)`}>
+        <path d={MARK[0]} fill={SD[0]} stroke="#fff" strokeWidth="3" />
+      </g>
+      <g transform={`translate(${enemy.x - 3.5} ${enemy.z - 1}) scale(.22)`}>
+        <path d={MARK[1]} fill={SD[1]} stroke="#fff" strokeWidth="3" />
+      </g>
+      {children}
+    </svg>
+  );
+}
+
 function SectorMap({ team }: { team: Team }) {
   return (
     <figure className="pointer-events-none fixed right-[4vw] bottom-10 hidden w-[min(210px,26vh)] rotate-[2.6deg] animate-deal bg-[#e4deC6] p-2.5 text-print shadow-[0_18px_36px_-6px_#000a] full:block">
-      <svg
-        viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
-        className="block w-full"
-        role="img"
-        aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai."
-      >
-        <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
-        <g
-          transform={team === 'america' ? undefined : 'rotate(180)'}
-          fill="none"
-          stroke="#cbb98a"
-          strokeWidth="3.6"
-        >
-          {field.roads.map(outline).map((road) => (
-            <path key={road} d={road} />
-          ))}
-        </g>
-        <Shore atBottom={team === 'america'} />
-        {field.obstacles.map(({ x, z, w, d }) => (
-          <rect key={`${x},${z}`} x={x - w} y={z - d} width={w * 2} height={d * 2} fill="#4b4f38" />
-        ))}
-        {field.cover.map(([x, z, angle]) => (
-          <path
-            key={`${x},${z}`}
-            d="M-2.6 0H2.6"
-            stroke="#5b4a30"
-            strokeWidth="1.1"
-            transform={`translate(${x} ${z}) rotate(${(angle * 180) / Math.PI})`}
-          />
-        ))}
-        <path
-          d="M0 -9V-34M-4.4 -29L0 -34.6L4.4 -29"
-          fill="none"
-          stroke={SD[0]}
-          strokeWidth="2.4"
-          transform={`translate(${mine.x} ${mine.z})`}
-        />
-        {borders.map((z) => (
-          <path
-            key={z}
-            d={`M${-halfWidth} ${z}H${halfWidth}`}
-            stroke="#1e2216"
-            strokeWidth=".7"
-            strokeDasharray="2.4 1.8"
-          />
-        ))}
-        {field.strongpoints.map(({ x, z }, i) => {
-          const { own } = START.pt[i];
-          return (
-            <path
-              key={`${x},${z}`}
-              d={MARK[mark(own)]}
-              fill={own < 0 ? FREE : SD[own]}
-              stroke="#fff"
-              strokeWidth="2.5"
-              transform={`translate(${x - 3.5} ${z - 3.5}) scale(.22)`}
-            />
-          );
-        })}
-        <g transform={`translate(${mine.x - 3.5} ${mine.z - 6}) scale(.22)`}>
-          <path d={MARK[0]} fill={SD[0]} stroke="#fff" strokeWidth="3" />
-        </g>
-        <g transform={`translate(${enemy.x - 3.5} ${enemy.z - 1}) scale(.22)`}>
-          <path d={MARK[1]} fill={SD[1]} stroke="#fff" strokeWidth="3" />
-        </g>
+      <MapDrawing team={team} className="block w-full">
         <Label x={mine.x + 13} y={mine.z - 0.6}>
           Kamu
         </Label>
         <Label x={enemy.x + 14} y={enemy.z + 4.4}>
           Musuh
         </Label>
-      </svg>
+      </MapDrawing>
     </figure>
   );
 }
 
-export { SectorMap };
+export { MapDrawing, SectorMap };

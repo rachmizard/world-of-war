@@ -106,6 +106,10 @@ _Avoid_: Survival, waves, horde
 The first screen, showing the logo while loading starts.
 _Avoid_: Intro, intro screen, landing
 
+**Operation**:
+A mode on a map. The player chooses one before setup.
+_Avoid_: Mission, campaign, scenario
+
 **Setup**:
 The screen where a player picks team, difficulty and whether to use the guide before a match.
 _Avoid_: Lobby, options

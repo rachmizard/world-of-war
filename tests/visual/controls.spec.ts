@@ -432,6 +432,7 @@ test('menu, guide and settings', async ({ page }) => {
   await btn('Ringan').click();
   await btn('Kembali').click();
   await btn('Lawan komputer').click();
+  await btn('Lanjut').click();
   await btn('Sulit').click();
   await expect(btn('Sulit')).toHaveAttribute('aria-pressed', 'true');
   expect(await saved('diff')).toBe('"hard"');
@@ -481,6 +482,7 @@ test('menu, guide and settings', async ({ page }) => {
   await run(page, 2);
   await expect.poll(() => page.locator('#ov').evaluate((e) => e.clientHeight)).toBe(600);
   await btn('Lawan komputer').click();
+  await btn('Lanjut').click();
   await page.getByRole('switch', { name: /panduan/ }).click();
   expect(await saved('guided')).toBe('false');
   await btn('Mulai bertempur').click();
@@ -945,8 +947,7 @@ const sand = (page: Page) =>
 test('setup picks the team and remembers it', async ({ page }) => {
   const err = await open(page, 'low');
   const card = (name: RegExp) => page.locator('#menu').getByRole('button', { name });
-  await page.click('#b1');
-  await page.click('#b1');
+  for (let i = 0; i < 3; i++) await page.click('#b1');
   await expect(card(/^Amerika/)).toHaveAttribute('aria-pressed', 'true');
   await card(/^Jerman/).click();
   await expect(card(/^Jerman/)).toHaveAttribute('aria-pressed', 'true');
@@ -973,11 +974,150 @@ test('keyboard alone reaches a match', async ({ page }) => {
   await expect(focused).toHaveText('Kredit');
   await key('ArrowDown');
   await key('Enter');
+  await expect(page.locator('#mt')).toHaveText('Pilih operasi');
+  await expect(focused).toHaveText('Lanjut');
+  await key('Enter');
   await expect(page.locator('#mt')).toHaveText('Persiapan');
+  await expect(focused).toHaveText('Mulai bertempur');
+  await key('Escape');
+  await expect(page.locator('#mt')).toHaveText('Pilih operasi');
+  await key('Escape');
+  await expect(focused).toHaveText('Lawan komputer');
+  await key('Enter');
+  await key('ArrowUp');
+  await key('ArrowUp');
+  await expect(focused).toContainText('Wilayah');
+  await key('Space');
+  await key('ArrowDown');
+  await key('ArrowDown');
+  await key('Enter');
+  await expect(focused).toHaveText('Mulai bertempur');
+  await key('ArrowDown');
+  await key('ArrowDown');
+  await expect(focused).toContainText('Jerman');
+  await key('Space');
+  await key('ArrowDown');
+  await key('ArrowDown');
+  await key('ArrowDown');
+  await expect(focused).toHaveText('Sulit');
+  await key('Space');
+  await key('ArrowDown');
+  await expect(focused).toHaveText('Pakai panduan');
+  await key('Space');
+  await key('ArrowDown');
+  await key('ArrowDown');
   await expect(focused).toHaveText('Mulai bertempur');
   await key('Enter');
   await run(page, 2);
   await expect(page.locator('#dock')).toBeVisible();
+  const match = await snap(page);
+  expect([match.team, match.G.diff, match.G.hold]).toEqual(['germany', 'hard', 0]);
+  expect(err).toEqual([]);
+});
+const screenTitle = (page: Page) => page.locator('#mt');
+const menuButton = (page: Page, name: string | RegExp) =>
+  page.locator('#menu').getByRole('button', { name });
+test('only the finished mode and map are listed, with the goal of the mode', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('wow.battleMode', '"offensive"'));
+  const err = await open(page, 'low');
+  await page.click('#b1');
+  await page.click('#b1');
+  await expect(screenTitle(page)).toHaveText('Pilih operasi');
+  const modes = page.getByRole('group', { name: 'Mode' }).getByRole('button');
+  await expect(modes).toHaveCount(1);
+  await expect(modes).toHaveAttribute('aria-pressed', 'true');
+  await expect(modes).toContainText('Wilayah');
+  await expect(modes).toContainText('Rebut semua sektor');
+  await expect(page.locator('#battlefield')).toContainText('Pantai Omaha');
+  await expect(page.locator('#menu').getByRole('img', { name: /^Peta medan/ })).toBeVisible();
+  await modes.click();
+  expect(await page.evaluate(() => localStorage.getItem('wow.battleMode'))).toBe('"territory"');
+  expect(err).toEqual([]);
+});
+test('Kembali returns one step, and choices survive it and the next visit', async ({ page }) => {
+  const err = await open(page, 'low');
+  const guide = page.getByRole('switch', { name: 'Pakai panduan' });
+  const expectChoices = async () => {
+    await expect(menuButton(page, /^Jerman/)).toHaveAttribute('aria-pressed', 'true');
+    await expect(menuButton(page, 'Sulit')).toHaveAttribute('aria-pressed', 'true');
+    await expect(guide).toHaveAttribute('aria-checked', 'false');
+  };
+  for (let i = 0; i < 3; i++) await page.click('#b1');
+  await menuButton(page, /^Jerman/).click();
+  await menuButton(page, 'Sulit').click();
+  await guide.click();
+  await menuButton(page, 'Kembali').click();
+  await expect(screenTitle(page)).toHaveText('Pilih operasi');
+  await expect(menuButton(page, /^Wilayah/)).toHaveAttribute('aria-pressed', 'true');
+  await menuButton(page, 'Kembali').click();
+  await expect(menuButton(page, 'Lawan komputer')).toBeVisible();
+  await page.click('#b1');
+  await page.click('#b1');
+  await expectChoices();
+  await page.addInitScript(() => localStorage.setItem('wow.diff', '"hard"'));
+  await page.reload();
+  for (let i = 0; i < 3; i++) await page.click('#b1');
+  await expectChoices();
+  expect(err).toEqual([]);
+});
+const PHONE_SCREENS = [
+  [320, 568],
+  [360, 560],
+  [375, 553],
+  [390, 664],
+  [430, 740],
+  [568, 320],
+  [640, 320],
+  [667, 331],
+  [740, 320],
+  [844, 340],
+  [932, 380],
+];
+test('choosing an operation and Persiapan fit every phone without scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"'));
+  const err = await open(page, 'low');
+  for (let i = 0; i < 4; i++) await page.click('#b1');
+  await run(page, 10);
+  await page.click('#pause');
+  await run(page, 2);
+  await page.reload();
+  await page.click('#b1');
+  await menuButton(page, 'Lawan komputer').click();
+  const expectFit = async () => {
+    for (const [width, height] of PHONE_SCREENS) {
+      await page.setViewportSize({ width, height });
+      const { hidden, small, clashes } = await page.locator('#menu').evaluate((menu) => {
+        const boxes = [...menu.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+        const clash = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1;
+        return {
+          hidden: [
+            menu.scrollHeight - menu.clientHeight,
+            menu.scrollWidth - menu.clientWidth,
+            ...[...menu.querySelectorAll('section *')].map((e) => e.scrollWidth - e.clientWidth),
+          ].filter((pixels) => pixels > 1 && pixels),
+          small: boxes.filter((b) => Math.min(b.width, b.height) < 43).length,
+          clashes: boxes.filter((a, i) => boxes.slice(i + 1).some((b) => clash(a, b))).length,
+        };
+      });
+      expect.soft({ hidden, small, clashes }, `${width} x ${height}`).toEqual({
+        hidden: [],
+        small: 0,
+        clashes: 0,
+      });
+    }
+  };
+  await expectFit();
+  await menuButton(page, 'Lanjut').click();
+  await expect(page.locator('#replaces')).toBeVisible();
+  for (const level of ['Mudah', 'Normal', 'Sulit']) {
+    await menuButton(page, level).click();
+    await expectFit();
+  }
   expect(err).toEqual([]);
 });
 test('a restored match keeps its team', async ({ page }) => {
@@ -1181,6 +1321,8 @@ test.describe('phone held sideways', () => {
     await page.tap('#b1');
     for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
     await page.tap('#b1');
+    for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    await page.tap('#b1');
     await run(page, 2);
     await page.tap('#al');
     await page.tap('#snd');
@@ -1276,8 +1418,7 @@ test.describe('phone', () => {
   test('menu scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 420 });
     await open(page, 'low');
-    await page.tap('#b1');
-    await page.tap('#b1');
+    for (let i = 0; i < 3; i++) await page.tap('#b1');
     const cdp = await page.context().newCDPSession(page);
     const top = () => page.locator('#menu').evaluate((e) => e.scrollTop);
     expect(await top()).toBe(0);

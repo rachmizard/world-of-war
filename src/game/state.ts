@@ -1,5 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import type { Diff, FrontMark, Kind, Match, Pos } from '../sim.ts';
+import { FIRST_BATTLE_MODE, isBattleMode } from './operations.ts';
+import type { BattleMode } from './operations.ts';
 
 const store = {
   get<V>(k: string): V | null {
@@ -24,7 +26,8 @@ const store = {
   },
 };
 type Mode = 'menu' | 'play' | 'pause' | 'over';
-type Screen = 'title' | 'root' | 'setup' | 'settings' | 'manual' | 'credits' | 'leave';
+type Screen =
+  'title' | 'root' | 'operation' | 'setup' | 'settings' | 'manual' | 'credits' | 'leave';
 type Tier = 'low' | 'mid' | 'high';
 type Team = 'america' | 'germany'; // the army the player fights as: looks only, never rules
 type Aim = '' | 'gren' | 'go'; // the next click throws a grenade, or gives an attack-move
@@ -106,6 +109,7 @@ interface End {
 interface Ui {
   mode: Mode;
   screen: Screen;
+  battleMode: BattleMode;
   team: Team;
   guided: boolean;
   edgeScroll: boolean;
@@ -133,10 +137,12 @@ const startDiff = (): Diff => {
   if (savedDiff === 'sulit') return 'hard';
   return savedDiff || 'easy';
 };
+const savedBattleMode = store.get('battleMode');
 const savedLevel = (k: string) => Number(store.get<number | boolean>(k) ?? 1);
 const ui = createStore<Ui>(() => ({
   mode: 'menu',
   screen: 'title',
+  battleMode: isBattleMode(savedBattleMode) ? savedBattleMode : FIRST_BATTLE_MODE,
   team: store.get('team') === 'germany' ? 'germany' : 'america',
   guided: store.get('guided') ?? true,
   edgeScroll: store.get('edgeScroll') ?? true,

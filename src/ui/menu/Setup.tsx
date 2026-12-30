@@ -1,12 +1,11 @@
 import { useStore } from 'zustand';
 import type { Diff } from '../../sim.ts';
 import { C } from '../../game/core.ts';
-import { open, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
+import { back, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
 import { startMatch } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import type { Team } from '../../game/state.ts';
-import { Icon } from '../Icon.tsx';
-import { Choices, ON_PAPER, Sheet, Switch, YELLOW } from './kit.tsx';
+import { Choices, ON_PAPER, PaperCard, Sheet, Switch, YELLOW } from './kit.tsx';
 import { SectorMap } from './SectorMap.tsx';
 
 const TEAMS: Record<Team, { name: string; division: string; tank: string; goal: string }> = {
@@ -30,24 +29,6 @@ const ENEMY: Record<Diff, string> = {
 };
 const LEVELS = (Object.keys(C.diff) as Diff[]).map((key) => [key, C.diff[key].n] as const);
 
-function TeamCard({ team, picked }: { team: Team; picked: boolean }) {
-  const { name, division, tank } = TEAMS[team];
-  return (
-    <button
-      type="button"
-      data-team={team}
-      aria-pressed={picked}
-      onClick={() => pickTeam(team)}
-      className="relative grid content-start rounded-[3px] border-2 border-print/35 bg-transparent px-3 py-2 text-left text-print transition-[background-color,border-color,translate] duration-200 hover:border-print/70 focus-visible:outline-print aria-pressed:-translate-y-0.5 aria-pressed:border-print aria-pressed:bg-go aria-pressed:shadow-[0_6px_12px_-2px_#0006] short:py-1"
-    >
-      <span className="font-stencil text-2xl/[1.15] font-normal short:text-xl/[1.15]">{name}</span>
-      <span className="text-[15px]/[1.3] font-medium">{division}</span>
-      <span className="text-[15px]/[1.3] font-medium">{tank}</span>
-      {picked && <Icon k="i-check" className="absolute top-2 right-2 size-5" />}
-    </button>
-  );
-}
-
 function Setup() {
   const team = useStore(ui, (state) => state.team);
   const diff = useStore(ui, (state) => state.diff);
@@ -58,13 +39,25 @@ function Setup() {
       <Sheet title="Persiapan">
         <div role="group" aria-label="Tim" className="grid grid-cols-2 gap-2.5">
           {(Object.keys(TEAMS) as Team[]).map((key) => (
-            <TeamCard key={key} team={key} picked={key === team} />
+            <PaperCard
+              key={key}
+              name={TEAMS[key].name}
+              picked={key === team}
+              pick={() => pickTeam(key)}
+            >
+              <span className="text-[15px]/[1.3] font-medium">
+                <span className="block short:inline short:after:content-[',_']">
+                  {TEAMS[key].division}
+                </span>
+                {TEAMS[key].tank}
+              </span>
+            </PaperCard>
           ))}
         </div>
         <p className="mt-2.5 text-[17px]/[1.3] font-semibold short:mt-1.5 short:text-base/[1.2]">
           Tujuan: {TEAMS[team].goal}
         </p>
-        <div className="mt-4 border-t border-dashed border-print/40 pt-4 short:mt-2 short:pt-2">
+        <div className="mt-4 border-t border-dashed border-print/40 pt-4 short:mt-1.5 short:pt-1.5">
           <Choices
             id="dif"
             label="Tingkat kesulitan"
@@ -77,13 +70,15 @@ function Setup() {
             {ENEMY[diff]}
           </p>
         </div>
-        <Switch
-          id="guided"
-          label="Pakai panduan"
-          on={guided}
-          flip={() => setGuided(!guided)}
-          paper
-        />
+        <div className="short:absolute short:top-0 short:right-5 short:w-44">
+          <Switch
+            id="guided"
+            label="Pakai panduan"
+            on={guided}
+            flip={() => setGuided(!guided)}
+            paper
+          />
+        </div>
         {hasSave && (
           <p
             id="replaces"
@@ -92,8 +87,8 @@ function Setup() {
             Pertempuran yang tersimpan akan dihapus.
           </p>
         )}
-        <div className="mt-3 grid grid-cols-[auto_1fr] gap-2.5 short:mt-1.5">
-          <button type="button" id="b2" className={ON_PAPER} onClick={() => open('root')}>
+        <div className="mt-3 grid grid-cols-[auto_1fr] gap-2.5 short:mt-1">
+          <button type="button" id="b2" className={ON_PAPER} onClick={back}>
             Kembali
           </button>
           <button

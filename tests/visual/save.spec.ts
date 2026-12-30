@@ -13,6 +13,7 @@ async function startMatch(page: Page) {
   const errors = await open(page, 'low');
   await button(page, 'Tekan untuk mulai').click();
   await button(page, 'Lawan komputer').click();
+  await button(page, /^Lanjut$/).click();
   await page.getByRole('switch', { name: /panduan/ }).click();
   await button(page, 'Mulai bertempur').click();
   await run(page, 10);
@@ -99,6 +100,7 @@ test('a new match replaces the saved one after a warning', async ({ page }) => {
   await startMatch(page);
   await reloadToMenu(page);
   await button(page, 'Lawan komputer').click();
+  await button(page, /^Lanjut$/).click();
   await expect(page.locator('#replaces')).toBeVisible();
   await button(page, 'Mulai bertempur').click();
   expect(await storedMatch(page)).toBeNull();
@@ -189,6 +191,7 @@ test('the game runs when storage is blocked', async ({ page }) => {
   await reloadToMenu(page);
   await expect(page.locator('#continue')).toHaveCount(0);
   await button(page, 'Lawan komputer').click();
+  await button(page, /^Lanjut$/).click();
   await button(page, 'Mulai bertempur').click();
   await run(page, 4);
   await page.click('#pause');
