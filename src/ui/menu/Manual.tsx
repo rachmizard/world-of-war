@@ -2,20 +2,17 @@ import { Fragment } from 'react';
 import { useStore } from 'zustand';
 import type { Kind } from '../../sim.ts';
 import { open } from '../../game/menu.ts';
-import { C, field } from '../../game/core.ts';
+import { C } from '../../game/core.ts';
 import { ui } from '../../game/state.ts';
 import { Icon } from '../Icon.tsx';
 import { ON_PAPER, Sheet } from './kit.tsx';
+import { GOAL } from './Pause.tsx';
 
 const UNITS: [Kind, string][] = [
   ['mg', 'Senapan mesin menahan infanteri yang maju dari depan.'],
   ['inf', 'Infanteri merebut titik dan menyerang dari samping.'],
   ['tank', 'Tank melibas senapan mesin, tapi pelat belakangnya tipis.'],
 ];
-const pointsWithKey = field.points
-  .slice(0, 3)
-  .map(({ n }) => n)
-  .join(' ');
 const KEYS = [
   ['Klik, tarik', 'Pilih regu'],
   ['Klik kanan', 'Bergerak, serang'],
@@ -23,7 +20,7 @@ const KEYS = [
   ['F', 'Berhenti'],
   ['G, lalu klik', 'Granat'],
   ['R', 'Mundur'],
-  ['Z X C', `Ke titik ${pointsWithKey}`],
+  ['Z X C', 'Ke titik garis depan'],
   ['Q', 'Pilih semua'],
   [`1–${C.popMax}`, 'Regu atau grup'],
   [`Shift+1–${C.popMax}`, 'Simpan grup'],
@@ -35,8 +32,10 @@ function Manual() {
   const touch = useStore(ui, (state) => state.touch);
   return (
     <Sheet title="Cara main">
-      <p className="text-[17px]/[1.35] font-semibold">
-        Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
+      <p className="text-[17px]/[1.35] font-semibold">{GOAL}</p>
+      <p className="mt-1.5">
+        Hanya sektor di garis depan yang bisa direbut. Kuasai semua titiknya supaya sektor itu
+        jatuh.
       </p>
       <div className="my-3 grid gap-2 short:my-2 short:gap-1">
         {UNITS.map(([kind, text]) => (

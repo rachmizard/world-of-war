@@ -119,7 +119,7 @@ The step-by-step instructions shown during a first match.
 _Avoid_: Tutorial, introduction
 
 **Match**:
-One battle, from the first squad to a win or loss.
+One battle, from the first squad to a win, loss or draw.
 _Avoid_: Game, round, session
 
 **Command map**:

@@ -15,9 +15,9 @@ const boom = (G: Match) => {
 };
 const SCENE = {
   firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },
-  tank: { G: state(5959, 206), cam: { x: 0, z: 5, h: 34 } },
-  explosion: { G: boom(state(5959, 206)), cam: { x: 1, z: 7, h: 26 } },
-  beach: { G: state(5959, 206), cam: { x: 4, z: 84, h: 24 } },
+  tank: { G: state(74, 144), cam: { x: 0, z: 5, h: 34 } },
+  explosion: { G: boom(state(74, 144)), cam: { x: 1, z: 7, h: 26 } },
+  beach: { G: state(74, 144), cam: { x: 4, z: 84, h: 24 } },
 };
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const shot = async (page: Page, name: string) =>
@@ -65,7 +65,7 @@ for (const team of ['america', 'germany'] as const)
     ['north', -45],
   ] as const)
     test(`${part} of the map for ${team}`, async ({ page }) => {
-      await play(page, 'mid', { G: state(5959, 206), cam: { x: 0, z, h: 44 }, team });
+      await play(page, 'mid', { G: state(74, 144), cam: { x: 0, z, h: 44 }, team });
       await shot(page, `${part}-${team}`);
     });
 
@@ -110,8 +110,9 @@ test.describe('UI', () => {
   });
   test('win', async ({ page }) => {
     const G = structuredClone(SCENE.firefight.G);
-    G.tick = [120, 0.01];
-    G.pt.forEach((p) => Object.assign(p, { own: 0, by: -1, p: 0 }));
+    G.sectors.forEach((sector) => {
+      sector.own = 0;
+    });
     await open(page, 'low', { ...SCENE.firefight, G });
     await page.click('#b1');
     await run(page, 4);
@@ -127,14 +128,24 @@ test.describe('UI', () => {
   });
   test('loss', async ({ page }) => {
     const G = structuredClone(SCENE.firefight.G);
-    G.tick = [0.01, 120];
-    G.pt.forEach((p) => Object.assign(p, { own: 1, by: -1, p: 0 }));
+    G.left = 0.01;
+    G.sectors[2].own = 1;
     await open(page, 'low', { ...SCENE.firefight, G });
     await page.click('#b1');
     await run(page, 4);
     await expect(page.locator('#mt')).toHaveText('Kalah');
-    await expect(page.locator('#ms')).toContainText('lebih banyak titik');
+    await expect(page.locator('#ms')).toHaveText('Waktu habis. Kamu memegang 2 sektor, musuh 3.');
     await shot(page, 'ui-loss');
+  });
+  test('draw', async ({ page }) => {
+    const G = structuredClone(SCENE.firefight.G);
+    G.left = 0.01;
+    await open(page, 'low', { ...SCENE.firefight, G });
+    await page.click('#b1');
+    await run(page, 4);
+    await expect(page.locator('#mt')).toHaveText('Seri');
+    await expect(page.locator('#ms')).toContainText('sama-sama memegang 2 sektor');
+    await shot(page, 'ui-draw');
   });
 });
 test.describe('laptop', () => {

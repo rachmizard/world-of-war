@@ -11,17 +11,25 @@ const SHORT_MAP: BattleMap = {
     { x: 0, z: -43 },
   ],
   sectors: [
-    { south: 50, north: 16, strongpoints: [{ x: 0, z: 26 }] },
-    { south: 16, north: -16, strongpoints: [{ x: -18, z: 0 }] },
-    { south: -16, north: -50, strongpoints: [{ x: 0, z: -26 }] },
+    {
+      south: 50,
+      north: 14,
+      strongpoints: [
+        { x: -18, z: 20 },
+        { x: 18, z: 20 },
+      ],
+    },
+    { south: 14, north: -14, strongpoints: [{ x: 0, z: 0 }] },
+    {
+      south: -14,
+      north: -50,
+      strongpoints: [
+        { x: -18, z: -20 },
+        { x: 18, z: -20 },
+      ],
+    },
   ],
-  points: [
-    { n: 'A', x: -18, z: 20 },
-    { n: 'B', x: 18, z: 20 },
-    { n: 'C', x: 0, z: 0 },
-    { n: 'D', x: -18, z: -20 },
-    { n: 'E', x: 18, z: -20 },
-  ],
+  sectorNames: ['South', 'Middle', 'North'],
   obstacles: [{ k: 'house', x: 6, z: 11, w: 4, d: 2 }],
   cover: [[34, 30, 0, 'wall']],
   roads: [],
@@ -35,12 +43,12 @@ const passSeconds = (match: Match, seconds: number) => {
   while (match.t < end) Sim.step(match);
 };
 
-test('a match names its map, and starts with the points and headquarters of that map', () => {
+test('a match names its map, and starts with the strongpoints and headquarters of that map', () => {
   const omaha = newMatch();
   const short = newMatch('short');
 
   assert.equal(omaha.map, 'omaha');
-  assert.equal(omaha.pt.length, 3);
+  assert.equal(omaha.pt.length, 11);
   assert.deepEqual([omaha.units[0].z, omaha.units[2].z], [78, -78]);
 
   assert.equal(short.map, 'short');
@@ -49,17 +57,14 @@ test('a match names its map, and starts with the points and headquarters of that
 });
 
 test('Omaha is 60 by 180 m, with 2, 2, 3, 2 and 2 strongpoints from the sea inland', () => {
-  const { width, depth, sectors, points } = Sim.field('omaha');
+  const { width, depth, sectors, sectorNames } = Sim.field('omaha');
 
   assert.deepEqual([width, depth], [60, 180]);
   assert.deepEqual(
     sectors.map(({ strongpoints }) => strongpoints.length),
     [2, 2, 3, 2, 2],
   );
-  assert.deepEqual(
-    points.map(({ x, z }) => ({ x, z })),
-    sectors[2].strongpoints,
-  );
+  assert.equal(sectorNames.length, sectors.length);
   let previousEdge = 90;
   for (const { south, north, strongpoints } of sectors) {
     assert.equal(south, previousEdge);
@@ -151,12 +156,13 @@ test('only an obstacle on the map of the match blocks the view', () => {
   assert.equal(Sim.los(newMatch('omaha'), south, north), true);
 });
 
-test('both sides fight over every point of their map without leaving it', () => {
+test('both sides fight over the middle of their map without leaving it', () => {
   for (const map of ['short', 'omaha']) {
-    const { halfWidth, halfDepth, points } = Sim.field(map);
+    const { halfWidth, halfDepth, strongpoints, sectors } = Sim.field(map);
+    const middle = (sectors.length - 1) / 2;
     const match = Sim.newGame(11, 'hard', false, map);
     const taken = new Set<number>();
-    while (!match.over && match.t < 600) {
+    while (!match.over) {
       Sim.ai(match, 0, { think: 1.35, skill: 0.8 });
       Sim.step(match);
       for (const event of match.ev) if (event.k === 'cap') taken.add(event.i);
@@ -164,7 +170,9 @@ test('both sides fight over every point of their map without leaving it', () => 
       for (const { x, z } of match.units)
         assert.ok(Math.abs(x) <= halfWidth && Math.abs(z) <= halfDepth);
     }
-    assert.equal(taken.size, points.length);
+    strongpoints.forEach(({ sector }, i) => {
+      if (sector === middle) assert.ok(taken.has(i), `${map}: strongpoint ${i}`);
+    });
   }
 });
 

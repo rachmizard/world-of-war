@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Kind, Pos, Proj, Unit } from '../sim.ts';
-import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, wrap } from './core.ts';
+import type { Kind, Pos, Proj, Side, Unit } from '../sim.ts';
+import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
 import {
@@ -11,6 +11,7 @@ import {
   flags,
   foot,
   hAt,
+  isInView,
   nadeI,
   tankG,
   traI,
@@ -421,14 +422,11 @@ function events() {
         view.delete(e.id);
       }
     } else if (e.k === 'cap' && app.mode !== 'menu') {
-      say(
-        e.s
-          ? `Musuh merebut titik ${field.points[e.i].n}`
-          : `Kamu merebut titik ${field.points[e.i].n}`,
-        field.points[e.i],
-        !!e.s,
-      );
-      tone(e.s ? [330, 247] : [392, 523, 659]);
+      announceStrongpoint(e.s, e.i);
+    } else if (e.k === 'sector' && app.mode !== 'menu') {
+      announceSector(e.s, e.i);
+    } else if (e.k === 'open' && app.mode !== 'menu') {
+      announceOpening(e.i);
     } else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') {
       say(`${U[e.u].n} siap di markas`, field.headquarters[0]);
       tone([523]);
@@ -438,9 +436,41 @@ function events() {
   }
   app.G.ev.length = 0;
 }
+const FLAG_REACH_METRES = 14;
 const floats: { t: string; x: number; z: number; a: number }[] = [];
 const float = (t: string, x: number, z: number) => floats.push({ t, x, z, a: 0 });
 let mid = 0;
+const centreOf = (sector: number): Pos => {
+  const { south, north } = field.sectors[sector];
+  return { x: 0, z: (south + north) / 2 };
+};
+function announceStrongpoint(side: Side, strongpoint: number) {
+  const place = field.strongpoints[strongpoint];
+  const isLastOfSector = app.G.ev.some((e) => e.k === 'sector' && e.i === place.sector);
+  if (isLastOfSector) return;
+  const who = side ? 'Musuh' : 'Kamu';
+  say(`${who} merebut titik di ${sectorName(place.sector)}`, place, !!side);
+  tone(side ? [330, 247] : [392, 523, 659]);
+}
+function announceSector(side: Side, sector: number) {
+  const next = sector + (side ? -1 : 1);
+  const name = sectorName(sector);
+  const isLast = !field.sectors[next];
+  const minePause = `. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
+  const enemyPause = `. Siapkan pertahanan di ${sectorName(next)}.`;
+  if (side) say(`Musuh merebut ${name}${isLast ? '' : enemyPause}`, centreOf(sector), true);
+  else say(`Kamu merebut ${name}${isLast ? '' : minePause}`, centreOf(sector));
+  tone(side ? [330, 294, 247, 196] : [392, 523, 659, 784]);
+}
+function announceOpening(sector: number) {
+  const isMine = app.G.sectors[sector].own === 0;
+  const name = sectorName(sector);
+  say(
+    isMine ? `Musuh sekarang bisa merebut ${name}` : `${name} terbuka. Rebut semua titiknya.`,
+    centreOf(sector),
+  );
+  tone([523, 392]);
+}
 // at: where it happened. Space moves the camera there. bad: a loss, which looks different, stays longer and goes last when there are more than three
 function say(t: string, at?: Pos, bad = false, k?: Kind) {
   if (at) app.alert = { x: at.x, z: at.z };
@@ -854,6 +884,8 @@ function world(dt: number, al: number, now: number) {
     if (f.i < 0.05) f.i = 0;
   });
   flags.forEach((f, i) => {
+    const pole = f.parent!.position;
+    if (!isInView(pole.x, pole.y, pole.z, FLAG_REACH_METRES)) return;
     const p = app.G.pt[i];
     f.material.color.set(p.own < 0 ? '#c9c3b0' : SC[p.own]).convertSRGBToLinear();
     const lowered = p.by >= 0 ? p.p * 3.6 : 0;

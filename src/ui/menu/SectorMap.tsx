@@ -1,7 +1,8 @@
-import { FREE, MARK, SD, field } from '../../game/core.ts';
+import { FREE, MARK, SD, field, mark } from '../../game/core.ts';
 import { sandEdge } from '../../game/materials.ts';
 import type { Team } from '../../game/state.ts';
 import type { Road } from '../../maps.ts';
+import { Sim } from '../../sim.ts';
 
 const { width, depth, halfWidth, halfDepth } = field;
 const [mine, enemy] = field.headquarters;
@@ -10,7 +11,8 @@ const SEA_DEPTH = 4.5;
 const WAVES = [1.3, 2.9];
 
 const outline = ({ from, bends }: Road) => `M${from}${bends.map((bend) => `Q${bend}`).join('')}`;
-const pointNames = new Intl.ListFormat('id').format(field.points.map(({ n }) => n));
+const START = Sim.newGame(1, 'normal', true, field.id);
+const borders = field.sectors.slice(1).map(({ south }) => south);
 
 function Label({ x, y, children }: { x: number; y: number; children: string }) {
   return (
@@ -56,7 +58,7 @@ function SectorMap({ team }: { team: Team }) {
         viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
         className="block w-full"
         role="img"
-        aria-label={`Peta medan. Kamu mulai di bawah, musuh di atas. Titik ${pointNames} berjajar di tengah.`}
+        aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai."
       >
         <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
         <g
@@ -89,14 +91,28 @@ function SectorMap({ team }: { team: Team }) {
           strokeWidth="2.4"
           transform={`translate(${mine.x} ${mine.z})`}
         />
-        {field.points.map(({ n, x, z }) => (
-          <g key={n} transform={`translate(${x - 5} ${z - 5}) scale(.3125)`}>
-            <path d={MARK[2]} fill={FREE} stroke="#fff" strokeWidth="2.5" />
-            <text x="16" y="22.5" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">
-              {n}
-            </text>
-          </g>
+        {borders.map((z) => (
+          <path
+            key={z}
+            d={`M${-halfWidth} ${z}H${halfWidth}`}
+            stroke="#1e2216"
+            strokeWidth=".7"
+            strokeDasharray="2.4 1.8"
+          />
         ))}
+        {field.strongpoints.map(({ x, z }, i) => {
+          const { own } = START.pt[i];
+          return (
+            <path
+              key={`${x},${z}`}
+              d={MARK[mark(own)]}
+              fill={own < 0 ? FREE : SD[own]}
+              stroke="#fff"
+              strokeWidth="2.5"
+              transform={`translate(${x - 3.5} ${z - 3.5}) scale(.22)`}
+            />
+          );
+        })}
         <g transform={`translate(${mine.x - 3.5} ${mine.z - 6}) scale(.22)`}>
           <path d={MARK[0]} fill={SD[0]} stroke="#fff" strokeWidth="3" />
         </g>

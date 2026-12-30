@@ -1,9 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { C, FREE, MARK, SD, U, cam, field, mark } from '../game/core.ts';
+import { FREE, MARK, SD, U, cam, field, mark, sectorName } from '../game/core.ts';
 import { ui } from '../game/state.ts';
-import type { Card, Danger, HudView, Queued, Stat, Txt } from '../game/state.ts';
+import type {
+  Card,
+  Danger,
+  HudView,
+  Queued,
+  SectorView,
+  Stat,
+  StrongpointView,
+  Txt,
+} from '../game/state.ts';
 import { STAT } from '../game/overlay.ts';
 import {
   aimGo,
@@ -33,99 +42,114 @@ const PRESS = 'rounded-[3px] border-edge bg-metal hover:brightness-115 active:tr
 const OFF =
   ' disabled:border-[#48523a] disabled:bg-[#282f20] disabled:text-[#aeb598] disabled:opacity-100 disabled:hover:brightness-100 disabled:active:translate-y-0';
 
-// --- points ---
-function Mark({ n, own, by, p }: { n: string; own: number; by: number; p: number }) {
-  const c = own < 0 ? FREE : SD[own];
-  const owner = own ? 'dikuasai musuh' : 'milikmu';
-  const who = own < 0 ? 'belum dikuasai' : owner;
-  const busy = by >= 0 && p > 0;
-  const capture = by ? ', sedang direbut musuh' : ', sedang kamu rebut';
+const holderOf = (own: number) => {
+  if (own < 0) return 'belum dikuasai';
+  return own ? 'dikuasai musuh' : 'milikmu';
+};
+function OwnerMark({ own, className }: { own: number; className: string }) {
   return (
-    <span
-      className="relative block size-6 row:size-[26px] full:size-[30px]"
-      role="img"
-      aria-label={`Titik ${n} ${who}${busy ? capture : ''}`}
-    >
-      <svg viewBox="-1 -1 34 34" className="block size-full" aria-hidden="true">
-        <path d={MARK[mark(own)]} fill={c} stroke="#fff" strokeWidth="2" />
-        <text x="16" y="22" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff">
-          {n}
-        </text>
-      </svg>
-      {busy && (
-        <span className="absolute inset-x-0.5 -bottom-1 h-1 bg-print">
-          <i className={`block h-full ${by ? 'bg-red' : 'bg-blue'}`} style={{ width: pct(p) }} />
-        </span>
-      )}
+    <svg viewBox="-1 -1 34 34" className={className} aria-hidden="true">
+      <path
+        d={MARK[mark(own)]}
+        fill={own < 0 ? FREE : SD[own]}
+        stroke="var(--color-print)"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+function Capture({ own, by, p }: StrongpointView) {
+  const isChanging = by >= 0 && p > 0;
+  return (
+    <span className="relative block">
+      <OwnerMark own={own} className="block size-3.5 full:size-4" />
+      <span className="absolute inset-x-0 -bottom-[5px] h-[3px] bg-print/20">
+        {isChanging && (
+          <i className={`block h-full ${by ? 'bg-bad' : 'bg-mine'}`} style={{ width: pct(p) }} />
+        )}
+      </span>
     </span>
   );
 }
-function Points({ h, s }: { h: HudView; s: 0 | 1 }) {
-  const loss = h.loss[s];
-  const low = !s && h.low;
-  const ownName = low ? 'Poin menipis' : 'Poinmu';
-  const name = s ? 'Poin musuh' : ownName;
-  const ownBar = low ? 'bg-white' : 'bg-mine';
-  const n = Math.ceil(h.tick[s]);
+function describeSector({ own, touchesFront, opensIn, strongpoints }: SectorView, name: string) {
+  const facts = [`${name}, ${holderOf(own)}`];
+  if (!touchesFront) return facts[0];
+  if (opensIn) facts.push(`terbuka ${opensIn} detik lagi`);
+  else {
+    const mine = strongpoints.filter((point) => point.own === 0).length;
+    facts.push(`garis depan, ${mine} dari ${strongpoints.length} titik milikmu`);
+    if (strongpoints.some(({ by, p }) => by === 1 && p > 0)) facts.push('sedang direbut musuh');
+    if (strongpoints.some(({ by, p }) => by === 0 && p > 0)) facts.push('sedang kamu rebut');
+  }
+  return facts.join(', ');
+}
+function SectorCell({ sector, index, before }: SectorCellProps) {
+  const { own, touchesFront, opensIn, strongpoints } = sector;
+  const name = sectorName(index);
+  const isFrontLine = before !== undefined && before !== own;
+  const edge = isFrontLine ? 'border-l-4 border-print' : 'border-l border-dashed border-print/35';
   return (
-    <div
-      className={`relative flex items-center gap-1.5 px-2 @max-[330px]:gap-1 @max-[330px]:px-1.5 pt-[3px] pb-[7px] full:gap-2.5 full:px-3 full:pt-1 full:pb-2 ${
-        s ? 'flex-row-reverse text-right ' : ''
-      }${low ? 'bg-bad text-white' : ''}`}
+    <li
+      aria-label={describeSector(sector, name)}
+      className={`grid h-10 min-w-0 content-center justify-items-center px-1.5 full:h-11 ${edge} ${
+        touchesFront ? 'flex-1' : 'w-8 flex-none full:w-11'
+      }`}
     >
-      <b
-        id={`tk${s}`}
-        className="font-stencil text-2xl/none font-normal @max-[330px]:text-xl/none full:text-[32px]/none"
-      >
-        {n}
-      </b>
-      <small
-        className={`text-xs/[1.15] font-semibold @max-[330px]:text-[11.5px]/[1.15] full:text-[13px]/[1.15] ${
-          low ? '' : 'text-pale'
-        }`}
-      >
-        <span className="block font-bold whitespace-nowrap">{name}</span>
-        {loss ? (
-          <>
-            −{num(loss)}
-            <span className="sr-only"> per detik</span>
-            <span aria-hidden="true">
-              <span className="@max-[359px]:hidden"> per detik</span>
-              <span className="@min-[360px]:hidden">/dtk</span>
-            </span>
-          </>
-        ) : (
-          'tetap'
-        )}
-      </small>
-      <span className="absolute inset-x-0 bottom-0 h-[5px] bg-black/10">
-        <i
-          className={`block h-full ${s ? 'ml-auto bg-bad' : ownBar}`}
-          style={{ width: pct(h.tick[s] / C.tickets) }}
-        />
-      </span>
-    </div>
+      {touchesFront ? (
+        <>
+          <span className="max-w-full truncate text-[13px]/[1.15] font-semibold full:text-[15px]/[1.15]">
+            {name}
+          </span>
+          <span className="flex h-5 items-start gap-1.5 pt-px full:gap-2">
+            {opensIn ? (
+              <span className="text-[12.5px]/[1.3] text-pale tabular-nums">buka {opensIn} dtk</span>
+            ) : (
+              strongpoints.map((point, i) => <Capture key={`${index}.${i}`} {...point} />)
+            )}
+          </span>
+        </>
+      ) : (
+        <OwnerMark own={own} className="block size-5" />
+      )}
+    </li>
   );
 }
-function Score({ h }: { h: HudView }) {
+interface SectorCellProps {
+  sector: SectorView;
+  index: number;
+  before?: number;
+}
+function Front({ h }: { h: HudView }) {
+  const minutes = Math.floor(h.secondsLeft / 60);
+  const seconds = String(h.secondsLeft % 60).padStart(2, '0');
   return (
     <div
-      id="score"
+      id="sectors"
       role="group"
-      aria-label="Poin"
-      className="@container absolute inset-x-2 top-2 row:inset-x-0 row:mx-auto row:w-[min(500px,100%-272px)] short:top-1.5 short:row:w-[min(500px,100%-290px)]"
+      aria-label="Garis depan"
+      className="absolute inset-x-2 top-2 row:inset-x-0 row:mx-auto row:w-[min(500px,100%-272px)] short:top-1.5 short:row:w-[min(500px,100%-290px)]"
     >
-      <div className="grid grid-cols-[1fr_auto_1fr] overflow-hidden rounded-[2px] bg-paper text-print shadow-[0_2px_6px_#0007]">
-        <Points h={h} s={0} />
-        <div
-          id="pts"
-          className="flex items-center gap-1.5 border-x border-dashed border-print/35 px-2 pb-1 @max-[330px]:gap-0.5 @max-[330px]:px-1 full:gap-2.5 full:px-3"
+      <div className="flex overflow-hidden rounded-[2px] bg-paper text-print shadow-[0_2px_6px_#0007]">
+        <span
+          id="clock"
+          role="timer"
+          aria-label={`Sisa waktu ${minutes} menit ${h.secondsLeft % 60} detik`}
+          className={`grid w-[74px] flex-none place-items-center font-stencil text-[22px]/none font-normal full:w-24 full:text-[27px]/none ${
+            h.isEnding ? 'bg-bad text-white' : ''
+          }`}
         >
-          {field.points.map((p, i) => (
-            <Mark key={p.n} n={p.n} {...h.pt[i]} />
+          {minutes}:{seconds}
+        </span>
+        <ol className="flex min-w-0 flex-1 border-l border-dashed border-print/35">
+          {h.sectors.map((sector, i) => (
+            <SectorCell
+              key={field.sectorNames[i]}
+              sector={sector}
+              index={i}
+              before={h.sectors[i - 1]?.own}
+            />
           ))}
-        </div>
-        <Points h={h} s={1} />
+        </ol>
       </div>
     </div>
   );
@@ -157,7 +181,6 @@ function Say() {
     </div>
   );
 }
-// Just above the strip, far from A, B and C. overlay() moves a letter that would still end up behind it
 function Guide() {
   const guide = useStore(ui, (s) => s.guide);
   const touch = useStore(ui, (s) => s.touch);
@@ -639,7 +662,7 @@ function Hud() {
         inert={mode !== 'play'}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <Score h={h} />
+        <Front h={h} />
         <Say />
         <Side h={h} />
         <Guide />

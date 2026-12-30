@@ -20,7 +20,7 @@ import { shore } from './scenery/shore.ts';
 // ===== WORLD: contoured terrain and models =====
 const { width, depth, halfWidth, halfDepth } = field;
 const [southHq, northHq] = field.headquarters;
-const strongpoints = field.sectors.flatMap((sector) => sector.strongpoints);
+const { strongpoints } = field;
 const METRES_PER_SCENERY_SET = 88;
 const scenerySets = depth / METRES_PER_SCENERY_SET;
 const thinnedScenerySets = Math.sqrt(scenerySets);
@@ -1611,8 +1611,7 @@ reseed(SCATTER_SEED.plants);
   grassI = new T.Group();
   veg(merge([P(gb.done(), '#76883a', 'grass')]), gl, 13, false, grassI);
 }
-// point flags: waving cloth
-const flags = field.points.map((p) => {
+const flags = strongpoints.map((p) => {
   const g = new T.Group();
   const y = hAt(p.x, p.z);
   const pole = new T.Mesh(
@@ -2277,7 +2276,7 @@ function turn(f: number) {
   waterM.geometry.rotateY(Math.PI);
   for (const g of [propG, plantG, grassI]) g.rotation.y = f > 0 ? 0 : Math.PI;
   flags.forEach((cl, i) => {
-    cl.parent!.position.y = hAt(field.points[i].x, field.points[i].z);
+    cl.parent!.position.y = hAt(strongpoints[i].x, strongpoints[i].z);
   });
 }
 // Call with no tanks on the field: their meshes keep the geometry they were built with
