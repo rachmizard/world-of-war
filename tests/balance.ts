@@ -1,5 +1,5 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { CFG as C, Sim, type Bot, type Diff } from '../src/sim.ts';
+import { CFG as C, Sim, type Bot, type Diff, type Match, type Side } from '../src/sim.ts';
 
 const SAMPLE_EVERY_STEPS = 20;
 const SEED_STEP = 7919;
@@ -12,6 +12,7 @@ interface Row {
   player: Bot | null;
   timesMatches?: number;
   isEven?: boolean;
+  trucksOf?: Side[];
 }
 const novice = { think: 4, skill: 0.2 };
 const average = { think: 2, skill: 0.6 };
@@ -37,9 +38,30 @@ const ROWS: Row[] = [
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
   },
+  {
+    name: 'same bot, my truck',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    trucksOf: [0],
+  },
+  {
+    name: 'same bot, both trucks',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    trucksOf: [0, 1],
+  },
 ];
+function sendTruckToTheFront(G: Match, side: Side) {
+  const owners = G.sectors.map(({ own }) => own);
+  const front = side ? owners.indexOf(side) : owners.lastIndexOf(side);
+  if (front >= 0) Sim.sendTruck(G, side, front);
+}
 
-function play(seed: number, diff: Diff, player: Bot | null) {
+function play(seed: number, { diff, player, trucksOf = [] }: Row) {
   const G = Sim.newGame(seed, diff, 0);
   const { halfWidth, halfDepth } = Sim.field(G.map);
   let prone = 0;
@@ -47,17 +69,25 @@ function play(seed: number, diff: Diff, player: Bot | null) {
   let frontMoves = 0;
   let retaken = 0;
   let steps = 0;
+  const crates = [0, 0];
+  const trucksLost = [0, 0];
+  const looted = [0, 0];
   const lostBy = G.sectors.map(() => new Set<number>());
   while (!G.over) {
     const ownersBefore = G.sectors.map(({ own }) => own);
     if (player) Sim.ai(G, 0, player);
+    for (const side of trucksOf) sendTruckToTheFront(G, side);
     Sim.step(G);
-    for (const event of G.ev)
+    for (const event of G.ev) {
+      if (event.k === 'crate') crates[event.s]++;
+      if (event.k === 'truckLost') trucksLost[event.s]++;
+      if (event.k === 'looted') looted[event.s]++;
       if (event.k === 'sector') {
         frontMoves++;
         if (lostBy[event.i].has(event.s)) retaken++;
         lostBy[event.i].add(ownersBefore[event.i]);
       }
+    }
     G.ev.length = 0;
     if (++steps % SAMPLE_EVERY_STEPS === 0)
       for (const u of G.units) {
@@ -76,6 +106,9 @@ function play(seed: number, diff: Diff, player: Bot | null) {
     broken,
     frontMoves,
     retaken,
+    crates,
+    trucksLost,
+    looted,
   };
 }
 type Result = ReturnType<typeof play>;
@@ -87,9 +120,9 @@ interface Job {
 function playJobs(jobs: Job[]) {
   const normal = { ...C.diff.normal };
   return jobs.map(({ row, seed }) => {
-    const { diff, player, isEven } = ROWS[row];
+    const { player, isEven } = ROWS[row];
     Object.assign(C.diff.normal, normal, isEven && { ...player, inc: 1 });
-    return { row, result: play(seed, diff, player) };
+    return { row, result: play(seed, ROWS[row]) };
   });
 }
 
@@ -99,6 +132,8 @@ function report(name: string, matches: Result[]) {
     `${((100 * matches.filter(counts).length) / count).toFixed(0)}%`;
   const mean = (value: (match: Result) => number) =>
     matches.reduce((sum, match) => sum + value(match), 0) / count;
+  const ofBothSides = (value: (match: Result) => number[]) =>
+    [0, 1].map((side) => mean((match) => value(match)[side]).toFixed(1)).join('/');
   const minutes = matches.map((match) => match.minutes).sort((a, b) => a - b);
   console.log(
     name.padEnd(23),
@@ -121,6 +156,12 @@ function report(name: string, matches: Result[]) {
     mean(({ lost }) => lost).toFixed(1),
     'prone',
     mean(({ prone }) => prone).toFixed(0),
+    'crates',
+    ofBothSides(({ crates }) => crates),
+    'trucks lost',
+    ofBothSides(({ trucksLost }) => trucksLost),
+    'looted',
+    ofBothSides(({ looted }) => looted),
     'broken',
     matches.reduce((sum, { broken }) => sum + broken, 0),
   );

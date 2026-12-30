@@ -25,7 +25,7 @@ const STORE_KEY = 'match';
 const SECONDS_BETWEEN_SAVES = 5;
 let secondsUnsaved = 0;
 
-const fitsThisVersion = (saved: Partial<Save>) => saved.G?.v === 5 && saved.G.map === field.id;
+const fitsThisVersion = (saved: Partial<Save>) => saved.G?.v === 6 && saved.G.map === field.id;
 const canContinue = (saved?: Partial<Save> | null): saved is Partial<Save> & Pick<Save, 'G'> =>
   !!saved && fitsThisVersion(saved) && !saved.G!.over;
 

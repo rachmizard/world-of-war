@@ -1,11 +1,12 @@
-import type { Pos, Unit } from '../sim.ts';
+import type { Pos, Target, Unit } from '../sim.ts';
 import { C, cam, clamp, field, hyp } from './core.ts';
 import { app, ui } from './state.ts';
 import { tone, wake } from './audio.ts';
 import { float, view, vis } from './fx.ts';
+import { truckViews } from './truck.ts';
 import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
 import type { GroundSpot } from './camera.ts';
-import { keyTargets, markers } from './overlay.ts';
+import { crateBadges, keyTargets, markers } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
@@ -13,11 +14,14 @@ import {
   back,
   hud,
   lastAlert,
+  openNearestSupply,
   order,
   pickAll,
   recall,
+  recallTruck,
   retreat,
   save,
+  sendTruck,
   stop,
   toggleShop,
   toss,
@@ -26,9 +30,18 @@ import {
 // --- battlefield: what is under the pointer ---
 let lt = 0;
 let lid = 0;
-function under(x: number, y: number) {
+const REACH_PIXELS = 32;
+function enemyTruckUnder(x: number, y: number) {
+  const truckView = truckViews[1];
+  if (!truckView?.isShown) return null;
+  const [bodyX, bodyY] = scr(truckView.x, 1.2, truckView.z);
+  const toBody = hyp(bodyX - x, bodyY - y);
+  const toPlate = truckView.sx === undefined ? Infinity : hyp(truckView.sx - x, truckView.sy! - y);
+  return Math.min(toBody, toPlate) < REACH_PIXELS ? app.G.trucks[1] : null;
+}
+function under(x: number, y: number): Target | null {
   let hit: Unit | null = null;
-  let m = 32;
+  let m = REACH_PIXELS;
   for (const u of app.G.units) {
     if (!vis(u)) continue;
     const v = view.get(u.id);
@@ -42,14 +55,22 @@ function under(x: number, y: number) {
       hit = u;
     }
   }
-  return hit;
+  return hit ?? enemyTruckUnder(x, y);
 }
-// What is meant at x, y: a strongpoint by its marker, else a squad and the ground
+const BADGE_REACH_PIXELS = 20;
+const enemyCrateAt = (x: number, y: number) =>
+  app.G.crates.find(({ id, sector }) => {
+    const at = crateBadges.get(id);
+    if (!at || app.G.sectors[sector].own === 0) return false;
+    return hyp(at[0] - x, at[1] - y) < BADGE_REACH_PIXELS;
+  });
+const isMine = (hit: Target | null): hit is Unit => !!hit && hit.k !== 'truck' && !hit.s;
 function aimAt(x: number, y: number) {
   const i = markers.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
-  return i < 0
-    ? { p: ground(x, y), hit: under(x, y) }
-    : { p: field.strongpoints[i] as Pos, hit: null };
+  if (i >= 0) return { p: field.strongpoints[i] as Pos, hit: null };
+  const crate = enemyCrateAt(x, y);
+  if (crate) return { p: crate as Pos, hit: null };
+  return { p: ground(x, y), hit: under(x, y) };
 }
 // A double click selects every squad of that kind
 function choose(u: Unit) {
@@ -61,7 +82,7 @@ function choose(u: Unit) {
   hud();
 }
 // The click after Granat or Serbu. True when it was used
-function aimed(p: Pos | null, hit: Unit | null) {
+function aimed(p: Pos | null, hit: Target | null) {
   if (!app.aim) return false;
   const foe = hit?.s ? hit : null;
   const q = foe ?? p;
@@ -77,14 +98,14 @@ function tap(x: number, y: number) {
   wake();
   const { p, hit } = aimAt(x, y);
   if (aimed(p, hit)) return;
-  if (hit && !hit.s) choose(hit);
+  if (isMine(hit)) choose(hit);
   else if (hit ?? p) order((hit ?? p)!, hit);
 }
 // Mouse: left selects, right gives orders
 function click(x: number, y: number) {
   const { p, hit } = aimAt(x, y);
   if (aimed(p, hit)) return;
-  if (hit && !hit.s) choose(hit);
+  if (isMine(hit)) choose(hit);
   else if (p && app.sel.size)
     float(hit ? 'Klik kanan untuk menyerang' : 'Klik kanan untuk bergerak', p.x, p.z);
 }
@@ -269,7 +290,17 @@ function openShopByKey() {
     (affordable ?? kinds[0])?.focus();
   });
 }
+function chooseSupplyByKey() {
+  if (app.supplySector >= 0) {
+    sendTruck(app.supplySector);
+    return;
+  }
+  openNearestSupply();
+  setTimeout(() => document.getElementById('truck-send')?.focus());
+}
 const KEY: Record<string, () => void> = {
+  t: chooseSupplyByKey,
+  y: recallTruck,
   e: aimGo,
   f: stop,
   g: aimGren,
@@ -278,7 +309,7 @@ const KEY: Record<string, () => void> = {
   q: pickAll,
   ' ': lastAlert,
   escape() {
-    if (app.aim || app.isShopOpen || app.sel.size) back();
+    if (app.aim || app.isShopOpen || app.supplySector >= 0 || app.sel.size) back();
     else app.mode = 'pause';
   },
 }; // pause() lives in menu.ts, after this module

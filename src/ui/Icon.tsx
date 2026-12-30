@@ -1,4 +1,4 @@
-import type { Kind } from '../sim.ts';
+import type { MessageIcon } from '../game/state.ts';
 
 // The shapes live in src/index.html
 type Glyph =
@@ -15,7 +15,7 @@ type Glyph =
   | 'i-mute'
   | 'i-check'
   | 'i-house';
-function Icon({ k, className = 'size-[26px]' }: { k: Kind | Glyph; className?: string }) {
+function Icon({ k, className = 'size-[26px]' }: { k: MessageIcon | Glyph; className?: string }) {
   return (
     <svg className={`flex-none fill-current ${className}`} aria-hidden="true">
       <use href={`#${k}`} />

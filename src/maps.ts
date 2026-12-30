@@ -12,6 +12,7 @@ export interface Sector {
   south: number;
   north: number;
   strongpoints: Pos[];
+  depots: [forSouth: Pos, forNorth: Pos];
 }
 export type RoadBend = [controlX: number, controlZ: number, x: number, z: number];
 export interface Road {
@@ -47,10 +48,11 @@ const withMirroredSectors = (southernSectors: Sector[], middle: Sector) => [
   ...southernSectors,
   middle,
   ...southernSectors
-    .map(({ south, north, strongpoints }) => ({
+    .map(({ south, north, strongpoints, depots: [forSouth, forNorth] }) => ({
       south: negate(north),
       north: negate(south),
       strongpoints: strongpoints.map(mirrored),
+      depots: [mirrored(forNorth), mirrored(forSouth)] satisfies Sector['depots'],
     }))
     .reverse(),
 ];
@@ -68,6 +70,10 @@ const beachAndInlandRoad: SectorLayout = {
     strongpoints: [
       { x: -15, z: 62 },
       { x: 15, z: 62 },
+    ],
+    depots: [
+      { x: 4.7, z: 66.2 },
+      { x: 4, z: 55.5 },
     ],
   },
   obstacles: [
@@ -94,6 +100,10 @@ const seaWallAndVillage: SectorLayout = {
     strongpoints: [
       { x: -16, z: 37 },
       { x: 13, z: 34 },
+    ],
+    depots: [
+      { x: 6, z: 46 },
+      { x: -5.5, z: 28 },
     ],
   },
   obstacles: [
@@ -124,6 +134,10 @@ const bluff: SectorLayout = {
       { x: -18, z: 0 },
       { x: 0, z: 0 },
       { x: 18, z: 0 },
+    ],
+    depots: [
+      { x: -4.8, z: 16.8 },
+      { x: 4.8, z: -16.8 },
     ],
   },
   obstacles: [

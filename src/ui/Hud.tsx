@@ -11,6 +11,7 @@ import type {
   SectorView,
   Stat,
   StrongpointView,
+  TruckView,
   Txt,
 } from '../game/state.ts';
 import { fitBattle, releaseBattle } from '../game/camera.ts';
@@ -21,13 +22,16 @@ import {
   back,
   buy,
   cancel,
+  closeSupply,
   drawMini,
   lastAlert,
   lookAtMap,
   lookAtSector,
   pick,
   pickAll,
+  recallTruck,
   retreat,
+  sendTruck,
   stop,
   toggleShop,
 } from '../game/hud.ts';
@@ -87,9 +91,12 @@ function Capture({ own, by, p }: StrongpointView) {
     </span>
   );
 }
-function describeSector({ own, touchesFront, opensIn, strongpoints }: SectorView, name: string) {
+function describeSector(sector: SectorView, name: string, isServed: boolean) {
+  const { own, touchesFront, opensIn, strongpoints, hasCrate } = sector;
   const facts = [`${name}, ${holderOf(own)}`];
-  if (!touchesFront) return facts[0];
+  if (hasCrate) facts.push(own ? 'ada peti musuh' : 'ada petimu');
+  if (isServed) facts.push('tujuan truk');
+  if (!touchesFront) return facts.join(', ');
   if (opensIn) facts.push(`terbuka ${opensIn} detik lagi`);
   else {
     const mine = strongpoints.filter((point) => point.own === 0).length;
@@ -100,8 +107,16 @@ function describeSector({ own, touchesFront, opensIn, strongpoints }: SectorView
   return facts.join(', ');
 }
 const sentence = (words: string) => words[0].toUpperCase() + words.slice(1);
-function Band({ sector, index }: { sector: SectorView; index: number }) {
-  const { own, touchesFront, isFrontLineNorth, opensIn, strongpoints } = sector;
+function Band({
+  sector,
+  index,
+  isServed,
+}: {
+  sector: SectorView;
+  index: number;
+  isServed: boolean;
+}) {
+  const { own, touchesFront, isFrontLineNorth, opensIn, strongpoints, hasCrate } = sector;
   const name = sectorName(index);
   const isContested = touchesFront && !opensIn;
   return (
@@ -109,7 +124,7 @@ function Band({ sector, index }: { sector: SectorView; index: number }) {
       <button
         type="button"
         data-sector={index}
-        aria-label={describeSector(sector, name)}
+        aria-label={describeSector(sector, name, isServed)}
         className="flex min-h-0 items-center gap-[5px] rounded-none border-0 bg-transparent px-[5px] py-0 text-left text-white [text-shadow:0_0_3px_#000,0_1px_2px_#000,0_0_6px_#000] hover:bg-white/15 focus-visible:-outline-offset-3 desk:gap-2 desk:px-2"
         onClick={() => lookAtSector(index)}
       >
@@ -135,6 +150,19 @@ function Band({ sector, index }: { sector: SectorView; index: number }) {
           {!touchesFront && (
             <span className="hidden text-[13px]/none font-semibold desk:block">
               {sentence(holderOf(own))}
+            </span>
+          )}
+          {(hasCrate || isServed) && (
+            <span className="flex gap-1 drop-shadow-[0_0_1.5px_#000]">
+              {isServed && (
+                <span className="flex items-center">
+                  <Icon k="i-prev" className="size-[11px] rotate-180" />
+                  <Icon k="truck" className="size-[15px] desk:size-[18px]" />
+                </span>
+              )}
+              {hasCrate && (
+                <Icon k="crate" className="size-[14px] text-[#f0d49a] desk:size-[17px]" />
+              )}
             </span>
           )}
         </span>
@@ -178,7 +206,14 @@ function FrontMap({ h }: { h: HudView }) {
       <canvas ref={canvas} id="mini" className="absolute inset-0 size-full" aria-hidden="true" />
       <ol id="sectors" className="relative grid h-full" style={NORTH_TO_SOUTH}>
         {h.sectors
-          .map((sector, i) => <Band key={field.sectorNames[i]} sector={sector} index={i} />)
+          .map((sector, i) => (
+            <Band
+              key={field.sectorNames[i]}
+              sector={sector}
+              index={i}
+              isServed={h.truck.sector === i}
+            />
+          ))
           .reverse()}
       </ol>
     </div>
@@ -341,7 +376,20 @@ function News() {
     </div>
   );
 }
-function Reading({ goal }: { goal: string | null }) {
+function TruckCountdown({ truck }: { truck: TruckView }) {
+  if (truck.st !== 'lost') return null;
+  return (
+    <p
+      id="truck-countdown"
+      role="timer"
+      className={`flex w-fit items-center gap-[7px] px-[9px] py-1 text-[15px]/[1.2] font-semibold tabular-nums ${PAPER}`}
+    >
+      <Icon k="truck" className="size-5 text-mine" />
+      Truk baru {truck.replacedIn} dtk
+    </p>
+  );
+}
+function Reading({ goal, truck }: { goal: string | null; truck: TruckView }) {
   return (
     <div
       id="reading"
@@ -351,6 +399,7 @@ function Reading({ goal }: { goal: string | null }) {
         <Goal goal={goal} />
       </div>
       <System />
+      <TruckCountdown truck={truck} />
       <Tip />
       <News />
     </div>
@@ -363,11 +412,17 @@ const EDGE = {
   t: 'top-[160px] left-[clamp(8px,var(--at)-60px,100%-290px)] short:top-[56px] short:left-[clamp(8px,var(--at)-60px,100%-270px)] desk:top-[60px] desk:left-[clamp(8px,var(--at)-60px,100%-480px)] h-[52px] px-3 pt-3.5 pb-1 [clip-path:polygon(0_12px,calc(50%-14px)_12px,50%_0,calc(50%+14px)_12px,100%_12px,100%_100%,0_100%)]',
   b: 'bottom-[calc(var(--foot)+6px)] left-[clamp(8px,var(--at)-60px,100%-290px)] h-[52px] px-3 pt-1 pb-3.5 [clip-path:polygon(0_0,100%_0,100%_calc(100%-12px),calc(50%+14px)_calc(100%-12px),50%_100%,calc(50%-14px)_calc(100%-12px),0_calc(100%-12px))]',
 };
+const nameOfHurt = ({ k, n }: Danger) => (k === 'truck' ? 'Truk' : `Regu ${n}`);
+function describeHurt(d: Danger) {
+  return d.k === 'truck'
+    ? 'Truk diserang. Lihat'
+    : `Regu ${d.n} diserang, ${U[d.k].n.toLowerCase()}. Lihat`;
+}
 function Alert({ d }: { d: Danger | null }) {
   return (
     <>
       <p className="sr-only" role="status">
-        {d && `${U[d.k].n} ${d.n} diserang di luar layar`}
+        {d && `${nameOfHurt(d)} diserang di luar layar`}
       </p>
       {d && (
         <button
@@ -377,11 +432,11 @@ function Alert({ d }: { d: Danger | null }) {
             EDGE[d.edge]
           }`}
           style={{ '--at': `${d.at}px` } as CSSProperties}
-          aria-label={`Regu ${d.n} diserang, ${U[d.k].n.toLowerCase()}. Lihat`}
+          aria-label={describeHurt(d)}
           onClick={lastAlert}
         >
           <Icon k={d.k} className="size-5" />
-          Regu {d.n} diserang
+          {nameOfHurt(d)} diserang
           <Cap k="Spasi" className="" />
         </button>
       )}
@@ -672,19 +727,120 @@ function OrderRow({ h }: { h: HudView }) {
     </div>
   );
 }
-function PlaceForSupplyOrders() {
+function describeSupply({ own, hasCrate, isCrateContested }: SectorView, isServed: boolean) {
+  if (isCrateContested) return 'Peti sedang diperebutkan';
+  if (own === 0) {
+    if (hasCrate) return isServed ? 'Peti ada, truk menunggu' : 'Peti ada di sini';
+    return isServed ? 'Truk melayani sektor ini' : 'Belum ada peti';
+  }
+  if (hasCrate) return 'Peti musuh. Jarah dengan infanteri';
+  return own ? 'Milik musuh' : 'Belum dikuasai';
+}
+function noteOnSending({ st, sector, replacedIn }: TruckView, own: number, isServed: boolean) {
+  if (own !== 0) return 'Bukan sektormu';
+  if (st === 'lost') return `Siap ${replacedIn} dtk`;
+  if (!isServed) return sector < 0 ? 'Kirim ke sini' : 'Alihkan ke sini';
+  if (st === 'out') return 'Di jalan';
+  return st === 'back' ? 'Pulang dulu' : 'Menunggu';
+}
+function noteOnRecalling({ st, sector }: TruckView) {
+  if (sector >= 0) return st === 'out' ? 'Ke markas' : 'Hapus tujuan';
+  return st === 'back' ? 'Sedang pulang' : 'Di markas';
+}
+interface SupplyKey {
+  id: string;
+  icon: Glyph | 'truck';
+  name: string;
+  note: string;
+  shortcut: string;
+  isOn?: boolean;
+  isBlocked: boolean;
+  go: () => void;
+}
+function SupplyKey({ id, icon, name, note, shortcut, isOn, isBlocked, go }: SupplyKey) {
+  return (
+    <button
+      type="button"
+      id={id}
+      aria-pressed={isOn}
+      aria-disabled={isBlocked || undefined}
+      aria-keyshortcuts={shortcut}
+      onClick={go}
+      className={`grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] content-center items-center justify-items-start gap-x-1.5 px-1.5 py-0 text-left text-[14.5px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink max-[374px]:gap-x-1 max-[374px]:px-1 ${
+        PRESS
+      }${OFF}`}
+    >
+      <Icon k={icon} className="row-[1/3] size-[22px] max-[374px]:size-[18px]" />
+      <span className="flex items-center gap-1.5">
+        {name}
+        <Cap k={shortcut} className="" />
+      </span>
+      <small className="text-[12.5px]/[1.1] font-medium whitespace-nowrap">{note}</small>
+    </button>
+  );
+}
+function Supply({ h }: { h: HudView }) {
+  const { truck, supplySector: index } = h;
+  const sector = h.sectors[index];
+  if (!sector) return null;
+  const isServed = truck.sector === index;
   return (
     <div
       id="supply"
       role="group"
-      aria-label="Pasokan"
-      hidden
-      className="absolute top-[200px] right-[116px] left-2 h-[132px] rounded-[3px] bg-board short:top-[104px] short:right-[108px] short:left-auto short:w-[290px] desk:top-[300px] desk:right-[252px] desk:left-auto desk:w-[330px]"
-    />
+      aria-label={`Pasokan untuk ${sectorName(index)}`}
+      className="absolute right-[116px] bottom-[142px] left-2 grid h-[98px] grid-rows-[44px_48px] gap-0.5 rounded-[3px] bg-board p-1 shadow-[0_2px_6px_#0007] short:top-[56px] short:right-[108px] short:bottom-auto short:left-auto short:w-[290px] desk:top-[300px] desk:right-[252px] desk:bottom-auto desk:left-auto desk:w-[330px]"
+    >
+      <div className="flex min-w-0 items-center gap-2 pl-1">
+        <OwnerMark own={sector.own} number={index + 1} className="block size-7 flex-none" />
+        <p className="min-w-0 flex-1 text-[13px]/[1.1] text-mute" aria-live="polite">
+          <b className="block truncate text-[15px]/[1.15] font-bold text-ink">
+            {sectorName(index)}
+          </b>
+          {describeSupply(sector, isServed)}
+        </p>
+        <button
+          type="button"
+          id="supply-close"
+          aria-label="Tutup pasokan"
+          aria-keyshortcuts="Escape"
+          className="-mt-1 -mr-1 grid size-11 flex-none place-items-center border-0 bg-transparent p-0 text-mute hover:text-ink"
+          onClick={closeSupply}
+        >
+          <Icon k="i-x" className="size-4" />
+        </button>
+      </div>
+      <div className="flex gap-1">
+        <SupplyKey
+          id="truck-send"
+          icon="truck"
+          name="Truk"
+          shortcut="T"
+          note={noteOnSending(truck, sector.own, isServed)}
+          isOn={isServed}
+          isBlocked={sector.own !== 0}
+          go={() => sendTruck(index)}
+        />
+        <SupplyKey
+          id="truck-recall"
+          icon="i-back"
+          name="Tarik"
+          shortcut="Y"
+          note={noteOnRecalling(truck)}
+          isBlocked={truck.sector < 0}
+          go={recallTruck}
+        />
+      </div>
+    </div>
   );
 }
+const FOOT_WITH_SUPPLY = '[--foot:240px] short:[--foot:130px] desk:[--foot:160px]';
 const FOOT_WITH_ORDERS = '[--foot:142px] short:[--foot:130px] desk:[--foot:160px]';
 const FOOT = '[--foot:80px] short:[--foot:70px] desk:[--foot:94px]';
+function footOf({ isShopOpen, sel, supplySector }: HudView) {
+  if (supplySector >= 0) return FOOT_WITH_SUPPLY;
+  return isShopOpen || sel ? FOOT_WITH_ORDERS : FOOT;
+}
 function Hud() {
   const h = useStore(ui, (s) => s.hud);
   const mode = useStore(ui, (s) => s.mode);
@@ -704,12 +860,12 @@ function Hud() {
         id="hud"
         role="presentation"
         inert={mode !== 'play'}
-        className={h.isShopOpen || h.sel ? FOOT_WITH_ORDERS : FOOT}
+        className={footOf(h)}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <Reading goal={h.goal} />
+        <Reading goal={h.goal} truck={h.truck} />
         <Rail h={h} />
-        <PlaceForSupplyOrders />
+        <Supply h={h} />
         <Alert d={h.danger} />
         <OrderRow h={h} />
         <Dock h={h} />

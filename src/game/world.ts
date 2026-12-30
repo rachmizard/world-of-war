@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AUTO, C, SC, TAU, U, cam3, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
+import { Sim } from '../sim.ts';
 import type { Obstacle, Road } from '../maps.ts';
 import {
   QS,
@@ -27,6 +28,7 @@ import {
   trenches,
   withTrenches,
 } from './scenery/inlandGround.ts';
+import { supplyModels } from './supplyModels.ts';
 import { DECK_HEIGHT, landingSite, shingleBankHeight, shore, shoreModel } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
@@ -1141,8 +1143,10 @@ const M: Record<string, (halfWidth: number, halfDepth: number) => Part[]> = {
 };
 const sceneryKit = { P, at, on, box, cyl, rock, prof, rbox, lathe, sack, hAt, rr };
 Object.assign(M, inlandModels(sceneryKit));
-const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000, army: 4000 };
+const modelKit = { ...sceneryKit, star, cross };
+const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000, army: 4000, supply: 5000 };
 type SceneryKit = typeof sceneryKit;
+type ModelKit = typeof modelKit;
 const burningBunkers = [
   { sceneryX: 13, sceneryZ: northHq.z - 4, size: 1.2 },
   { sceneryX: -14, sceneryZ: northHq.z - 5, size: 1.1 },
@@ -2361,11 +2365,26 @@ function tankKit(team: Team, s: number) {
   };
 }
 // Side 0 is the player's team, side 1 the other
+const teamsOf = (t: Team) => [t, t === 'germany' ? 'america' : 'germany'] satisfies Team[];
 const kits = (t: Team) =>
-  ([t, t === 'germany' ? 'america' : 'germany'] satisfies Team[]).map((team, s) => ({
+  teamsOf(t).map((team, s) => ({
     ...manKit(team, s),
     ...tankKit(team, s),
   }));
+const supplyParts = supplyModels(modelKit);
+function withSupplySeed<Model>(build: () => Model) {
+  const seedOfTheArmy = reseed(SCATTER_SEED.supply);
+  const model = build();
+  reseed(seedOfTheArmy);
+  return model;
+}
+const supplyKits = (t: Team) =>
+  withSupplySeed(() =>
+    teamsOf(t).map((team, side) => ({
+      truck: merge(supplyParts.truck(team, side, LOOK[team]), { ao: 0.7 }),
+      crate: merge(supplyParts.crate(team, side, LOOK[team]), { ao: 0.4 }),
+    })),
+  );
 let worn = app.team;
 const KIT = kits(worn);
 const hullG = KIT.map((k) => k.hull);
@@ -2391,6 +2410,16 @@ const MOST_WRECKS = 4;
 const TANKS = MOST_SQUADS + MOST_WRECKS;
 const linkI = inst(linkG, VT, TANKS * 76);
 const wheelI = KIT.map((k) => inst(k.wheel, VS, TANKS * 14));
+const SUPPLY_KIT = supplyKits(worn);
+const TRUCKS_AND_WRECKS = 4;
+const MOST_WHEELS = 6;
+const truckI = SUPPLY_KIT.map(({ truck }) => inst(truck, VT, TRUCKS_AND_WRECKS));
+const crateI = SUPPLY_KIT.map(({ crate }) => inst(crate, VS, field.sectors.length + 1));
+const truckWheelI = inst(
+  withSupplySeed(() => merge(supplyParts.wheel())),
+  VS,
+  2 * TRUCKS_AND_WRECKS * MOST_WHEELS,
+);
 const WRECK = uber({ mud: 1, rim: 0.02 });
 WRECK.color.setRGB(0.13, 0.11, 0.1);
 // Swap the models of both sides. Instanced meshes take the new geometry at once, tanks from their next build
@@ -2401,6 +2430,10 @@ function dress(t: Team) {
     m.geometry.dispose();
     m.geometry = g;
   };
+  supplyKits(t).forEach(({ truck, crate }, side) => {
+    swap(truckI[side], truck);
+    swap(crateI[side], crate);
+  });
   kits(t).forEach((k, s) => {
     for (const p of Object.keys(manI) as (keyof typeof manI)[]) swap(manI[p][s], k[p]);
     swap(wheelI[s], k.wheel);
@@ -2448,6 +2481,8 @@ function fogPaint() {
     fg.fill();
   };
   for (const u of app.G.units) if (!u.s) eye(u.x, u.z, U[u.k].see);
+  const [truck] = app.G.trucks;
+  if (Sim.isOnTheRoad(truck)) eye(truck.x, truck.z, C.truck.see);
   eye(southHq.x, southHq.z, 22);
   fogT.needsUpdate = true;
 }
@@ -2510,6 +2545,11 @@ export {
   TANKS,
   linkI,
   wheelI,
+  TRUCKS_AND_WRECKS,
+  truckI,
+  crateI,
+  truckWheelI,
+  teamsOf,
   trackPath,
   barG,
   hullG,
@@ -2522,4 +2562,4 @@ export {
   flags,
   fogPaint,
 };
-export type { Part, SceneryKit };
+export type { ModelKit, Part, SceneryKit };

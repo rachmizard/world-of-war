@@ -27,6 +27,8 @@ Internet hanya dipakai untuk memuat font.
 | Berhenti | Tombol **Berhenti** | `F` |
 | Granat | Tombol **Granat**, lalu ketuk sasaran | `G`, lalu klik |
 | Mundur | Tombol **Mundur** | `R` |
+| Kirim atau alihkan truk | Ketuk sektormu di peta, lalu **Truk** | Klik sektornya, lalu **Truk**. Atau `T` untuk sektormu yang terdekat, lalu `T` lagi |
+| Tarik truk | Ketuk satu sektor di peta, lalu **Tarik** | `Y` |
 | Simpan grup | – | `Shift`+`1`–`8` atau `Ctrl`+`1`–`8` |
 | Pilih grup | – | `1`–`8`, tekan lagi untuk melihatnya |
 | Kamera | Geser, cubit | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll |
@@ -73,6 +75,8 @@ Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
 - **Serangan samping:** tembakan infanteri ke senapan mesin 2,2 kali lebih kuat dari luar kipas tembaknya.
 - **Tank:** pelat belakangnya paling tipis. Tank tidak bisa merebut titik.
 - **Mundur:** regu lari ke markas dan pulih di sana.
+- **Truk pasokan:** truk mengantar satu peti ke satu sektormu, lalu pulang. Selama petinya masih ada, truk menunggu di markas. Truk bukan regu, jadi tidak memakan tempat. Kalau hancur, penggantinya siap 45 detik kemudian. Kalau sektor tujuannya jatuh di tengah jalan, truk berbalik.
+- **Peti:** peti ikut pemilik sektornya. Infanteri yang berdiri di samping peti musuh menjarahnya dalam 6 detik dan mendapat 60 pasokan. Kalau kedua pihak ada di sana, tidak ada yang bisa menjarah.
 
 ## Kembangkan
 
@@ -108,6 +112,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/audio/` | Rekaman suara CC0. Daftar sumbernya di [README](src/audio/README.md) |
 | `src/game/soldier.ts` | Pose tiap tentara: langkah, bidik, tiarap, lempar granat, jatuh |
 | `src/game/tank.ts` | Gerak tank: suspensi, track, roda, hentakan meriam, bangkai |
+| `src/game/supplyModels.ts` | Model truk dan peti untuk tiap tim |
+| `src/game/truck.ts` | Gerak truk, roda, peti, dan bangkainya |
 | `src/game/fx.ts` | Ledakan, asap, dan formasi regu |
 | `src/game/camera.ts` | Kamera dan bayangan |
 | `src/game/steps.ts` | Isi panduan dan tip |
@@ -137,6 +143,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
 - `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
+  Baris *my truck* dan *both trucks* mengirim truk ke sektor terdepan.
 
 ## Uji visual
 

@@ -2,7 +2,18 @@ import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { FRAME, LAUNCH, facingArmies, open, run, runUndrawn, state } from './harness.ts';
+import {
+  FRAME,
+  LAUNCH,
+  facingArmies,
+  open,
+  putCrate,
+  putTruckOnTheRoad,
+  run,
+  runUndrawn,
+  state,
+  takeBluff,
+} from './harness.ts';
 import type { Tier } from './harness.ts';
 
 const QUIET_MATCH_SEED = 49;
@@ -10,11 +21,20 @@ const FIREFIGHT_MATCH_SEED = 6;
 const CAMERA = { x: 0, z: 6, h: 34 };
 const QUIET_SECOND = 4;
 const FIREFIGHT_SECOND = 142;
+function eightSquadsWithSupply() {
+  const G = facingArmies(8);
+  takeBluff(G);
+  putCrate(G, 2);
+  putTruckOnTheRoad(G, 0, 18, 14);
+  putTruckOnTheRoad(G, 1, -18, -8);
+  return G;
+}
 const SCENES = {
   quiet: state(QUIET_MATCH_SEED, QUIET_SECOND),
   firefight: state(FIREFIGHT_MATCH_SEED, FIREFIGHT_SECOND),
   sixSquadsPerSide: facingArmies(6),
   eightSquadsPerSide: facingArmies(8),
+  eightSquadsWithSupply: eightSquadsWithSupply(),
 };
 const TIERS: Tier[] = ['low', 'mid', 'high'];
 const SECONDS_UNTIL_SMOKE_BUILDS_UP = (60 * FRAME) / 1000;

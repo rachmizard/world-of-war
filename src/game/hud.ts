@@ -1,15 +1,30 @@
 import { Sim } from '../sim.ts';
-import type { CaptureBlock, Kind, Pos, Unit } from '../sim.ts';
-import { C, KS, MARK, SD, TAU, U, cam, cam3, clamp, field, hyp, mark, sectorName } from './core.ts';
+import type { CaptureBlock, Kind, Pos, Target, Unit } from '../sim.ts';
+import {
+  C,
+  KS,
+  MARK,
+  SD,
+  TAU,
+  TRUCK_SHAPE,
+  U,
+  cam,
+  cam3,
+  clamp,
+  field,
+  hyp,
+  mark,
+  sectorName,
+} from './core.ts';
 import { app, ui } from './state.ts';
-import type { Danger, Queued } from './state.ts';
+import type { Danger, Queued, SectorView, TruckView } from './state.ts';
 import { UU } from './materials.ts';
 import { tone } from './audio.ts';
 import { riseAt } from './world.ts';
 import { centreOf, float, say, vis } from './fx.ts';
 import { atHeight, covered, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
-import { isBehindPanels, status, wayOut } from './overlay.ts';
+import { distanceFromCamera, isBehindPanels, status, wayOut } from './overlay.ts';
 import { ENDING_SECONDS, income, nextGoal, secondsToAfford } from './goal.ts';
 
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
@@ -29,26 +44,34 @@ function seat(a: Unit[]) {
       else s[i] = id;
     }
 }
-// The squad hit last while it is out of view. It keeps the tag until it is safe or in view, and Space goes there
-let hurt = 0;
-let hurtT = 0;
+const SECONDS_UNDER_FIRE = 3;
+const SECONDS_BETWEEN_ALARMS = 6;
+let taggedId = 0;
+let taggedAt = 0;
+const isTruckInDanger = () => {
+  const [truck] = app.G.trucks;
+  return Sim.isOnTheRoad(truck) && app.G.t - truck.hit < SECONDS_UNDER_FIRE;
+};
 function danger(a: Unit[]): Danger | null {
   const { t } = app.G;
-  if (t < hurtT) {
-    hurt = 0;
-    hurtT = 0;
-  } // a new match
-  const away = (u: Unit) => {
+  const isNewMatch = t < taggedAt;
+  if (isNewMatch) {
+    taggedId = 0;
+    taggedAt = 0;
+  }
+  const away = (u: Target) => {
     const [x, y] = scr(u.x, 0, u.z);
     return x < 0 || x > vw || y < 0 || y > vh || u.z > cam3.position.z - 2 || isBehindPanels(x, y);
   };
-  const u = a
-    .filter((o) => o.st !== 'retreat' && t - o.hit < 3 && away(o))
-    .sort((i, j) => +(j.id === hurt) - +(i.id === hurt) || j.hit - i.hit)[0];
+  const underFire: Target[] = a.filter((o) => o.st !== 'retreat' && t - o.hit < SECONDS_UNDER_FIRE);
+  if (isTruckInDanger()) underFire.push(app.G.trucks[0]);
+  const [u] = underFire
+    .filter(away)
+    .sort((i, j) => +(j.id === taggedId) - +(i.id === taggedId) || j.hit - i.hit);
   if (!u) return null;
-  if (u.id !== hurt || t - hurtT > 6) tone([330, 330], 0.05);
-  hurt = u.id;
-  hurtT = t;
+  if (u.id !== taggedId || t - taggedAt > SECONDS_BETWEEN_ALARMS) tone([330, 330], 0.05);
+  taggedId = u.id;
+  taggedAt = t;
   app.alert = { x: u.x, z: u.z };
   const dx = u.x - cam.x;
   const dz = u.z - cam.z;
@@ -73,6 +96,20 @@ function warnOfCaptures() {
     tone([330, 294], 0.04);
   });
 }
+let warnedOfLootingAt: number[] = [];
+function warnOfLooting() {
+  const { t, crates, sectors } = app.G;
+  if (warnedOfLootingAt.some((earlier) => earlier > t)) warnedOfLootingAt = [];
+  for (const crate of crates) {
+    const { sector, looted, con } = crate;
+    const isBeingLost = sectors[sector].own === 0 && looted > 0 && !con;
+    const secondsSinceWarning = t - (warnedOfLootingAt[sector] ?? -Infinity);
+    if (!isBeingLost || secondsSinceWarning < SECONDS_BETWEEN_WARNINGS) continue;
+    warnedOfLootingAt[sector] = t;
+    say(`Musuh mulai menjarah petimu di ${sectorName(sector)}`, crate, false, 'crate');
+    tone([330, 294], 0.04);
+  }
+}
 function warnOfEnding() {
   if (app.tips.has('ending')) return;
   app.tips.add('ending');
@@ -86,9 +123,12 @@ const fromLeftToRight = (sector: number) =>
   field.strongpoints
     .flatMap((place, i) => (place.sector === sector ? [i] : []))
     .sort((i, j) => field.strongpoints[i].x - field.strongpoints[j].x);
-const sectorViews = () =>
+const sectorViews = (): SectorView[] =>
   app.G.sectors.map(({ own, opensAt }, i) => ({
     own,
+    hasCrate: !!Sim.crateIn(app.G, i),
+    isCrateContested: !!Sim.crateIn(app.G, i)?.con,
+    takeFirst: Sim.truckBlock(app.G, 0, i)?.takeFirst ?? -1,
     touchesFront: Sim.touchesFront(app.G, i),
     isFrontLineNorth: i + 1 < app.G.sectors.length && app.G.sectors[i + 1].own !== own,
     opensIn: Math.max(0, Math.ceil(opensAt - app.G.t)),
@@ -97,12 +137,22 @@ const sectorViews = () =>
       return { own: holder, by, p };
     }),
   }));
+const truckView = (): TruckView => {
+  const [{ st, sector, replacedIn }] = app.G.trucks;
+  return {
+    st,
+    sector,
+    isWaiting: st === 'home' && sector >= 0,
+    replacedIn: Math.ceil(replacedIn),
+  };
+};
 let chosenBefore = '';
 let wasGuideBuying = false;
 function followShop(isArmyFull: boolean, isGuideBuying: boolean) {
   const chosen = [...app.sel].join();
   if (isGuideBuying && !wasGuideBuying) app.isShopOpen = true;
   else if (isArmyFull || chosen !== chosenBefore) app.isShopOpen = false;
+  if (chosen !== chosenBefore) app.supplySector = -1;
   chosenBefore = chosen;
   wasGuideBuying = isGuideBuying;
 }
@@ -119,6 +169,7 @@ function hud() {
   const isEnding = G.left <= ENDING_SECONDS;
   if (app.mode === 'play') {
     warnOfCaptures();
+    warnOfLooting();
     if (isEnding) warnOfEnding();
   }
   const buyable = KS.map((k) => {
@@ -170,6 +221,8 @@ function hud() {
       aim: app.aim,
       gren: inf.length ? Math.max(0, Math.min(...inf.map((u) => u.gcd))) : null,
       danger: app.mode === 'play' ? danger(a) : null,
+      truck: truckView(),
+      supplySector: app.supplySector,
     },
   });
 }
@@ -179,6 +232,7 @@ const ROOMY_MAP_PIXELS = 150;
 const BESIDE_THE_NAMES = { from: 0.5, to: 0.97 };
 const WHOLE_WIDTH = { from: 0, to: 1 };
 const detailOn = (width: number) => (width > ROOMY_MAP_PIXELS ? BESIDE_THE_NAMES : WHOLE_WIDTH);
+const TRUCK_PICTURE = new Path2D(TRUCK_SHAPE);
 const ROADS = field.roads.map(({ from, bends }) => {
   const path = new Path2D();
   path.moveTo(...from);
@@ -187,6 +241,7 @@ const ROADS = field.roads.map(({ from, bends }) => {
 });
 const ROAD_METRES = 3.6;
 const FRAME_INSET = 1.5;
+const TRUCK_PIXELS = 13;
 const TOOTH_PIXELS = 8;
 const TOOTH_HEIGHT = 5;
 function drawTeeth(m: CanvasRenderingContext2D, width: number, y: number) {
@@ -273,6 +328,26 @@ function drawMini(cv: HTMLCanvasElement) {
       m.fillStyle = app.sel.has(u.id) ? '#ffcf3a' : sideColour;
       shape(u.s, u.x, u.z, r);
     }
+  const drawCrate = (x: number, z: number) => {
+    m.fillStyle = '#141a0e';
+    m.fillRect(X(x) - 4, Z(z) - 4, 8, 8);
+    m.fillStyle = '#e8c98c';
+    m.fillRect(X(x) - 2.5, Z(z) - 2.5, 5, 5);
+  };
+  if (width > ROOMY_MAP_PIXELS) for (const { x, z } of app.G.crates) drawCrate(x, z);
+  for (const truck of app.G.trucks)
+    if (Sim.isOnTheRoad(truck) && (!truck.s || truck.vis)) {
+      const { s, x, z } = truck;
+      m.save();
+      m.translate(X(x) - TRUCK_PIXELS / 2, Z(z) - TRUCK_PIXELS / 2);
+      m.scale(TRUCK_PIXELS / 24, TRUCK_PIXELS / 24);
+      m.lineWidth = 6;
+      m.strokeStyle = '#141a0e';
+      m.stroke(TRUCK_PICTURE);
+      m.fillStyle = s ? '#ffb9a6' : '#fff';
+      m.fill(TRUCK_PICTURE);
+      m.restore();
+    }
   m.strokeStyle = '#fff';
   m.lineWidth = 1.5;
   if (ui.getState().hud?.danger && app.alert) {
@@ -302,7 +377,59 @@ function lookAtSector(sector: number) {
   const { x, z } = centreOf(sector);
   cam.x = x;
   cam.z = z;
+  openSupply(sector);
+}
+function openSupply(sector: number) {
+  app.supplySector = sector;
+  app.aim = '';
   tone([880], 0.03);
+  hud();
+}
+function closeSupply() {
+  app.supplySector = -1;
+  hud();
+}
+function openNearestSupply() {
+  const [nearest] = app.G.sectors
+    .flatMap(({ own }, i) => (own === 0 ? [i] : []))
+    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
+  if (nearest !== undefined) openSupply(nearest);
+}
+function reportTruck() {
+  const [{ st, sector, replacedIn }] = app.G.trucks;
+  const name = sectorName(sector);
+  if (st === 'lost') return `Truk baru siap ${Math.ceil(replacedIn)} detik lagi, lalu ke ${name}.`;
+  if (Sim.isSupplied(app.G, sector)) return `${name} sudah punya peti. Truk menunggu di markas.`;
+  if (st === 'back') return `Truk pulang dulu untuk memuat peti, lalu ke ${name}.`;
+  return `Truk menuju ${name}.`;
+}
+function sendTruck(sector: number) {
+  const block = Sim.truckBlock(app.G, 0, sector);
+  if (block) {
+    say(`Truk hanya melayani sektormu. Rebut dulu ${sectorName(block.takeFirst)}.`);
+    tone([262], 0.04);
+    return;
+  }
+  Sim.sendTruck(app.G, 0, sector);
+  say(reportTruck(), undefined, false, 'truck');
+  tone([440, 554], 0.05);
+  closeSupply();
+}
+function recallTruck() {
+  if (!Sim.recallTruck(app.G, 0)) {
+    say('Truk tidak sedang melayani sektor. Pilih sektormu di peta untuk mengirimnya.');
+    tone([262], 0.04);
+    return;
+  }
+  const [{ st }] = app.G.trucks;
+  say(
+    st === 'back' ? 'Truk kembali ke markas.' : 'Tujuan truk dihapus. Truk menunggu perintah.',
+    undefined,
+    false,
+    'truck',
+  );
+  tone([392, 330], 0.05);
+  closeSupply();
 }
 function lookAtMap(cv: HTMLCanvasElement, clientX: number, clientY: number) {
   const { left, top, width, height } = cv.getBoundingClientRect();
@@ -382,9 +509,14 @@ function refuseCapture(strongpoint: number, block: CaptureBlock) {
   float('Terkunci', place.x, place.z);
   say(`${sectorName(place.sector)} belum bisa direbut. ${wayOut(block)}.`);
 }
-function order(p: Pos, foe?: Unit | null, go = false) {
+const lootableCrateAt = (p: Pos) =>
+  app.G.crates.find(
+    (crate) => app.G.sectors[crate.sector].own !== 0 && hyp(crate.x - p.x, crate.z - p.z) < 3,
+  );
+function order(p: Pos, foe?: Target | null, go = false) {
   const a = able();
   app.aim = '';
+  app.supplySector = -1;
   if (!a.length) refuse(p);
   else if (foe) {
     a.forEach((u) => Sim.attack(app.G, u, foe.id));
@@ -412,6 +544,10 @@ function order(p: Pos, foe?: Unit | null, go = false) {
     else if (target >= 0 && onlyTanks) {
       float('Tank tidak bisa merebut titik', p.x, p.z);
       say('Tank tidak bisa merebut titik. Kirim infanteri atau senapan mesin.');
+    } else if (lootableCrateAt(p)) {
+      const hasLooter = a.some((u) => u.k === 'inf');
+      float(hasLooter ? 'Jarah peti' : 'Hanya infanteri yang bisa menjarah', p.x, p.z);
+      if (!hasLooter) say('Hanya infanteri yang bisa menjarah peti. Kirim infanteri.');
     } else if (go) float('Serbu', p.x, p.z);
     tone(go ? [520, 600] : [520], 0.03);
   }
@@ -492,6 +628,7 @@ function back() {
     app.aim = '';
     hud();
   } else if (app.isShopOpen) toggleShop();
+  else if (app.supplySector >= 0) closeSupply();
   else unpick();
 }
 function save(n: number) {
@@ -532,17 +669,21 @@ export {
   back,
   buy,
   cancel,
+  closeSupply,
   drawMini,
   hud,
   lastAlert,
   lookAtMap,
   lookAtSector,
+  openNearestSupply,
   order,
   pick,
   pickAll,
   recall,
+  recallTruck,
   retreat,
   save,
+  sendTruck,
   stop,
   toggleShop,
   toss,

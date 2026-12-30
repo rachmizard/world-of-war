@@ -1,15 +1,19 @@
 // Baseline screenshots. Update with `bun run baseline:visual --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
-import type { Match } from '../../src/sim.ts';
+import { Sim, type Kind, type Match, type Side } from '../../src/sim.ts';
 import {
   FRAME,
   advance,
   facingArmies,
   open,
+  depotOf,
+  putCrate,
+  putTruckOnTheRoad,
   run,
   runUndrawn,
   snap,
   state,
+  takeBluff,
   type Scene,
   type Tier,
 } from './harness.ts';
@@ -32,6 +36,34 @@ const SCENE = {
   'sea-wall': { G: state(75, 282), cam: { x: 0, z: 49, h: 30 } },
 };
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
+const quietBluff = () => {
+  const G = state(75, 40);
+  G.units = [];
+  takeBluff(G);
+  return G;
+};
+const place = (G: Match, side: Side, kind: Kind, x: number, z: number) => {
+  Sim.spawn(G, side, kind);
+  Object.assign(G.units.at(-1)!, { x, z, px: x, pz: z });
+};
+const delivery = () => {
+  const G = quietBluff();
+  putCrate(G, 1);
+  putTruckOnTheRoad(G, 0, 0, 44);
+  return { G, cam: { x: 3, z: 44, h: 18 } };
+};
+const looting = () => {
+  const G = quietBluff();
+  const [x, z] = depotOf(G, 3, 1);
+  putTruckOnTheRoad(G, 1, x + 13, z - 2);
+  putCrate(G, 2);
+  putCrate(G, 3);
+  G.crates[1].looted = 0.4;
+  place(G, 0, 'inf', x + 2, z + 1);
+  place(G, 0, 'mg', x - 9, z + 9);
+  Sim.sendTruck(G, 0, 2);
+  return { G, cam: { x, z: z + 4, h: 34 } };
+};
 const shot = async (page: Page, name: string) =>
   expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot(`${name}.png`);
 // No HUD or icons, so the 3D scene fills the image
@@ -82,6 +114,12 @@ for (const team of ['america', 'germany'] as const)
       await play(page, 'mid', { G: state(75, 282), cam: { x: 0, z, h: 44 }, team });
       await shot(page, `${part}-${team}`);
     });
+
+for (const team of ['america', 'germany'] as const)
+  test(`supply truck and crate for ${team}`, async ({ page }) => {
+    await play(page, 'mid', { ...delivery(), team }, 6, ONLY3D);
+    await shot(page, `supply-truck-${team}`);
+  });
 
 const FARTHEST_ZOOM = 78;
 const SECTOR_IN_SCENERY = { bluff: 0, village: -36, inland: -68 };
@@ -204,6 +242,12 @@ test.describe('laptop', () => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'laptop-eight-squads');
   });
+  test('supply orders and looting', async ({ page }) => {
+    await play(page, 'low', looting());
+    await page.keyboard.press('t');
+    await run(page, 2);
+    await shot(page, 'laptop-supply');
+  });
 });
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
@@ -214,6 +258,12 @@ test.describe('phone held sideways', () => {
   test('sideways eight squads', async ({ page }) => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'sideways-eight-squads');
+  });
+  test('sideways supply orders', async ({ page }) => {
+    await play(page, 'low', delivery());
+    await page.tap('[data-sector="1"]');
+    await run(page, 2);
+    await shot(page, 'sideways-supply');
   });
   test('sideways menu', async ({ page }) => {
     await open(page, 'low');
@@ -235,6 +285,12 @@ test.describe('phone', () => {
   test('eight squads', async ({ page }) => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'phone-eight-squads');
+  });
+  test('supply orders', async ({ page }) => {
+    await play(page, 'low', delivery());
+    await page.tap('[data-sector="1"]');
+    await run(page, 2);
+    await shot(page, 'phone-supply');
   });
   test('menu', async ({ page }) => {
     await open(page, 'low');

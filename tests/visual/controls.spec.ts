@@ -6,6 +6,7 @@ import {
   FRAME,
   facingArmies,
   open,
+  overlaps,
   run,
   runUndrawn,
   snap,
@@ -1167,25 +1168,6 @@ const shareOfScreenWithoutHud = (page: Page) =>
       }
     return free / all;
   });
-const overlaps = (page: Page, ids: string[]) =>
-  page.evaluate((names) => {
-    const boxes = names.flatMap((id) => {
-      const box = document.getElementById(id)?.getBoundingClientRect();
-      return box?.width ? [{ id, box }] : [];
-    });
-    return boxes.flatMap((a, i) =>
-      boxes
-        .slice(i + 1)
-        .filter(
-          (b) =>
-            a.box.left < b.box.right &&
-            b.box.left < a.box.right &&
-            a.box.top < b.box.bottom &&
-            b.box.top < a.box.bottom,
-        )
-        .map((b) => `${a.id} on ${b.id}`),
-    );
-  }, ids);
 test('eight cards fit a finger on every screen, and no part of the HUD covers another', async ({
   page,
 }) => {
@@ -1275,9 +1257,9 @@ for (const { name, width, height, battleShare } of MAIN_SIZES)
     await page.locator('#buy [data-k=inf]').click();
     await expect(page.locator('#cards [data-q]')).toHaveCount(1);
 
-    const supply = page.locator('#supply');
-    await expect(supply).toBeHidden();
-    await supply.evaluate((e) => e.removeAttribute('hidden'));
+    await expect(page.locator('#supply')).toHaveCount(0);
+    await page.locator('[data-sector="1"]').click();
+    await expect(page.locator('#supply')).toBeVisible();
     expect(await overlaps(page, ['supply', 'goal', 'system', 'rail', 'orders', 'dock'])).toEqual(
       [],
     );
