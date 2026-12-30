@@ -17,6 +17,7 @@ function quietMatch() {
   const enemyWaits = true;
   const match = Sim.newGame(5, 'normal', enemyWaits);
   match.units = [];
+  match.nests = [];
   return match;
 }
 function place(match: Match, side: Side, kind: Kind, { x, z }: Pos) {
