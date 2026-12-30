@@ -15,9 +15,9 @@ const boom = (G: Match) => {
 };
 const SCENE = {
   firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },
-  tank: { G: state(6, 142), cam: { x: 0, z: 5, h: 34 } },
-  explosion: { G: boom(state(6, 142)), cam: { x: 1, z: 7, h: 26 } },
-  beach: { G: state(6, 142), cam: { x: 4, z: 84, h: 24 } },
+  tank: { G: state(75, 282), cam: { x: 0, z: 5, h: 34 } },
+  explosion: { G: boom(state(75, 282)), cam: { x: 1, z: 7, h: 26 } },
+  beach: { G: state(75, 282), cam: { x: 4, z: 84, h: 24 } },
 };
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const shot = async (page: Page, name: string) =>
@@ -65,7 +65,7 @@ for (const team of ['america', 'germany'] as const)
     ['north', -45],
   ] as const)
     test(`${part} of the map for ${team}`, async ({ page }) => {
-      await play(page, 'mid', { G: state(6, 142), cam: { x: 0, z, h: 44 }, team });
+      await play(page, 'mid', { G: state(75, 282), cam: { x: 0, z, h: 44 }, team });
       await shot(page, `${part}-${team}`);
     });
 

@@ -20,6 +20,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 ## Catatan
 
 - Butuh Node.js 22.18 atau lebih baru selain Bun. Pembulatan angka di Bun sedikit beda dari Chrome, jadi sim yang harus sama persis dijalankan dengan Node.
+- Node dan Chrome membulatkan `sin`, `cos`, dan `atan2` sedikit berbeda pada sebagian angka. Kalau adegan gagal di `browser sim = Node sim` dengan beda hanya di digit terakhir, pilih detik atau seed lain untuk `state()` di `scenes.spec.ts`.
 - Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
 - `settle()` di `harness.ts` menunggu beberapa frame browser tanpa frame game. HUD bawah dipasang dulu, lalu ukuran kanvas berubah, dan perubahan setelah frame game terakhir akan mengosongkan kanvas.
 - `GAME_URL` mengarahkan uji ke build lain. `MAX_DIFF` mengatur bagian piksel yang boleh beda (bawaan 0,001), `THRESHOLD` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.
