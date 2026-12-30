@@ -19,6 +19,7 @@ import {
   retreat,
   save,
   stop,
+  toggleShop,
   toss,
 } from './hud.ts';
 
@@ -259,15 +260,25 @@ document.documentElement.addEventListener('pointerleave', still);
 // W, A, S, D and the arrows move the camera (loop.ts), so no order may use them.
 const keys = new Set<string>();
 const SQUAD_KEY = new RegExp(`^(?:Digit|Numpad)([1-${C.popMax}])$`);
+function openShopByKey() {
+  toggleShop();
+  if (!app.isShopOpen) return;
+  setTimeout(() => {
+    const kinds = [...document.querySelectorAll<HTMLElement>('#buy [data-k]')];
+    const affordable = kinds.find((kind) => kind.ariaDisabled !== 'true');
+    (affordable ?? kinds[0])?.focus();
+  });
+}
 const KEY: Record<string, () => void> = {
   e: aimGo,
   f: stop,
   g: aimGren,
   r: retreat,
+  b: openShopByKey,
   q: pickAll,
   ' ': lastAlert,
   escape() {
-    if (app.aim || app.sel.size) back();
+    if (app.aim || app.isShopOpen || app.sel.size) back();
     else app.mode = 'pause';
   },
 }; // pause() lives in menu.ts, after this module

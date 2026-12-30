@@ -15,9 +15,9 @@ Internet hanya dipakai untuk memuat font.
 | Pilih regu | Ketuk regu | Klik, tarik kotak, atau tombol `1`–`8` |
 | Pilih semua regu sejenis | Ketuk dua kali | Klik dua kali |
 | Pilih beberapa regu | Tahan kartu regu | Tarik kotak, atau `Shift`+klik kartu |
-| Pilih semua | Tombol **Semua**, saat tidak ada regu terpilih | `Q` |
+| Pilih semua | Tombol **Semua** | `Q` |
 | Batal pilih | Tombol **Batal** | `Esc` |
-| Beli regu | Tombol di bawah. Saat ada regu terpilih, tekan **Beli** dulu | Tombol di bawah |
+| Beli regu | Ketuk **Beli** di kartu kosong, lalu pilih regunya | `B` atau klik **Beli**, lalu pilih regunya |
 | Batalkan pembelian | Ketuk kartu regu yang masih dikirim, pasokan kembali penuh | Klik kartunya |
 | Bergerak | Ketuk tujuan | Klik kanan tujuan |
 | Kirim ke titik garis depan | Ketuk titik atau tandanya | Klik kanan, atau `Z`, `X`, `C` dari kiri |
@@ -28,7 +28,8 @@ Internet hanya dipakai untuk memuat font.
 | Mundur | Tombol **Mundur** | `R` |
 | Simpan grup | – | `Shift`+`1`–`8` atau `Ctrl`+`1`–`8` |
 | Pilih grup | – | `1`–`8`, tekan lagi untuk melihatnya |
-| Kamera | Geser, cubit, peta kecil | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll, peta kecil |
+| Kamera | Geser, cubit | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll |
+| Lihat satu sektor | Ketuk sektornya di peta | Klik sektornya di peta, atau tarik di atas peta |
 | Ke kabar terakhir | Ketuk tanda merah **Regu … diserang** di tepi layar | `Spasi` |
 | Jeda | Tombol jeda | `Esc`, saat tidak ada regu terpilih |
 
@@ -36,7 +37,7 @@ Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, paka
 
 Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Medan terbagi menjadi lima sektor, masing-masing dengan dua atau tiga titik: Pantai, Tembok laut, Tebing, Desa Vierville, dan Jalan pedalaman.
 
-Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis.
+Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis. Baris tujuan di kiri atas selalu menyebut langkah berikutnya, dan peta di kanan menunjukkan garis depan dengan sisimu di bawah.
 
 - Tiap pihak mulai dengan dua sektor. Tebing di tengah belum dikuasai siapa pun.
 - Hanya sektor di garis depan yang bisa direbut. Titik di sektor lain bergambar gembok.
@@ -85,7 +86,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/maps.ts` | Data tiap peta: ukuran, markas, sektor, titik kuat, rintangan, perlindungan, dan jalan |
 | `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
-| `src/ui/Hud.tsx` | Kartu regu, pembelian, peta kecil, panduan, pesan |
+| `src/ui/Hud.tsx` | Peta garis depan, tujuan, kartu regu, pembelian, perintah, panduan, pesan |
 | `src/ui/Menu.tsx` | Kerangka menu: latar, papan ketik, dan pilihan layar |
 | `src/ui/menu/` | Satu berkas per layar menu, plus `kit.tsx` untuk bagian yang dipakai bersama |
 | `src/game/film.ts` | Adegan 3D di belakang menu dan gerak kameranya |
@@ -108,6 +109,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/camera.ts` | Kamera dan bayangan |
 | `src/game/steps.ts` | Isi panduan dan tip |
 | `src/game/overlay.ts` | Ikon regu, HP, dan penanda di atas 3D |
+| `src/game/goal.ts` | Kalimat tujuan: apa yang berguna dilakukan sekarang |
 | `src/game/hud.ts` | Isi HUD untuk React, perintah tombol, gambar peta kecil |
 | `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |

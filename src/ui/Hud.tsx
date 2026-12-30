@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { FREE, MARK, SD, U, cam, field, mark, sectorName } from '../game/core.ts';
+import { FREE, MARK, SD, U, field, mark, sectorName } from '../game/core.ts';
 import { ui } from '../game/state.ts';
 import type {
   Card,
@@ -13,6 +13,7 @@ import type {
   StrongpointView,
   Txt,
 } from '../game/state.ts';
+import { fitBattle, releaseBattle } from '../game/camera.ts';
 import { STAT } from '../game/overlay.ts';
 import {
   aimGo,
@@ -22,11 +23,13 @@ import {
   cancel,
   drawMini,
   lastAlert,
-  miniSize,
+  lookAtMap,
+  lookAtSector,
   pick,
   pickAll,
   retreat,
   stop,
+  toggleShop,
 } from '../game/hud.ts';
 import { endGuide, endTip } from '../game/tutorial.ts';
 import { mute, pause } from '../game/menu.ts';
@@ -34,40 +37,53 @@ import { Cap } from './Cap.tsx';
 import { Icon } from './Icon.tsx';
 import type { Glyph } from './Icon.tsx';
 
-// Paper is for reading, metal is for pressing, yellow is only for "selected" and "do this now"
 const pct = (v: number) => `${v * 100}%`;
 const num = (v: number) => v.toFixed(1).replace('.', ',');
 const word = (t: Txt, touch: boolean) => (typeof t === 'string' ? t : t[+touch]);
 const PRESS = 'rounded-[3px] border-edge bg-metal hover:brightness-115 active:translate-y-px';
 const OFF =
-  ' disabled:border-[#48523a] disabled:bg-[#282f20] disabled:text-[#aeb598] disabled:opacity-100 disabled:hover:brightness-100 disabled:active:translate-y-0';
+  ' aria-disabled:border-[#48523a] aria-disabled:bg-[#282f20] aria-disabled:text-[#aeb598] aria-disabled:hover:brightness-100';
+const PAPER = 'rounded-[2px] bg-paper text-print shadow-[0_2px_6px_#0007]';
 
 const holderOf = (own: number) => {
   if (own < 0) return 'belum dikuasai';
-  return own ? 'dikuasai musuh' : 'milikmu';
+  return own ? 'milik musuh' : 'milikmu';
 };
-function OwnerMark({ own, className }: { own: number; className: string }) {
+interface OwnerMarkProps {
+  own: number;
+  className: string;
+  number?: number;
+}
+function OwnerMark({ own, className, number }: OwnerMarkProps) {
   return (
     <svg viewBox="-1 -1 34 34" className={className} aria-hidden="true">
       <path
         d={MARK[mark(own)]}
         fill={own < 0 ? FREE : SD[own]}
-        stroke="var(--color-print)"
+        stroke="var(--color-white)"
         strokeWidth="2"
       />
+      {number && (
+        <text x="16" y="22.5" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">
+          {number}
+        </text>
+      )}
     </svg>
   );
 }
 function Capture({ own, by, p }: StrongpointView) {
   const isChanging = by >= 0 && p > 0;
   return (
-    <span className="relative block">
-      <OwnerMark own={own} className="block size-3.5 full:size-4" />
-      <span className="absolute inset-x-0 -bottom-[5px] h-[3px] bg-print/20">
-        {isChanging && (
-          <i className={`block h-full ${by ? 'bg-bad' : 'bg-mine'}`} style={{ width: pct(p) }} />
-        )}
-      </span>
+    <span className="relative block" data-owner={holderOf(own)}>
+      <OwnerMark own={own} className="block size-4 desk:size-6" />
+      {isChanging && (
+        <span
+          data-capturing={by ? 'enemy' : 'mine'}
+          className={`absolute inset-x-0 -bottom-[5px] flex h-1 bg-print ${by ? 'justify-end' : ''}`}
+        >
+          <i className={`block h-full ${by ? 'bg-red' : 'bg-blue'}`} style={{ width: pct(p) }} />
+        </span>
+      )}
     </span>
   );
 }
@@ -83,87 +99,231 @@ function describeSector({ own, touchesFront, opensIn, strongpoints }: SectorView
   }
   return facts.join(', ');
 }
-function SectorCell({ sector, index, before }: SectorCellProps) {
-  const { own, touchesFront, opensIn, strongpoints } = sector;
+const sentence = (words: string) => words[0].toUpperCase() + words.slice(1);
+function Band({ sector, index }: { sector: SectorView; index: number }) {
+  const { own, touchesFront, isFrontLineNorth, opensIn, strongpoints } = sector;
   const name = sectorName(index);
-  const isFrontLine = before !== undefined && before !== own;
-  const edge = isFrontLine ? 'border-l-4 border-print' : 'border-l border-dashed border-print/35';
+  const isContested = touchesFront && !opensIn;
   return (
-    <li
-      aria-label={describeSector(sector, name)}
-      className={`grid h-10 min-w-0 content-center justify-items-center px-1.5 full:h-11 ${edge} ${
-        touchesFront ? 'flex-1' : 'w-8 flex-none full:w-11'
-      }`}
-    >
-      {touchesFront ? (
-        <>
-          <span className="max-w-full truncate text-[13px]/[1.15] font-semibold full:text-[15px]/[1.15]">
-            {name}
-          </span>
-          <span className="flex h-5 items-start gap-1.5 pt-px full:gap-2">
-            {opensIn ? (
-              <span className="text-[12.5px]/[1.3] text-pale tabular-nums">buka {opensIn} dtk</span>
-            ) : (
-              strongpoints.map((point, i) => <Capture key={`${index}.${i}`} {...point} />)
-            )}
-          </span>
-        </>
-      ) : (
-        <OwnerMark own={own} className="block size-5" />
-      )}
+    <li className="grid min-h-0" data-front={isFrontLineNorth || undefined}>
+      <button
+        type="button"
+        data-sector={index}
+        aria-label={describeSector(sector, name)}
+        className="flex min-h-0 items-center gap-[5px] rounded-none border-0 bg-transparent px-[5px] py-0 text-left text-white [text-shadow:0_0_3px_#000,0_1px_2px_#000,0_0_6px_#000] hover:bg-white/15 focus-visible:-outline-offset-3 desk:gap-2 desk:px-2"
+        onClick={() => lookAtSector(index)}
+      >
+        <OwnerMark
+          own={own}
+          number={index + 1}
+          className="block size-[25px] flex-none desk:size-8"
+        />
+        <span className="grid gap-1">
+          <b className="hidden text-[15px]/none font-bold desk:block">{name}</b>
+          {isContested && (
+            <span className="flex gap-[3px] desk:mb-1 desk:gap-1.5">
+              {strongpoints.map((point, i) => (
+                <Capture key={`${index}.${i}`} {...point} />
+              ))}
+            </span>
+          )}
+          {!!opensIn && (
+            <span className="text-[12.5px]/[1.1] font-semibold tabular-nums desk:text-[13px]/none">
+              Buka {opensIn} dtk
+            </span>
+          )}
+          {!touchesFront && (
+            <span className="hidden text-[13px]/none font-semibold desk:block">
+              {sentence(holderOf(own))}
+            </span>
+          )}
+        </span>
+      </button>
     </li>
   );
 }
-interface SectorCellProps {
-  sector: SectorView;
-  index: number;
-  before?: number;
+const SCRUB_PIXELS = 8;
+const NORTH_TO_SOUTH = {
+  gridTemplateRows: field.sectors
+    .map(({ south, north }) => `minmax(0,${south - north}fr)`)
+    .reverse()
+    .join(' '),
+};
+function FrontMap({ h }: { h: HudView }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const isScrubbing = useRef(false);
+  useLayoutEffect(() => drawMini(canvas.current!), [h]);
+  const scrub = (e: PointerEvent) => {
+    if (!pressed.current || !e.buttons) return;
+    const { x, y } = pressed.current;
+    if (Math.hypot(e.clientX - x, e.clientY - y) > SCRUB_PIXELS) isScrubbing.current = true;
+    if (isScrubbing.current) lookAtMap(canvas.current!, e.clientX, e.clientY);
+  };
+  return (
+    <div
+      className="relative min-h-0 flex-1"
+      role="presentation"
+      onPointerDown={(e) => {
+        pressed.current = { x: e.clientX, y: e.clientY };
+        isScrubbing.current = false;
+      }}
+      onPointerMove={scrub}
+      onClickCapture={(e) => {
+        const isByPointer = e.detail > 0;
+        if (isScrubbing.current && isByPointer) e.stopPropagation();
+        isScrubbing.current = false;
+      }}
+    >
+      <canvas ref={canvas} id="mini" className="absolute inset-0 size-full" aria-hidden="true" />
+      <ol id="sectors" className="relative grid h-full" style={NORTH_TO_SOUTH}>
+        {h.sectors
+          .map((sector, i) => <Band key={field.sectorNames[i]} sector={sector} index={i} />)
+          .reverse()}
+      </ol>
+    </div>
+  );
 }
-function Front({ h }: { h: HudView }) {
+function Rail({ h }: { h: HudView }) {
   const minutes = Math.floor(h.secondsLeft / 60);
   const seconds = String(h.secondsLeft % 60).padStart(2, '0');
   return (
-    <div
-      id="sectors"
-      role="group"
+    <section
+      id="rail"
       aria-label="Garis depan"
-      className="absolute inset-x-2 top-2 row:inset-x-0 row:mx-auto row:w-[min(500px,100%-272px)] short:top-1.5 short:row:w-[min(500px,100%-290px)]"
+      className={`absolute top-2 right-2 flex h-[min(366px,100%-162px)] w-[100px] touch-none flex-col p-0.5 short:inset-y-0 short:right-0 short:h-auto desk:top-3 desk:right-3 desk:h-[min(560px,100%-24px)] desk:w-[228px] ${PAPER}`}
     >
-      <div className="flex overflow-hidden rounded-[2px] bg-paper text-print shadow-[0_2px_6px_#0007]">
-        <span
-          id="clock"
-          role="timer"
-          aria-label={`Sisa waktu ${minutes} menit ${h.secondsLeft % 60} detik`}
-          className={`grid w-[74px] flex-none place-items-center font-stencil text-[22px]/none font-normal full:w-24 full:text-[27px]/none ${
-            h.isEnding ? 'bg-bad text-white' : ''
-          }`}
-        >
+      <span
+        id="clock"
+        role="timer"
+        aria-label={`Sisa waktu ${minutes} menit ${h.secondsLeft % 60} detik`}
+        className={`grid h-[38px] flex-none content-center justify-items-center rounded-[1px] desk:h-10 ${
+          h.isEnding ? 'bg-bad text-white' : ''
+        }`}
+      >
+        <b className="font-stencil text-xl/none font-normal">
           {minutes}:{seconds}
+        </b>
+        <span
+          className={`text-[12px]/[1.05] font-semibold ${h.isEnding ? 'text-white' : 'text-pale'}`}
+          aria-hidden="true"
+        >
+          tersisa
         </span>
-        <ol className="flex min-w-0 flex-1 border-l border-dashed border-print/35">
-          {h.sectors.map((sector, i) => (
-            <SectorCell
-              key={field.sectorNames[i]}
-              sector={sector}
-              index={i}
-              before={h.sectors[i - 1]?.own}
-            />
-          ))}
-        </ol>
+      </span>
+      <FrontMap h={h} />
+      <button
+        type="button"
+        id="res"
+        aria-label={`Pasokan ${h.sup}, tambah ${num(h.inc)} per detik. ${h.isArmyFull ? 'Regu penuh' : 'Beli regu'}`}
+        aria-expanded={h.isShopOpen}
+        aria-keyshortcuts="B"
+        className="flex h-[46px] flex-none items-center justify-center gap-[7px] rounded-[1px] border-0 bg-transparent p-0 text-print hover:bg-white/30"
+        onClick={toggleShop}
+      >
+        <Icon k="i-house" className="size-5 text-mine" />
+        <span className="grid text-left">
+          <b className="text-[19px]/none font-bold tabular-nums">{h.sup}</b>
+          <span className="text-[12.5px]/[1.1] font-semibold whitespace-nowrap text-pale">
+            {h.isArmyFull ? 'Regu penuh' : `+${num(h.inc)}/dtk`}
+          </span>
+        </span>
+      </button>
+    </section>
+  );
+}
+
+function Goal({ goal }: { goal: string | null }) {
+  const guide = useStore(ui, (s) => s.guide);
+  const touch = useStore(ui, (s) => s.touch);
+  const step = guide && !guide.tip ? guide : null;
+  if (!step && !goal) return null;
+  return (
+    <div
+      id={step ? 'guide' : 'goal'}
+      className={`pointer-events-auto flex w-fit max-w-full items-start gap-[7px] py-1 pr-2.5 pl-1 text-[15px]/[1.2] desk:max-w-[430px] desk:text-base/[1.2] ${
+        step ? 'font-medium' : 'font-bold'
+      } ${PAPER}`}
+      aria-live={step ? 'polite' : undefined}
+    >
+      <i className="grid size-[22px] flex-none place-items-center rounded-[2px] bg-go text-go-ink">
+        <Icon k="i-go" className="size-4 rotate-90" />
+      </i>
+      <div className="pt-0.5">
+        {step ? word(step.t, touch) : goal}
+        {step?.skip && (
+          <button
+            type="button"
+            id="skip"
+            className="-mb-2 block border-0 bg-transparent p-0 text-[14.5px] font-medium text-pale underline"
+            onClick={endGuide}
+          >
+            Lewati panduan
+          </button>
+        )}
       </div>
     </div>
   );
 }
-
-// --- news, guide and the alert for a squad out of view ---
-function Say() {
-  const msgs = useStore(ui, (s) => s.msgs);
+function System() {
+  const muted = useStore(ui, (s) => s.muted);
   return (
     <div
-      id="msg"
-      className="pointer-events-none absolute top-16 right-[140px] left-2 grid justify-items-start gap-[5px] row:max-w-[370px] full:top-3 full:left-3 short:top-2 short:right-auto short:w-[calc(50%-min(250px,50%-145px)-16px)]"
-      aria-live="polite"
+      id="system"
+      className="pointer-events-auto flex w-fit gap-1.5 short:absolute short:top-0 short:left-[calc(100vw-216px)] desk:absolute desk:top-0 desk:left-[calc(100vw-308px)] desk:flex-col"
     >
+      <button
+        type="button"
+        id="pause"
+        className={`grid size-11 place-items-center p-0 ${PRESS}`}
+        aria-label="Jeda"
+        aria-keyshortcuts="Escape"
+        onClick={pause}
+      >
+        <Icon k="i-pause" className="size-[22px]" />
+      </button>
+      <button
+        type="button"
+        id="snd"
+        className={`grid size-11 place-items-center p-0 ${PRESS}`}
+        aria-label="Suara"
+        aria-pressed={!muted}
+        onClick={mute}
+      >
+        <Icon k={muted ? 'i-mute' : 'i-snd'} className="size-[22px]" />
+      </button>
+    </div>
+  );
+}
+function Tip() {
+  const guide = useStore(ui, (s) => s.guide);
+  const touch = useStore(ui, (s) => s.touch);
+  return (
+    <div aria-live="polite" className="empty:hidden">
+      {guide?.tip && (
+        <div
+          id="guide"
+          className={`pointer-events-auto relative w-fit max-w-[380px] py-2 pr-10 pl-3 text-[15px]/[1.25] ${PAPER}`}
+        >
+          {word(guide.t, touch)}
+          <button
+            type="button"
+            id="shut"
+            className="absolute top-0 right-0 grid size-11 place-items-center border-0 bg-transparent p-0 text-pale"
+            aria-label="Tutup"
+            onClick={endTip}
+          >
+            <Icon k="i-x" className="size-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+function News() {
+  const msgs = useStore(ui, (s) => s.msgs);
+  return (
+    <div id="msg" className="grid justify-items-start gap-[5px]" aria-live="polite">
       {msgs.map((m) => (
         <p
           key={m.id}
@@ -171,7 +331,7 @@ function Say() {
           className={`flex items-center gap-[7px] rounded-[2px] ${
             m.bad
               ? 'bg-bad py-1.5 pr-3 pl-[9px] text-base/[1.2] font-bold text-white shadow-[0_2px_5px_#0006] short:py-1 short:text-[14.5px]/[1.15]'
-              : 'bg-board/90 px-[9px] py-[3px] text-[14.5px]/[1.25]'
+              : 'bg-board/93 px-[9px] py-[5px] text-[15px]/[1.2]'
           }`}
         >
           {m.k && <Icon k={m.k} className="size-5" />}
@@ -181,58 +341,29 @@ function Say() {
     </div>
   );
 }
-function Guide() {
-  const guide = useStore(ui, (s) => s.guide);
-  const touch = useStore(ui, (s) => s.touch);
+function Reading({ goal }: { goal: string | null }) {
   return (
     <div
-      className="pointer-events-none absolute inset-x-2 bottom-[calc(var(--dk,0px)+8px)] full:left-3"
-      aria-live="polite"
+      id="reading"
+      className="pointer-events-none absolute top-2 left-2 grid w-[calc(100%-124px)] content-start gap-2 *:max-w-[min(100%,430px)] short:top-1.5 short:w-[min(400px,100%-232px)] desk:top-3 desk:left-3 desk:w-[430px]"
     >
-      {guide && (
-        <div
-          id="guide"
-          className="pointer-events-auto relative w-fit max-w-[420px] rounded-[2px] bg-paper px-3 py-2 text-base/[1.3] text-print shadow-[0_2px_6px_#0007] short:max-w-[300px] short:text-[15px]/[1.25]"
-        >
-          <div className={guide.tip ? 'pr-8' : ''}>{word(guide.t, touch)}</div>
-          {guide.tip && (
-            <button
-              type="button"
-              id="shut"
-              className="absolute top-0 right-0 grid size-11 place-items-center border-0 bg-transparent p-0 text-pale"
-              aria-label="Tutup"
-              onClick={endTip}
-            >
-              <Icon k="i-x" className="size-4" />
-            </button>
-          )}
-          {guide.skip && (
-            <button
-              type="button"
-              id="skip"
-              className="-mb-2 border-0 bg-transparent p-0 text-[14.5px] font-medium text-pale underline"
-              onClick={endGuide}
-            >
-              Lewati panduan
-            </button>
-          )}
-        </div>
-      )}
+      <div className="min-h-[44px] short:min-h-0 desk:min-h-0">
+        <Goal goal={goal} />
+      </div>
+      <System />
+      <Tip />
+      <News />
     </div>
   );
 }
+
 const EDGE = {
-  l: 'left-0 top-[clamp(170px,var(--at)-22px,100%-var(--dk,0px)-170px)] short:top-[clamp(116px,var(--at)-22px,100%-var(--dk,0px)-52px)] pr-3 pl-[26px] [clip-path:polygon(0_50%,18px_0,100%_0,100%_100%,18px_100%)]',
-  r: 'right-0 top-[clamp(262px,var(--at)-22px,100%-var(--dk,0px)-170px)] short:top-[clamp(172px,var(--at)-22px,100%-var(--dk,0px)-52px)] full:top-[clamp(292px,var(--at)-22px,100%-var(--dk,0px)-170px)] flex-row-reverse pr-[26px] pl-3 [clip-path:polygon(0_0,calc(100%-18px)_0,100%_50%,calc(100%-18px)_100%,0_100%)]',
-  t: 'top-[254px] row:top-[60px] left-[clamp(8px,var(--at)-60px,100%-200px)] row:left-[clamp(8px,var(--at)-60px,100%-340px)] full:left-[clamp(8px,var(--at)-60px,100%-380px)] h-[52px] px-3 pt-3.5 pb-1 [clip-path:polygon(0_12px,calc(50%-14px)_12px,50%_0,calc(50%+14px)_12px,100%_12px,100%_100%,0_100%)]',
-  b: 'bottom-[calc(var(--dk,0px)+6px)] left-[clamp(8px,var(--at)-60px,100%-200px)] h-[52px] px-3 pt-1 pb-3.5 [clip-path:polygon(0_0,100%_0,100%_calc(100%-12px),calc(50%+14px)_calc(100%-12px),50%_100%,calc(50%-14px)_calc(100%-12px),0_calc(100%-12px))]',
-};
-const CLEAR_OF_GUIDE: Partial<Record<Danger['edge'], string>> = {
-  b: ' mb-28',
-  l: ' short:-translate-y-10',
+  l: 'left-0 top-[clamp(170px,var(--at)-22px,100%-var(--foot)-52px)] short:top-[clamp(100px,var(--at)-22px,100%-var(--foot)-52px)] pr-3 pl-[26px] [clip-path:polygon(0_50%,18px_0,100%_0,100%_100%,18px_100%)]',
+  r: 'right-0 top-[clamp(min(384px,100%-var(--foot)-52px),var(--at)-22px,100%-var(--foot)-52px)] short:right-[100px] short:top-[clamp(60px,var(--at)-22px,100%-var(--foot)-52px)] desk:right-[240px] desk:top-[clamp(120px,var(--at)-22px,100%-var(--foot)-52px)] flex-row-reverse pr-[26px] pl-3 [clip-path:polygon(0_0,calc(100%-18px)_0,100%_50%,calc(100%-18px)_100%,0_100%)]',
+  t: 'top-[160px] left-[clamp(8px,var(--at)-60px,100%-290px)] short:top-[56px] short:left-[clamp(8px,var(--at)-60px,100%-270px)] desk:top-[60px] desk:left-[clamp(8px,var(--at)-60px,100%-480px)] h-[52px] px-3 pt-3.5 pb-1 [clip-path:polygon(0_12px,calc(50%-14px)_12px,50%_0,calc(50%+14px)_12px,100%_12px,100%_100%,0_100%)]',
+  b: 'bottom-[calc(var(--foot)+6px)] left-[clamp(8px,var(--at)-60px,100%-290px)] h-[52px] px-3 pt-1 pb-3.5 [clip-path:polygon(0_0,100%_0,100%_calc(100%-12px),calc(50%+14px)_calc(100%-12px),50%_100%,calc(50%-14px)_calc(100%-12px),0_calc(100%-12px))]',
 };
 function Alert({ d }: { d: Danger | null }) {
-  const guide = useStore(ui, (s) => !!s.guide);
   return (
     <>
       <p className="sr-only" role="status">
@@ -244,7 +375,7 @@ function Alert({ d }: { d: Danger | null }) {
           id="alert"
           className={`absolute flex items-center gap-[7px] rounded-none border-0 bg-bad text-[15px] font-bold text-white focus-visible:underline ${
             EDGE[d.edge]
-          }${guide ? (CLEAR_OF_GUIDE[d.edge] ?? '') : ''}`}
+          }`}
           style={{ '--at': `${d.at}px` } as CSSProperties}
           aria-label={`Regu ${d.n} diserang, ${U[d.k].n.toLowerCase()}. Lihat`}
           onClick={lastAlert}
@@ -258,73 +389,14 @@ function Alert({ d }: { d: Danger | null }) {
   );
 }
 
-// --- minimap, pause and sound ---
-function Side({ h }: { h: HudView }) {
-  const muted = useStore(ui, (s) => s.muted);
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => drawMini(ref.current!), [h]);
-  const go = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!e.buttons && e.type !== 'pointerdown') return;
-    const { offsetX: x, offsetY: y } = e.nativeEvent;
-    const c = e.currentTarget;
-    cam.x = (x / c.clientWidth) * field.width - field.halfWidth;
-    cam.z = (y / c.clientHeight) * field.depth - field.halfDepth;
-  };
-  return (
-    <div
-      id="side"
-      className="absolute top-16 right-2.5 flex gap-2 row:top-2.5 full:right-3 full:gap-2.5"
-    >
-      <div className="grid content-start gap-1.5">
-        <button
-          type="button"
-          id="pause"
-          className={`grid w-11 place-items-center p-0 ${PRESS}`}
-          aria-label="Jeda"
-          aria-keyshortcuts="Escape"
-          onClick={pause}
-        >
-          <Icon k="i-pause" className="size-[22px]" />
-        </button>
-        <button
-          type="button"
-          id="snd"
-          className={`grid w-11 place-items-center p-0 ${PRESS}`}
-          aria-label="Suara"
-          aria-pressed={!muted}
-          onClick={mute}
-        >
-          <Icon k={muted ? 'i-mute' : 'i-snd'} className="size-[22px]" />
-        </button>
-      </div>
-      <canvas
-        ref={ref}
-        id="mini"
-        className="h-[180px] w-[round(180px*var(--width-per-depth),1px)] touch-none bg-[#48562f] shadow-[0_0_0_2px_var(--color-paper),0_2px_6px_#0008] short:h-[150px] short:w-[round(150px*var(--width-per-depth),1px)] full:h-[270px] full:w-[round(270px*var(--width-per-depth),1px)]"
-        style={{ '--width-per-depth': field.width / field.depth } as CSSProperties}
-        width={miniSize.width}
-        height={miniSize.height}
-        role="img"
-        aria-label="Peta kecil"
-        onPointerDown={go}
-        onPointerMove={go}
-      />
-    </div>
-  );
-}
-
-// --- squads ---
 const HEAD: Partial<Record<Stat, string>> = {
   fight: 'bg-print text-white',
   pin: 'bg-bad text-white',
   back: 'shadow-[inset_0_0_0_1.5px_var(--color-print)]',
 };
 const HEADER =
-  'flex h-4 w-full items-center justify-center text-[12.5px]/none font-semibold whitespace-nowrap wide:h-[18px] wide:max-[899px]:text-[11px]/none ';
-const ROOM_FOR_TICK_BY_TOUCH =
-  'max-[359px]:hidden short:max-row:hidden wide:max-[999px]:hidden full:max-[1439px]:hidden';
-const ROOM_FOR_TICK_BY_MOUSE = 'hidden min-[1440px]:block';
-// Hold a card (or Shift+click) to add the squad to the selection or take it out
+  'flex h-4 w-full items-center justify-center text-[12px]/none font-semibold whitespace-nowrap max-[374px]:text-[11.5px]/none short:max-[639px]:text-[12.5px]/none desk:h-[17px] desk:text-[13px]/none ';
+const HOLD_MILLISECONDS = 350;
 function Squad({ c, n }: { c: Card; n: number }) {
   const touch = useStore(ui, (s) => s.touch);
   const keys = c.keys.split(' ');
@@ -340,7 +412,7 @@ function Squad({ c, n }: { c: Card; n: number }) {
       hold.current = setTimeout(() => {
         held.current = true;
         pick(c.id, true);
-      }, 350);
+      }, HOLD_MILLISECONDS);
   };
   return (
     <button
@@ -349,7 +421,7 @@ function Squad({ c, n }: { c: Card; n: number }) {
       aria-pressed={c.on}
       aria-label={`${U[c.k].n} ${n}, ${STAT[c.st].toLowerCase()}, kekuatan ${Math.ceil(c.hp * 100)}%`}
       aria-keyshortcuts={c.keys}
-      className="group relative grid min-h-0 grid-rows-[auto_1fr_auto] justify-items-center overflow-hidden rounded-[2px] border-0 bg-paper p-0 text-print hover:brightness-105 aria-pressed:z-10 aria-pressed:focus-visible:outline-print aria-pressed:focus-visible:-outline-offset-4 aria-pressed:bg-go aria-pressed:shadow-[0_0_0_1.5px_var(--color-board),0_0_0_4px_var(--color-go)]"
+      className="group relative grid min-h-0 grid-rows-[auto_1fr_auto] justify-items-center overflow-hidden rounded-[2px] border-0 bg-paper p-0 text-print hover:brightness-105 aria-pressed:z-10 aria-pressed:focus-visible:outline-print aria-pressed:focus-visible:-outline-offset-4 aria-pressed:bg-go aria-pressed:shadow-[0_0_0_1.5px_var(--color-board),0_0_0_3.5px_var(--color-go)]"
       onPointerDown={down}
       onPointerUp={drop}
       onPointerCancel={drop}
@@ -370,29 +442,16 @@ function Squad({ c, n }: { c: Card; n: number }) {
           {more && (
             <Cap
               k={more}
-              className="border-print/50 text-[12px]/none! whitespace-nowrap max-full:hidden"
+              className="border-print/50 text-[12px]/none! whitespace-nowrap hidden desk:inline-block"
             />
           )}
         </span>
         <Icon
           k={c.k}
-          className={`size-5 flex-none text-mine group-aria-pressed:text-go-ink wide:size-[23px] ${
-            more ? 'full:size-5' : 'full:size-6'
-          }`}
+          className={`size-5 flex-none text-mine group-aria-pressed:text-go-ink ${more ? 'desk:size-5' : 'desk:size-6'}`}
         />
       </span>
-      {c.on && (
-        <svg
-          viewBox="0 0 14 11"
-          className={`absolute top-5 right-1 w-3 wide:top-[22px] fill-none stroke-go-ink stroke-[2.5] ${
-            touch ? ROOM_FOR_TICK_BY_TOUCH : ROOM_FOR_TICK_BY_MOUSE
-          }`}
-          aria-hidden="true"
-        >
-          <path d="M1 5l4 4 8-8" />
-        </svg>
-      )}
-      <span className="mx-[5px] mb-[3px] block h-1.5 wide:mb-[5px] w-[calc(100%-10px)] bg-print/10 outline outline-print/55">
+      <span className="mx-[5px] mb-[3px] block h-1.5 w-[calc(100%-10px)] bg-print/10 outline outline-print/55">
         <i
           className={`block h-full ${c.hp > 0.35 ? 'bg-[#2f6b2a]' : 'bg-bad'}`}
           style={{ width: pct(c.hp) }}
@@ -413,38 +472,81 @@ function Wait({ c }: { c: Queued }) {
       <i className="absolute inset-x-0 bottom-0 bg-paper/25" style={{ height: pct(c.prog) }} />
       <span className={`relative ${HEADER}`}>{c.left} detik</span>
       <span className="relative grid place-items-center text-mute">
-        <Icon k={c.k} className="size-5 wide:size-[23px] full:size-7" />
+        <Icon k={c.k} className="size-5 desk:size-7" />
       </span>
-      <Icon k="i-x" className="absolute top-5 right-[3px] size-3" />
+      <Icon k="i-x" className="absolute top-[18px] right-[2px] size-3" />
     </button>
   );
 }
 
-// --- buying and orders ---
+function FreePlace({ isFirst, isOpen }: { isFirst: boolean; isOpen: boolean }) {
+  return (
+    <button
+      type="button"
+      data-free
+      aria-label={isFirst ? 'Beli regu' : undefined}
+      aria-expanded={isFirst ? isOpen : undefined}
+      aria-keyshortcuts={isFirst ? 'B' : undefined}
+      aria-hidden={!isFirst}
+      tabIndex={isFirst ? undefined : -1}
+      className={`grid min-h-0 content-center justify-items-center gap-0.5 p-0 text-[12.5px]/none ${
+        isFirst
+          ? `aria-expanded:border-go ${PRESS}`
+          : 'rounded-[3px] border-edge/50 bg-transparent text-edge'
+      }`}
+      onClick={toggleShop}
+    >
+      <span className="flex items-center gap-1">
+        <Icon k="i-plus" className={isFirst ? 'size-5' : 'size-4'} />
+        {isFirst && <Cap k="B" className="" />}
+      </span>
+      {isFirst && 'Beli'}
+    </button>
+  );
+}
+function Dock({ h }: { h: HudView }) {
+  const firstFree = h.cards.indexOf(null);
+  return (
+    <div
+      id="dock"
+      className="absolute inset-x-0 bottom-0 h-[74px] border-t border-black/40 bg-board p-1.5 max-[374px]:px-0 short:right-[100px] short:h-[66px] short:py-[5px] desk:inset-x-0 desk:bottom-3 desk:mx-auto desk:h-[78px] desk:w-[760px] desk:rounded-[3px] desk:border-0"
+    >
+      <div
+        id="cards"
+        role="group"
+        aria-label="Regu"
+        className="mx-auto grid h-full max-w-[820px] grid-cols-8 gap-[3px] max-[374px]:gap-[2px] short:gap-1 desk:gap-1"
+      >
+        {h.cards.map((c, i) => {
+          if (!c)
+            return <FreePlace key={`free${i}`} isFirst={i === firstFree} isOpen={h.isShopOpen} />;
+          if ('id' in c) return <Squad key={c.id} c={c} n={i + 1} />;
+          return <Wait key={`q${c.q}`} c={c} />;
+        })}
+      </div>
+    </div>
+  );
+}
+
 const buyNote = (b: HudView['buy'][number], sup: number) => {
   if (b.why === 'full') return 'Regu penuh';
   if (b.why === 'poor') return `Kurang ${U[b.k].cost - sup}`;
-  return (
-    <>
-      <span className="sr-only full:not-sr-only">Harga </span>
-      {U[b.k].cost}
-    </>
-  );
+  return <>Harga {U[b.k].cost}</>;
 };
 function Buy({ b, sup }: { b: HudView['buy'][number]; sup: number }) {
   return (
     <button
       type="button"
       data-k={b.k}
-      className={`grid flex-1 content-center justify-items-center px-1 py-0.5 text-[13px]/[1.1] row:max-[899px]:px-0 full:grid-cols-[auto_1fr] full:justify-items-start full:gap-x-1.5 full:px-1.5 full:text-left full:text-sm/[1.1] ${
+      className={`grid flex-1 grid-cols-[auto_minmax(0,1fr)] content-center justify-items-start gap-x-1.5 px-1.5 py-0.5 text-left text-[13px]/[1.05] desk:text-sm/[1.1] ${
         PRESS
       }${OFF}${b.pulse ? ' animate-beckon motion-reduce:shadow-[0_0_0_4px_var(--color-go)]' : ''}`}
-      disabled={!!b.why}
+      aria-disabled={!!b.why || undefined}
       onClick={() => buy(b.k)}
     >
-      <Icon k={b.k} className="hidden size-5 full:row-[1/3] full:block" />
+      <Icon k={b.k} className="row-[1/3] size-5 self-center" />
       <span>{U[b.k].n}</span>
-      <small className={`text-[12.5px] font-medium full:text-[13px] ${b.why ? '' : 'text-mute'}`}>
+      <small className={`text-[12.5px] font-medium desk:text-[13px] ${b.why ? '' : 'text-mute'}`}>
         {buyNote(b, sup)}
       </small>
     </button>
@@ -472,7 +574,7 @@ function Act({ id, i, t, k, keys = k, on, off, wait = 0, n, label, className = '
       aria-label={label}
       aria-pressed={on}
       aria-keyshortcuts={keys}
-      disabled={off || wait > 0}
+      aria-disabled={off || wait > 0 || undefined}
       onClick={go}
       className={`grid flex-1 content-center justify-items-center gap-0.5 px-0 py-0.5 text-[13px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink ${
         PRESS
@@ -484,7 +586,7 @@ function Act({ id, i, t, k, keys = k, on, off, wait = 0, n, label, className = '
         ) : (
           <Icon
             k={i}
-            className={`size-[19px] ${k === 'Esc' ? '[&:has(+kbd)]:hidden full:[&:has(+kbd)]:block' : ''}`}
+            className={`size-[19px] ${k === 'Esc' ? '[&:has(+kbd)]:hidden desk:[&:has(+kbd)]:block' : ''}`}
           />
         )}
         {n !== undefined && <b className="text-sm/none tabular-nums">{n}</b>}
@@ -494,179 +596,122 @@ function Act({ id, i, t, k, keys = k, on, off, wait = 0, n, label, className = '
     </button>
   );
 }
-// Three parts: squads, buying, orders. On a wide window they stand side by side. Otherwise the last two share one place: orders while a squad is selected, buying when nothing is
-function Dock({ h }: { h: HudView }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shop, setShop] = useState(false);
-  const [seen, setSeen] = useState({ chosen: '', pulse: false });
-  const sel = h.sel > 0;
-  const orders = sel && !shop;
-  const chosen = h.cards.map((c) => (c && 'id' in c && c.on ? c.id : '')).join();
-  const pulse = h.buy.some((b) => b.pulse);
-  // The dock height sets the 3D canvas height through --dk
-  useEffect(() => {
-    const s = document.body.style;
-    const d = ref.current!;
-    const o = new ResizeObserver(() => s.setProperty('--dk', `${d.offsetHeight}px`));
-    o.observe(d);
-    return () => {
-      o.disconnect();
-      s.removeProperty('--dk');
-    };
-  }, []);
-  // A new selection brings the orders back. The guide opens the shop when it asks for a purchase
-  if (chosen !== seen.chosen || pulse !== seen.pulse) {
-    setSeen({ chosen, pulse });
-    if (pulse && !seen.pulse) setShop(true);
-    else if (chosen !== seen.chosen) setShop(false);
-  }
+function SelectAll({ isAlone, off }: { isAlone: boolean; off: boolean }) {
+  return (
+    <Act
+      id="al"
+      i="i-all"
+      t="Semua"
+      k="Q"
+      label="Pilih semua"
+      off={off}
+      className={isAlone ? 'pointer-events-auto ml-auto max-w-[calc((100%-25px)/6)]' : ''}
+      go={pickAll}
+    />
+  );
+}
+function Orders({ h }: { h: HudView }) {
+  if (h.isShopOpen)
+    return (
+      <div id="buy" role="group" aria-label="Beli regu" className="contents">
+        {h.buy.map((b) => (
+          <Buy key={b.k} b={b} sup={h.sup} />
+        ))}
+        <Act
+          id="less"
+          i="i-x"
+          t="Tutup"
+          k="Esc"
+          keys="Escape"
+          className="max-w-[66px] bg-board"
+          go={toggleShop}
+        />
+      </div>
+    );
+  if (!h.sel) return <SelectAll isAlone off={!h.units} />;
+  return (
+    <>
+      <Act
+        id="gr"
+        i="i-gren"
+        t="Granat"
+        k="G"
+        on={h.aim === 'gren'}
+        off={h.gren === null}
+        wait={h.gren ?? 0}
+        label={h.gren ? `Granat, siap ${Math.ceil(h.gren)} detik lagi` : undefined}
+        go={aimGren}
+      />
+      <Act id="go" i="i-go" t="Serbu" k="E" on={h.aim === 'go'} off={!h.able} go={aimGo} />
+      <Act id="st" i="i-stop" t="Berhenti" k="F" off={!h.able} go={stop} />
+      <Act id="re" i="i-back" t="Mundur" k="R" off={!h.able} go={retreat} />
+      <Act
+        id="no"
+        i="i-x"
+        t="Batal"
+        k="Esc"
+        keys="Escape"
+        label={h.aim ? 'Batal bidik' : 'Batal pilih'}
+        className="bg-board"
+        go={back}
+      />
+      <SelectAll isAlone={false} off={!h.units} />
+    </>
+  );
+}
+function OrderRow({ h }: { h: HudView }) {
+  const isWide = h.isShopOpen || h.sel > 0;
   return (
     <div
-      id="dock"
-      ref={ref}
-      className="absolute inset-x-0 bottom-0 border-t border-black/40 bg-board"
+      id={isWide ? 'orders' : undefined}
+      role="group"
+      aria-label="Perintah"
+      className="pointer-events-none absolute inset-x-2 bottom-[82px] mx-auto flex h-[54px] max-w-[560px] gap-[5px] *:pointer-events-auto *:shadow-[0_2px_5px_#0007] short:right-auto short:bottom-[72px] short:mx-0 short:h-[52px] short:w-[min(480px,100%-124px)] desk:inset-x-0 desk:bottom-[98px] desk:h-14 desk:w-[560px] desk:mx-auto"
     >
-      <div className="mx-auto flex max-w-[1440px] flex-wrap gap-[7px] p-2 row:flex-nowrap row:gap-2.5 full:gap-4 full:px-3 short:py-1.5">
-        <div
-          id="cards"
-          role="group"
-          aria-label="Regu"
-          className="grid h-[101px] basis-full grid-cols-4 grid-rows-2 gap-[5px] short:max-row:h-12 short:max-row:grid-cols-8 short:max-row:grid-rows-1 row:h-[97px] row:basis-[49%] wide:h-[58px] wide:basis-[52%] wide:grid-cols-8 wide:grid-rows-1 wide:gap-1 full:order-2 full:h-16 full:flex-1 full:basis-0 full:gap-[5px]"
-        >
-          {h.cards.map((c, i) => {
-            if (!c) return <div key={`free${i}`} className="rounded-[2px] border border-edge/50" />;
-            if ('id' in c) return <Squad key={c.id} c={c} n={i + 1} />;
-            return <Wait key={`q${c.q}`} c={c} />;
-          })}
-        </div>
-        <div
-          id="shop"
-          role="group"
-          aria-label="Beli regu"
-          className={`${
-            orders ? 'hidden' : 'flex'
-          } h-[52px] min-w-0 flex-1 gap-[5px] row:h-[97px] wide:h-[58px] full:order-1 full:flex full:h-16 full:w-[400px] full:flex-none`}
-        >
-          <div
-            id="res"
-            className="grid w-[58px] flex-none content-center text-[13px]/[1.1] whitespace-nowrap full:w-[72px]"
-          >
-            <span>Pasokan</span>
-            <b className="text-[22px]/[1.05] font-bold tabular-nums">{h.sup}</b>
-            <span className="text-mute">+{num(h.inc)}/dtk</span>
-          </div>
-          <div id="buy" className="flex min-w-0 flex-1 gap-[5px]">
-            {h.buy.map((b) => (
-              <Buy key={b.k} b={b} sup={h.sup} />
-            ))}
-          </div>
-        </div>
-        <div
-          id="acts"
-          role="group"
-          aria-label="Perintah"
-          className={`${
-            orders ? 'flex-1' : 'w-[58px] flex-none'
-          } flex h-[52px] min-w-0 gap-[5px] row:h-[97px] row:gap-1 wide:h-[58px] full:order-3 full:h-16 full:w-[300px] full:flex-none full:gap-[5px]`}
-        >
-          {sel ? (
-            <>
-              <div className={orders ? 'contents' : 'hidden full:contents'}>
-                <Act
-                  id="gr"
-                  i="i-gren"
-                  t="Granat"
-                  k="G"
-                  on={h.aim === 'gren'}
-                  off={h.gren === null}
-                  wait={h.gren ?? 0}
-                  label={h.gren ? `Granat, siap ${Math.ceil(h.gren)} detik lagi` : undefined}
-                  go={aimGren}
-                />
-                <Act
-                  id="go"
-                  i="i-go"
-                  t="Serbu"
-                  k="E"
-                  on={h.aim === 'go'}
-                  off={!h.able}
-                  go={aimGo}
-                />
-                <Act id="st" i="i-stop" t="Berhenti" k="F" off={!h.able} go={stop} />
-                <Act id="re" i="i-back" t="Mundur" k="R" off={!h.able} go={retreat} />
-                <Act
-                  id="no"
-                  i="i-x"
-                  t="Batal"
-                  k="Esc"
-                  keys="Escape"
-                  label={h.aim ? 'Batal bidik' : 'Batal pilih'}
-                  className="bg-transparent"
-                  go={back}
-                />
-              </div>
-              {orders ? (
-                <Act
-                  id="more"
-                  i="i-plus"
-                  n={h.sup}
-                  t="Beli"
-                  label={`Beli, pasokan ${h.sup}`}
-                  className={`full:hidden ${
-                    pulse ? 'animate-beckon motion-reduce:shadow-[0_0_0_4px_var(--color-go)]' : ''
-                  }`}
-                  go={() => setShop(true)}
-                />
-              ) : (
-                <Act
-                  id="less"
-                  i="i-prev"
-                  t="Perintah"
-                  className="full:hidden"
-                  go={() => setShop(false)}
-                />
-              )}
-            </>
-          ) : (
-            <Act
-              id="al"
-              i="i-all"
-              t={
-                <>
-                  <span className="full:hidden">Semua</span>
-                  <span className="hidden full:inline">Pilih semua</span>
-                </>
-              }
-              k="Q"
-              label="Pilih semua"
-              off={!h.units}
-              className="full:ml-auto full:w-[104px] full:flex-none"
-              go={pickAll}
-            />
-          )}
-        </div>
-      </div>
+      <Orders h={h} />
     </div>
   );
 }
-// Inert behind a menu: a covered button must not take the focus or an order.
-// Clicked buttons do not take focus: a disabled button that still has focus swallows shortcuts in some browsers, and Space would press it again
+function PlaceForSupplyOrders() {
+  return (
+    <div
+      id="supply"
+      role="group"
+      aria-label="Pasokan"
+      hidden
+      className="absolute top-[200px] right-[116px] left-2 h-[132px] rounded-[3px] bg-board short:top-[104px] short:right-[108px] short:left-auto short:w-[290px] desk:top-[300px] desk:right-[252px] desk:left-auto desk:w-[330px]"
+    />
+  );
+}
+const FOOT_WITH_ORDERS = '[--foot:142px] short:[--foot:130px] desk:[--foot:160px]';
+const FOOT = '[--foot:80px] short:[--foot:70px] desk:[--foot:94px]';
 function Hud() {
   const h = useStore(ui, (s) => s.hud);
   const mode = useStore(ui, (s) => s.mode);
+  const isMounted = !!h;
+  useLayoutEffect(() => {
+    if (!isMounted) return undefined;
+    const observer = new ResizeObserver(fitBattle);
+    for (const id of ['dock', 'rail']) observer.observe(document.getElementById(id)!);
+    return () => {
+      observer.disconnect();
+      releaseBattle();
+    };
+  }, [isMounted]);
   return (
     h && (
       <div
         id="hud"
         role="presentation"
         inert={mode !== 'play'}
+        className={h.isShopOpen || h.sel ? FOOT_WITH_ORDERS : FOOT}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <Front h={h} />
-        <Say />
-        <Side h={h} />
-        <Guide />
+        <Reading goal={h.goal} />
+        <Rail h={h} />
+        <PlaceForSupplyOrders />
         <Alert d={h.danger} />
+        <OrderRow h={h} />
         <Dock h={h} />
       </div>
     )
