@@ -153,7 +153,7 @@ const CFG: Config = {
   bleed: 0.3,
   capTime: 7,
   capR: 6,
-  popMax: 6,
+  popMax: 8,
   start: 150,
   income: 3.2,
   perPoint: 0.5,

@@ -1,5 +1,5 @@
 import type { Pos, Unit } from '../sim.ts';
-import { cam, clamp, field, hyp } from './core.ts';
+import { C, cam, clamp, field, hyp } from './core.ts';
 import { app, ui } from './state.ts';
 import { tone, wake } from './audio.ts';
 import { float, view, vis } from './fx.ts';
@@ -256,6 +256,7 @@ document.documentElement.addEventListener('pointerleave', still);
 // W, A, S, D and the arrows move the camera (loop.ts), so no order may use them. Z, X, C: points A, B, C
 const keys = new Set<string>();
 const POINT_KEYS = 'zxc'.slice(0, field.points.length);
+const SQUAD_KEY = new RegExp(`^(?:Digit|Numpad)([1-${C.popMax}])$`);
 const KEY: Record<string, () => void> = {
   e: aimGo,
   f: stop,
@@ -271,7 +272,7 @@ const KEY: Record<string, () => void> = {
 window.addEventListener('keydown', (e) => {
   if (app.mode !== 'play' || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
+  const n = +(SQUAD_KEY.exec(e.code)?.[1] ?? 0);
   const i = POINT_KEYS.indexOf(k); // e.code, because Shift+1 types "!"
   if (n) {
     e.preventDefault();

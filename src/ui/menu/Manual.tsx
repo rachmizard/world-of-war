@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { useStore } from 'zustand';
 import type { Kind } from '../../sim.ts';
 import { open } from '../../game/menu.ts';
-import { field } from '../../game/core.ts';
+import { C, field } from '../../game/core.ts';
 import { ui } from '../../game/state.ts';
 import { Icon } from '../Icon.tsx';
 import { ON_PAPER, Sheet } from './kit.tsx';
@@ -25,8 +25,8 @@ const KEYS = [
   ['R', 'Mundur'],
   ['Z X C', `Ke titik ${pointsWithKey}`],
   ['Q', 'Pilih semua'],
-  ['1–6', 'Regu atau grup'],
-  ['Shift+1–6', 'Simpan grup'],
+  [`1–${C.popMax}`, 'Regu atau grup'],
+  [`Shift+1–${C.popMax}`, 'Simpan grup'],
   ['Spasi', 'Ke kabar terakhir'],
   ['WASD, tepi layar', 'Gerakkan kamera'],
 ];

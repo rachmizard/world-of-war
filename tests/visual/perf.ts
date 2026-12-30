@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { FRAME, LAUNCH, open, run, runUndrawn, state } from './harness.ts';
+import { FRAME, LAUNCH, facingArmies, open, run, runUndrawn, state } from './harness.ts';
 import type { Tier } from './harness.ts';
 
 const MATCH_SEED = 424242;
@@ -12,6 +12,8 @@ const FIREFIGHT_SECOND = 287;
 const SCENES = {
   quiet: state(MATCH_SEED, QUIET_SECOND),
   firefight: state(MATCH_SEED, FIREFIGHT_SECOND),
+  sixSquadsPerSide: facingArmies(6),
+  eightSquadsPerSide: facingArmies(8),
 };
 const TIERS: Tier[] = ['low', 'mid', 'high'];
 const SECONDS_UNTIL_SMOKE_BUILDS_UP = (60 * FRAME) / 1000;
@@ -60,7 +62,7 @@ async function measure(scene: keyof typeof SCENES, tier: Tier): Promise<Load> {
 const loads: Record<string, Record<string, Load>> = {};
 for (const tier of TIERS) {
   loads[tier] = {};
-  for (const scene of ['quiet', 'firefight'] as const) {
+  for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[]) {
     loads[tier][scene] = await measure(scene, tier);
     console.log(tier, scene, loads[tier][scene]);
   }

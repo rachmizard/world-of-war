@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { AUTO, SC, TAU, U, cam3, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
+import { AUTO, C, SC, TAU, U, cam3, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
 import type { Road } from '../maps.ts';
@@ -2185,7 +2185,8 @@ const KIT = kits(worn);
 const hullG = KIT.map((k) => k.hull);
 const turG = KIT.map((k) => k.turret);
 const barG = KIT.map((k) => k.barrel);
-const MEN = 90;
+const MOST_CORPSES = 44;
+const MEN = C.popMax * U.inf.men + MOST_CORPSES;
 const men = (part: 'body' | 'head' | 'arm' | 'fore' | 'thigh' | 'shin', n = 1) =>
   KIT.map((k) => inst(k[part], VS, MEN * n));
 const manI = {
@@ -2197,9 +2198,11 @@ const manI = {
   shin: men('shin', 2),
 };
 const rifleI = inst(rifleG, VS, MEN * 2);
-const mgI = inst(mgG, VS, 12);
-const triI = inst(triG, VS, 12);
-const TANKS = 16;
+const MOST_SQUADS = C.popMax * 2;
+const mgI = inst(mgG, VS, MOST_SQUADS);
+const triI = inst(triG, VS, MOST_SQUADS);
+const MOST_WRECKS = 4;
+const TANKS = MOST_SQUADS + MOST_WRECKS;
 const linkI = inst(linkG, VT, TANKS * 76);
 const wheelI = KIT.map((k) => inst(k.wheel, VS, TANKS * 14));
 const WRECK = uber({ mud: 1, rim: 0.02 });
@@ -2306,6 +2309,8 @@ export {
   WRECK,
   LIMB,
   MEN,
+  MOST_CORPSES,
+  MOST_SQUADS,
   manI,
   rifleI,
   triI,

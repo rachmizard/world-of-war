@@ -12,7 +12,7 @@ Internet hanya dipakai untuk memuat font.
 
 | Kontrol | HP | Laptop |
 |---|---|---|
-| Pilih regu | Ketuk regu | Klik, tarik kotak, atau tombol `1`–`6` |
+| Pilih regu | Ketuk regu | Klik, tarik kotak, atau tombol `1`–`8` |
 | Pilih semua regu sejenis | Ketuk dua kali | Klik dua kali |
 | Pilih beberapa regu | Tahan kartu regu | Tarik kotak, atau `Shift`+klik kartu |
 | Pilih semua | Tombol **Semua**, saat tidak ada regu terpilih | `Q` |
@@ -26,8 +26,8 @@ Internet hanya dipakai untuk memuat font.
 | Berhenti | Tombol **Berhenti** | `F` |
 | Granat | Tombol **Granat**, lalu ketuk sasaran | `G`, lalu klik |
 | Mundur | Tombol **Mundur** | `R` |
-| Simpan grup | – | `Shift`+`1`–`6` atau `Ctrl`+`1`–`6` |
-| Pilih grup | – | `1`–`6`, tekan lagi untuk melihatnya |
+| Simpan grup | – | `Shift`+`1`–`8` atau `Ctrl`+`1`–`8` |
+| Pilih grup | – | `1`–`8`, tekan lagi untuk melihatnya |
 | Kamera | Geser, cubit, peta kecil | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll, peta kecil |
 | Ke kabar terakhir | Ketuk tanda merah **Regu … diserang** di tepi layar | `Spasi` |
 | Jeda | Tombol jeda | `Esc`, saat tidak ada regu terpilih |
