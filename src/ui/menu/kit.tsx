@@ -112,7 +112,9 @@ function PaperCard({ name, picked, pick, children }: PaperCardProps) {
       onClick={pick}
       className="relative grid content-start rounded-[3px] border-2 border-print/35 bg-transparent px-3 py-2 text-left text-print transition-[background-color,border-color,translate] duration-200 hover:border-print/70 focus-visible:outline-print aria-pressed:-translate-y-0.5 aria-pressed:border-print aria-pressed:bg-go aria-pressed:shadow-[0_6px_12px_-2px_#0006] short:py-1"
     >
-      <span className="font-stencil text-2xl/[1.15] font-normal short:text-xl/[1.15]">{name}</span>
+      <span className="font-stencil text-[clamp(20px,6.4vw,24px)]/[1.15] font-normal short:text-xl/[1.15]">
+        {name}
+      </span>
       {children}
       {picked && <Icon k="i-check" className="absolute top-2 right-2 size-5" />}
     </button>

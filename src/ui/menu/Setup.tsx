@@ -57,7 +57,7 @@ function Setup() {
         <p className="mt-2.5 text-[17px]/[1.3] font-semibold short:mt-1.5 short:text-base/[1.2]">
           Tujuan: {TEAMS[team].goal}
         </p>
-        <div className="mt-4 border-t border-dashed border-print/40 pt-4 short:mt-2 short:pt-2">
+        <div className="mt-4 border-t border-dashed border-print/40 pt-4 short:mt-1.5 short:pt-1.5">
           <Choices
             id="dif"
             label="Tingkat kesulitan"
@@ -70,7 +70,7 @@ function Setup() {
             {ENEMY[diff]}
           </p>
         </div>
-        <div className="short:absolute short:top-2 short:right-5 short:w-44">
+        <div className="short:absolute short:top-0 short:right-5 short:w-44">
           <Switch
             id="guided"
             label="Pakai panduan"
@@ -87,7 +87,7 @@ function Setup() {
             Pertempuran yang tersimpan akan dihapus.
           </p>
         )}
-        <div className="mt-3 grid grid-cols-[auto_1fr] gap-2.5 short:mt-1.5">
+        <div className="mt-3 grid grid-cols-[auto_1fr] gap-2.5 short:mt-1">
           <button type="button" id="b2" className={ON_PAPER} onClick={back}>
             Kembali
           </button>

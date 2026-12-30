@@ -1074,6 +1074,7 @@ const PHONE_SCREENS = [
   [932, 380],
 ];
 test('choosing an operation and Persiapan fit every phone without scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"'));
   const err = await open(page, 'low');
   for (let i = 0; i < 4; i++) await page.click('#b1');
@@ -1103,7 +1104,7 @@ test('choosing an operation and Persiapan fit every phone without scrolling', as
           clashes: boxes.filter((a, i) => boxes.slice(i + 1).some((b) => clash(a, b))).length,
         };
       });
-      expect({ hidden, small, clashes }, `${width} x ${height}`).toEqual({
+      expect.soft({ hidden, small, clashes }, `${width} x ${height}`).toEqual({
         hidden: [],
         small: 0,
         clashes: 0,
