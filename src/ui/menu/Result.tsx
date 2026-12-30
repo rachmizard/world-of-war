@@ -38,7 +38,7 @@ function Result({ end }: { end: End }) {
           {reasonFor(end)}
         </p>
       </div>
-      <div className="relative my-3 w-full max-w-[400px] animate-deal bg-paper px-4 py-2.5 text-print shadow-[0_18px_36px_-6px_#000a] short:col-start-2 short:row-span-2 short:row-start-1 short:my-0 short:py-2 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:my-0">
+      <div className="relative my-3 w-full max-w-[400px] animate-deal bg-paper px-4 py-2.5 text-print shadow-[0_18px_36px_-6px_#000a] short:col-start-2 short:row-span-2 short:row-start-1 short:my-0 short:py-1 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:my-0">
         <FrontChart front={end.front} endsAt={end.t} />
         <dl className="mt-2 grid">
           <div className="hidden justify-between gap-4 border-t border-dashed border-print/35 py-0.5 text-[15px] text-pale row:flex short:hidden">
