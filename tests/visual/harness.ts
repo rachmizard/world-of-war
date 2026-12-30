@@ -110,6 +110,17 @@ export function takeBluff(G: Match, own: Side = 0) {
     if (sector === 2) G.pt[i] = { own, by: -1, p: 0 };
   });
 }
+const LAST_SECTOR = 4;
+export function siegeOfHeadquarters() {
+  const G = Sim.newGame(5, 'normal', true);
+  G.units = [];
+  G.t = 300;
+  const { strongpoints } = Sim.field(G.map);
+  G.sectors.forEach((sector, i) => Object.assign(sector, { own: i === LAST_SECTOR ? 1 : 0 }));
+  G.pt = strongpoints.map(({ sector }) => ({ own: sector === LAST_SECTOR ? 1 : 0, by: -1, p: 0 }));
+  G.front.push({ t: 200, own: G.sectors.map(({ own }) => own) });
+  return G;
+}
 export function putTruckOnTheRoad(G: Match, side: Side, x: number, z: number) {
   Sim.sendTruck(G, side, nextToTheFront(G, side));
   Object.assign(G.trucks[side], { x, z, px: x, pz: z, a: side ? 0 : Math.PI });

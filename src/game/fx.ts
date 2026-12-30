@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Pos, Proj, Side, Truck, Unit } from '../sim.ts';
+import type { Nest, Pos, Proj, Side, Truck, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import type { MessageIcon } from './state.ts';
@@ -35,6 +35,7 @@ import type { Corpse, Role, Soldier } from './soldier.ts';
 import { build, drive, shove, smoulder, tracks, wreck } from './tank.ts';
 import type { Tank } from './tank.ts';
 import { drawSupply, follow, truckWrecks, wreckTruck } from './truck.ts';
+import { drawNests, takeCrew } from './nest.ts';
 import { burn, burst, engine, explode, fallen, play, rifle, tone } from './audio.ts';
 
 // --- effects ---
@@ -428,6 +429,11 @@ function events() {
       play('blast', e.x, e.z, 0.6);
       wreckTruck(e.s, e.x, e.z, e.a);
       announceLostTruck(e.s, e);
+    } else if (e.k === 'nestLost') {
+      boom(e.x, e.z, 3);
+      play('blast', e.x, e.z, 0.6);
+      buryCrew(e.s, e);
+      announceLostNest(e.s, e);
     } else if (e.k === 'crate') {
       if (!e.s) say(`Truk menurunkan peti di ${sectorName(e.i)}`, e, false, 'truck');
       settleDust(e);
@@ -487,6 +493,20 @@ function announceLostTruck(side: Side, at: Pos) {
   }
   say(`Trukmu hancur. Penggantinya siap ${C.truck.replaceSeconds} detik lagi.`, at, true, 'truck');
   tone([330, 247, 196]);
+}
+const BLAST_POWER = 0.8;
+function buryCrew(side: Side, at: Pos) {
+  const nest = app.G.nests.find(({ x, z }) => x === at.x && z === at.z);
+  if (!nest) return;
+  for (const man of takeCrew(nest.id)) corpses.push(kill(man, side, at, BLAST_POWER, false));
+  while (corpses.length > MOST_CORPSES) corpses.shift();
+}
+function announceLostNest(side: Side, at: Pos) {
+  const left = Sim.nestsOf(app.G, side).length;
+  const headquarters = side ? 'markas musuh' : 'markasmu';
+  const rest = left ? `Sisa ${left}.` : 'Tidak ada lagi yang tersisa.';
+  say(`Senapan mesin ${headquarters} hancur. ${rest}`, at, !side, 'nest');
+  tone(side ? [392, 523, 659] : [330, 247, 196]);
 }
 function announceLoot(side: Side, sector: number, at: Pos) {
   const name = sectorName(sector);
@@ -592,6 +612,18 @@ function moveTruck(truck: Truck, dt: number, betweenSteps: number) {
     );
   if (truck.hp < C.truck.hp * SMOKING_BELOW_HEALTH && Rn() < dt * 9)
     part(0, x, y + 1.9, z, 0.4, 2, 0, 1.6, 0.4, 1.9, '#3a3632', 0.7);
+}
+const NEST_FIRE_SECONDS = 26;
+const SMOKE_PUFFS_PER_SECOND = 9;
+const RUIN_PUFFS_PER_SECOND = 2;
+const NEST_REACH_METRES = 8;
+function smokeOverNest({ x, z, hp }: Nest, dt: number) {
+  const y = hAt(x, z);
+  const isDamaged = hp < C.nest.hp * SMOKING_BELOW_HEALTH;
+  if (!isDamaged || !isInView(x, y, z, NEST_REACH_METRES)) return;
+  const puffsPerSecond = hp > 0 ? SMOKE_PUFFS_PER_SECOND : RUIN_PUFFS_PER_SECOND;
+  if (Rn() < dt * puffsPerSecond)
+    part(0, x + j2() * 1.4, y + 0.8, z + j2() * 1.4, 0.5, 1.7, 0, 2.2, 0.5, 2.1, '#3a3632', 0.6);
 }
 const BUNKER_FIRES = [
   { ...burningBunkers[0], height: 3.6, spread: 1.6, strength: 1.25 },
@@ -857,8 +889,23 @@ function world(dt: number, al: number, now: number) {
   }
   for (const { x, z, seconds } of truckWrecks)
     fire(x, hAt(x, z) + 1.4, z, 1, clamp(1.1 - seconds / 26, 0.2, 1));
-  if (app.mode !== 'menu') for (const truck of app.G.trucks) moveTruck(truck, dt, al);
+  if (app.mode !== 'menu') {
+    for (const truck of app.G.trucks) moveTruck(truck, dt, al);
+    for (const nest of app.G.nests) {
+      smokeOverNest(nest, dt);
+      const secondsBurning = app.G.t - nest.hit;
+      if (nest.hp <= 0 && secondsBurning < NEST_FIRE_SECONDS)
+        fire(
+          nest.x,
+          hAt(nest.x, nest.z) + 0.8,
+          nest.z,
+          1,
+          clamp(1 - secondsBurning / NEST_FIRE_SECONDS, 0.2, 1),
+        );
+    }
+  }
   drawSupply(dt);
+  drawNests(dt, now);
   dismiss();
   tracks(armour);
   let n = 0;

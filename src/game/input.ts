@@ -1,3 +1,4 @@
+import { Sim } from '../sim.ts';
 import type { Pos, Target, Unit } from '../sim.ts';
 import { C, cam, clamp, field, hyp } from './core.ts';
 import { app, ui } from './state.ts';
@@ -6,7 +7,7 @@ import { float, view, vis } from './fx.ts';
 import { truckViews } from './truck.ts';
 import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
 import type { GroundSpot } from './camera.ts';
-import { crateBadges, keyTargets, markers } from './overlay.ts';
+import { crateBadges, keyTargets, markers, nestPlates } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
@@ -39,6 +40,14 @@ function enemyTruckUnder(x: number, y: number) {
   const toPlate = truckView.sx === undefined ? Infinity : hyp(truckView.sx - x, truckView.sy! - y);
   return Math.min(toBody, toPlate) < REACH_PIXELS ? app.G.trucks[1] : null;
 }
+function enemyNestUnder(x: number, y: number) {
+  const nest = Sim.nestsOf(app.G, 1).find(({ id, x: nestX, z: nestZ }) => {
+    const [bodyX, bodyY] = scr(nestX, 0.6, nestZ);
+    const [plateX, plateY] = nestPlates.get(id) ?? [Infinity, Infinity];
+    return Math.min(hyp(bodyX - x, bodyY - y), hyp(plateX - x, plateY - y)) < REACH_PIXELS;
+  });
+  return nest ?? null;
+}
 function under(x: number, y: number): Target | null {
   let hit: Unit | null = null;
   let m = REACH_PIXELS;
@@ -55,7 +64,7 @@ function under(x: number, y: number): Target | null {
       hit = u;
     }
   }
-  return hit ?? enemyTruckUnder(x, y);
+  return hit ?? enemyTruckUnder(x, y) ?? enemyNestUnder(x, y);
 }
 const BADGE_REACH_PIXELS = 20;
 const enemyCrateAt = (x: number, y: number) =>
@@ -64,7 +73,8 @@ const enemyCrateAt = (x: number, y: number) =>
     if (!at || app.G.sectors[sector].own === 0) return false;
     return hyp(at[0] - x, at[1] - y) < BADGE_REACH_PIXELS;
   });
-const isMine = (hit: Target | null): hit is Unit => !!hit && hit.k !== 'truck' && !hit.s;
+const isMine = (hit: Target | null): hit is Unit =>
+  !!hit && hit.k !== 'truck' && hit.k !== 'nest' && !hit.s;
 function aimAt(x: number, y: number) {
   const i = markers.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
   if (i >= 0) return { p: field.strongpoints[i] as Pos, hit: null };

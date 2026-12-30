@@ -29,6 +29,7 @@ import {
   withTrenches,
 } from './scenery/inlandGround.ts';
 import { supplyModels } from './supplyModels.ts';
+import { nestModels } from './nestModels.ts';
 import { DECK_HEIGHT, landingSite, shingleBankHeight, shore, shoreModel } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
@@ -1144,7 +1145,14 @@ const M: Record<string, (halfWidth: number, halfDepth: number) => Part[]> = {
 const sceneryKit = { P, at, on, box, cyl, rock, prof, rbox, lathe, sack, hAt, rr };
 Object.assign(M, inlandModels(sceneryKit));
 const modelKit = { ...sceneryKit, star, cross };
-const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000, army: 4000, supply: 5000 };
+const SCATTER_SEED = {
+  shore: 1000,
+  inland: 2000,
+  plants: 3000,
+  army: 4000,
+  supply: 5000,
+  nests: 6000,
+};
 type SceneryKit = typeof sceneryKit;
 type ModelKit = typeof modelKit;
 const burningBunkers = [
@@ -2372,17 +2380,25 @@ const kits = (t: Team) =>
     ...tankKit(team, s),
   }));
 const supplyParts = supplyModels(modelKit);
-function withSupplySeed<Model>(build: () => Model) {
-  const seedOfTheArmy = reseed(SCATTER_SEED.supply);
+const nestParts = nestModels(modelKit);
+function withSeed<Model>(seed: number, build: () => Model) {
+  const seedOfTheArmy = reseed(seed);
   const model = build();
   reseed(seedOfTheArmy);
   return model;
 }
 const supplyKits = (t: Team) =>
-  withSupplySeed(() =>
+  withSeed(SCATTER_SEED.supply, () =>
     teamsOf(t).map((team, side) => ({
       truck: merge(supplyParts.truck(team, side, LOOK[team]), { ao: 0.7 }),
       crate: merge(supplyParts.crate(team, side, LOOK[team]), { ao: 0.4 }),
+    })),
+  );
+const nestKits = (t: Team) =>
+  withSeed(SCATTER_SEED.nests, () =>
+    teamsOf(t).map((team, side) => ({
+      intact: merge(nestParts.intact(team, side), { ao: 0.7 }),
+      ruined: merge(nestParts.ruined(team), { ao: 0.5 }),
     })),
   );
 let worn = app.team;
@@ -2391,7 +2407,9 @@ const hullG = KIT.map((k) => k.hull);
 const turG = KIT.map((k) => k.turret);
 const barG = KIT.map((k) => k.barrel);
 const MOST_CORPSES = 44;
-const MEN = C.popMax * U.inf.men + MOST_CORPSES;
+const MOST_NESTS = Math.max(...field.nests.map((places) => places.length));
+const CREW_PER_NEST = 2;
+const MEN = C.popMax * U.inf.men + MOST_CORPSES + MOST_NESTS * CREW_PER_NEST;
 const men = (part: 'body' | 'head' | 'arm' | 'fore' | 'thigh' | 'shin', n = 1) =>
   KIT.map((k) => inst(k[part], VS, MEN * n));
 const manI = {
@@ -2404,8 +2422,9 @@ const manI = {
 };
 const rifleI = inst(rifleG, VS, MEN * 2);
 const MOST_SQUADS = C.popMax * 2;
-const mgI = inst(mgG, VS, MOST_SQUADS);
-const triI = inst(triG, VS, MOST_SQUADS);
+const MOST_GUNS = MOST_SQUADS + field.nests.flat().length;
+const mgI = inst(mgG, VS, MOST_GUNS);
+const triI = inst(triG, VS, MOST_GUNS);
 const MOST_WRECKS = 4;
 const TANKS = MOST_SQUADS + MOST_WRECKS;
 const linkI = inst(linkG, VT, TANKS * 76);
@@ -2416,10 +2435,13 @@ const MOST_WHEELS = 6;
 const truckI = SUPPLY_KIT.map(({ truck }) => inst(truck, VT, TRUCKS_AND_WRECKS));
 const crateI = SUPPLY_KIT.map(({ crate }) => inst(crate, VS, field.sectors.length + 1));
 const truckWheelI = inst(
-  withSupplySeed(() => merge(supplyParts.wheel())),
+  withSeed(SCATTER_SEED.supply, () => merge(supplyParts.wheel())),
   VS,
   2 * TRUCKS_AND_WRECKS * MOST_WHEELS,
 );
+const NEST_KIT = nestKits(worn);
+const nestI = NEST_KIT.map(({ intact }) => inst(intact, VM, MOST_NESTS));
+const ruinedNestI = NEST_KIT.map(({ ruined }) => inst(ruined, VM, MOST_NESTS));
 const WRECK = uber({ mud: 1, rim: 0.02 });
 WRECK.color.setRGB(0.13, 0.11, 0.1);
 // Swap the models of both sides. Instanced meshes take the new geometry at once, tanks from their next build
@@ -2433,6 +2455,10 @@ function dress(t: Team) {
   supplyKits(t).forEach(({ truck, crate }, side) => {
     swap(truckI[side], truck);
     swap(crateI[side], crate);
+  });
+  nestKits(t).forEach(({ intact, ruined }, side) => {
+    swap(nestI[side], intact);
+    swap(ruinedNestI[side], ruined);
   });
   kits(t).forEach((k, s) => {
     for (const p of Object.keys(manI) as (keyof typeof manI)[]) swap(manI[p][s], k[p]);
@@ -2484,6 +2510,7 @@ function fogPaint() {
   const [truck] = app.G.trucks;
   if (Sim.isOnTheRoad(truck)) eye(truck.x, truck.z, C.truck.see);
   eye(southHq.x, southHq.z, 22);
+  for (const nest of Sim.nestsOf(app.G, 0)) eye(nest.x, nest.z, C.nest.see);
   fogT.needsUpdate = true;
 }
 
@@ -2538,6 +2565,7 @@ export {
   LIMB,
   MEN,
   MOST_CORPSES,
+  MOST_GUNS,
   MOST_SQUADS,
   manI,
   rifleI,
@@ -2549,6 +2577,8 @@ export {
   truckI,
   crateI,
   truckWheelI,
+  nestI,
+  ruinedNestI,
   teamsOf,
   trackPath,
   barG,

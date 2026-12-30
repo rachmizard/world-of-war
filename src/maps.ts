@@ -24,6 +24,7 @@ export interface BattleMap {
   width: number;
   depth: number;
   headquarters: [south: Pos, north: Pos];
+  nests: [south: Pos[], north: Pos[]];
   sectors: Sector[];
   sectorNames: string[];
   obstacles: Obstacle[];
@@ -163,6 +164,11 @@ const bluff: SectorLayout = {
 };
 const southernLayouts = [beachAndInlandRoad, seaWallAndVillage, bluff];
 
+const southernNests: Pos[] = [
+  { x: -10, z: 76.5 },
+  { x: 10, z: 76.5 },
+];
+
 const omaha: BattleMap = {
   width: 60,
   depth: 180,
@@ -170,6 +176,7 @@ const omaha: BattleMap = {
     { x: 0, z: 83 },
     { x: 0, z: -83 },
   ],
+  nests: [southernNests, southernNests.map(mirrored)],
   sectors: withMirroredSectors([beachAndInlandRoad.sector, seaWallAndVillage.sector], bluff.sector),
   sectorNames: ['Pantai', 'Tembok laut', 'Tebing', 'Desa Vierville', 'Jalan pedalaman'],
   obstacles: southernLayouts.flatMap(withMirroredObstacles),

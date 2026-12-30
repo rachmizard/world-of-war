@@ -50,7 +50,7 @@ interface Queued {
   left: number;
   prog: number;
 }
-type MessageIcon = Kind | 'truck' | 'crate';
+type MessageIcon = Kind | 'truck' | 'crate' | 'nest';
 interface Msg {
   id: number;
   t: string;

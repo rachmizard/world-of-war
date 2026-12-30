@@ -1,5 +1,5 @@
 import { Sim } from '../sim.ts';
-import type { CaptureBlock, Crate, Strongpoint, Target, Truck, Unit } from '../sim.ts';
+import type { CaptureBlock, Crate, Nest, Strongpoint, Target, Truck, Unit } from '../sim.ts';
 import {
   C,
   FREE,
@@ -32,6 +32,9 @@ const IC = {
   truck: new Path2D(TRUCK_SHAPE),
   crate: new Path2D(
     'M2 4h20v16H2zM4.5 6.5v2.2h15V6.5zM4.5 10.8v2.4h15v-2.4zM4.5 15.3v2.2h15v-2.2z',
+  ),
+  nest: new Path2D(
+    'M2 3h4l2 2h7V3h7v2h-4v3h-4v4H9V8H5L3 6zM1 13.5h7v4H1zM9 13.5h6v4H9zM16 13.5h7v4h-7zM4 18.5h7.5v4H4zM12.5 18.5H20v4h-7.5z',
   ),
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
   flag: new Path2D('M6 3h2v18H6zM9 4h10l-3 4 3 4H9z'),
@@ -167,12 +170,14 @@ const MARKER_MARGIN_X = 16;
 const MARKER_MARGIN_Y = 18;
 const isMarkerFree = (x: number, y: number) =>
   !panels.some((panel) => covers(panel, x, y, MARKER_MARGIN_X, MARKER_MARGIN_Y));
+const nestPlates = new Map<number, [number, number]>();
 function placeMarkers() {
   const plates = app.G.units.flatMap((u) => {
     const v = view.get(u.id);
     return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
   });
   for (const v of truckViews) if (v?.sx !== undefined) plates.push([v.sx, v.sy!]);
+  plates.push(...nestPlates.values());
   const hides = (x: number, y: number, m = 0) =>
     plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
   field.strongpoints.forEach((p, i) => {
@@ -416,11 +421,35 @@ function drawTruckPlate({ s, hp, hit, sector, st }: Truck) {
   const label = isUnderFire ? 'Truk diserang!' : duty;
   txt(label, keep(x, label.length * 3.8), y - 17, isUnderFire ? '#ffc2b3' : '#fff');
 }
-const targetView = (target: Target) =>
-  target.k === 'truck' ? truckViews[target.s] : view.get(target.id);
-const isTargetShown = (target: Target) =>
-  target.k === 'truck' ? !target.s || !!target.vis : vis(target);
-const radiusOf = (target: Target) => (target.k === 'truck' ? C.truck.radius : U[target.k].r);
+const NEST_PLATE_HEIGHT = 3.4;
+function drawNestPlate({ id, s, x: nestX, z: nestZ, hp, hit }: Nest) {
+  const [x0, top] = scr(nestX, NEST_PLATE_HEIGHT, nestZ);
+  const y0 = top - 8;
+  if (x0 < -30 || x0 > vw + 30 || top < -22 || top > vh + 38) return;
+  const { x, y } = besidePanels(x0, y0);
+  if (isTooFarBehind(x0, y0, { x, y })) return;
+  nestPlates.set(id, [x, y]);
+  drawPlate(s, x, y, false);
+  icon('nest', x, y, 19, '#fff');
+  drawHealth(x, y, hp / C.nest.hp);
+  drawPointers(x, y, x0, y0);
+  const isUnderFire = app.G.t - hit < SECONDS_UNDER_FIRE;
+  if (!s && isUnderFire) txt('Markas diserang!', keep(x, 60), y - 17, '#ffc2b3');
+}
+function drawNestPlates() {
+  nestPlates.clear();
+  for (const side of [0, 1]) for (const nest of Sim.nestsOf(app.G, side)) drawNestPlate(nest);
+}
+function targetView(target: Target) {
+  if (target.k === 'nest') return target;
+  return target.k === 'truck' ? truckViews[target.s] : view.get(target.id);
+}
+function isTargetShown(target: Target) {
+  if (target.k === 'nest') return true;
+  return target.k === 'truck' ? !target.s || !!target.vis : vis(target);
+}
+const radiusOf = (target: Target) =>
+  target.k === 'truck' || target.k === 'nest' ? C[target.k].radius : U[target.k].r;
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, vw, vh);
@@ -557,6 +586,7 @@ function overlay(now: number, dt: number) {
     }
   }
   for (const truck of app.G.trucks) drawTruckPlate(truck);
+  drawNestPlates();
   placeMarkers();
   drawCrateBadges();
   for (const u of app.G.units) {
@@ -651,6 +681,7 @@ export {
   isFighting,
   keyTargets,
   markers,
+  nestPlates,
   overlay,
   status,
   wayOut,

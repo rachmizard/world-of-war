@@ -1,5 +1,5 @@
 import { Sim } from '../sim.ts';
-import type { CaptureBlock, Kind, Pos, Target, Unit } from '../sim.ts';
+import type { CaptureBlock, Kind, Pos, Target, Truck, Unit } from '../sim.ts';
 import {
   C,
   KS,
@@ -59,11 +59,13 @@ function danger(a: Unit[]): Danger | null {
     taggedId = 0;
     taggedAt = 0;
   }
-  const away = (u: Target) => {
+  const away = (u: Unit | Truck) => {
     const [x, y] = scr(u.x, 0, u.z);
     return x < 0 || x > vw || y < 0 || y > vh || u.z > cam3.position.z - 2 || isBehindPanels(x, y);
   };
-  const underFire: Target[] = a.filter((o) => o.st !== 'retreat' && t - o.hit < SECONDS_UNDER_FIRE);
+  const underFire: (Unit | Truck)[] = a.filter(
+    (o) => o.st !== 'retreat' && t - o.hit < SECONDS_UNDER_FIRE,
+  );
   if (isTruckInDanger()) underFire.push(app.G.trucks[0]);
   const [u] = underFire
     .filter(away)
@@ -109,6 +111,16 @@ function warnOfLooting() {
     say(`Musuh mulai menjarah petimu di ${sectorName(sector)}`, crate, false, 'crate');
     tone([330, 294], 0.04);
   }
+}
+let warnedOfNestsAt = -Infinity;
+function warnOfAttackOnHeadquarters() {
+  const { t } = app.G;
+  if (warnedOfNestsAt > t) warnedOfNestsAt = -Infinity;
+  const attacked = Sim.nestsOf(app.G, 0).find(({ hit }) => t - hit < 1);
+  if (!attacked || t - warnedOfNestsAt < SECONDS_BETWEEN_WARNINGS) return;
+  warnedOfNestsAt = t;
+  say('Musuh menyerang senapan mesin markasmu', attacked, false, 'nest');
+  tone([330, 294], 0.04);
 }
 function warnOfEnding() {
   if (app.tips.has('ending')) return;
@@ -170,6 +182,7 @@ function hud() {
   if (app.mode === 'play') {
     warnOfCaptures();
     warnOfLooting();
+    warnOfAttackOnHeadquarters();
     if (isEnding) warnOfEnding();
   }
   const buyable = KS.map((k) => {
@@ -509,6 +522,12 @@ function refuseCapture(strongpoint: number, block: CaptureBlock) {
   float('Terkunci', place.x, place.z);
   say(`${sectorName(place.sector)} belum bisa direbut. ${wayOut(block)}.`);
 }
+const breaksNests = (u: Unit) => u.k === 'inf' || u.k === 'tank';
+function refuseNest(nest: Pos) {
+  float('Butuh tank atau granat', nest.x, nest.z);
+  say('Senapan mesin markas tahan peluru. Kirim tank atau infanteri dengan granat.');
+  tone([262], 0.04);
+}
 const lootableCrateAt = (p: Pos) =>
   app.G.crates.find(
     (crate) => app.G.sectors[crate.sector].own !== 0 && hyp(crate.x - p.x, crate.z - p.z) < 3,
@@ -518,6 +537,7 @@ function order(p: Pos, foe?: Target | null, go = false) {
   app.aim = '';
   app.supplySector = -1;
   if (!a.length) refuse(p);
+  else if (foe?.k === 'nest' && !a.some(breaksNests)) refuseNest(foe);
   else if (foe) {
     a.forEach((u) => Sim.attack(app.G, u, foe.id));
     float('Serang', foe.x, foe.z);

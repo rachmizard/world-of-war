@@ -48,6 +48,7 @@ Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu h
 - Sektor jatuh kalau semua titiknya dipegang satu pihak. Sektor berikutnya terbuka 45 detik kemudian, dan sektor yang hilang bisa direbut lagi.
 - Titik di sektor yang tidak lagi di garis depan kembali ke pemilik sektornya.
 - Tiap sektor menambah pasokan.
+- Regu baru tiba di markas sampai sektor markas itu jatuh.
 - Musuh membagi regunya ke beberapa titik, menjaga sektornya, dan merebut kembali sektor yang hilang. Regu musuh yang terluka mundur dulu ke markas.
 - Match berlangsung paling lama 20 menit. Kalau jumlah sektor sama saat waktu habis, hasilnya seri.
 - Layar **Hasil** menjelaskan alasan match berakhir dan menggambar garis depan dari awal sampai akhir. Garis putus-putus menandai saat pemenang mulai unggul terus.
@@ -77,6 +78,7 @@ Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
 - **Tank:** pelat belakangnya paling tipis. Tank tidak bisa merebut titik.
 - **Mundur:** regu lari ke markas dan pulih di sana.
 - **Truk pasokan:** truk mengantar satu peti ke satu sektormu, lalu pulang. Selama petinya masih ada, truk menunggu di markas. Truk bukan regu, jadi tidak memakan tempat. Kalau hancur, penggantinya siap 45 detik kemudian. Kalau sektor tujuannya jatuh di tengah jalan, truk berbalik.
+- **Senapan mesin markas:** dua sarang menjaga tiap markas dan menembaki regu yang mendekat. Tandanya menunjukkan HP. Peluru hampir tidak mempan, jadi pakai tank atau granat. Infanteri yang disuruh menyerang sarang mendekat dan melempar granat sendiri. Sarang yang hancur tidak kembali.
 - **Peti:** peti ikut pemilik sektornya. Infanteri yang berdiri di samping peti musuh menjarahnya dalam 6 detik dan mendapat 60 pasokan. Kalau kedua pihak ada di sana, tidak ada yang bisa menjarah.
 
 ## Kembangkan
@@ -115,6 +117,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/tank.ts` | Gerak tank: suspensi, track, roda, hentakan meriam, bangkai |
 | `src/game/supplyModels.ts` | Model truk dan peti untuk tiap tim |
 | `src/game/truck.ts` | Gerak truk, roda, peti, dan bangkainya |
+| `src/game/nestModels.ts` | Model sarang senapan mesin untuk tiap tim, utuh dan hancur |
+| `src/game/nest.ts` | Sarang di medan dan awaknya |
 | `src/game/fx.ts` | Ledakan, asap, dan formasi regu |
 | `src/game/camera.ts` | Kamera dan bayangan |
 | `src/game/steps.ts` | Isi panduan dan tip |

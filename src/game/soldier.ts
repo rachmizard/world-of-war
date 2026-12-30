@@ -4,7 +4,7 @@ import { TAU, clamp, hyp, lerp, wrap } from './core.ts';
 import {
   LIMB,
   MEN,
-  MOST_SQUADS,
+  MOST_GUNS,
   aimView,
   foot,
   hAt,
@@ -659,10 +659,10 @@ const blend = (a: T.Matrix4, b: T.Matrix4, t: number) => {
   return W.compose(pa.lerp(pb, t), qa.slerp(qb, t), sa3.lerp(sb3, t));
 };
 const gun = (from: T.Matrix4, to: T.Matrix4, t: number) => {
-  if (nm < MOST_SQUADS) mgI.setMatrixAt(nm++, blend(from, to, t));
+  if (nm < MOST_GUNS) mgI.setMatrixAt(nm++, blend(from, to, t));
 };
 const tripod = (from: T.Matrix4, to: T.Matrix4, t: number) => {
-  if (nt < MOST_SQUADS) triI.setMatrixAt(nt++, blend(from, to, t));
+  if (nt < MOST_GUNS) triI.setMatrixAt(nt++, blend(from, to, t));
 };
 
 const muster = () => {
