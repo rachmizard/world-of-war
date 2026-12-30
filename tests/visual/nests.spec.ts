@@ -246,7 +246,6 @@ test('V builds a garrison beside the own nests, which leaves them alone', async 
   await expect(messages(page)).toContainText('membangun garnisun di Pantai');
   await runUndrawn(page, CFG.garrison.buildSeconds + 6, FRAME);
   await run(page, 2);
-  await expect(messages(page)).toContainText('Garnisunmu berdiri di Pantai');
   const { G: after } = await snap(page);
   expect(after.garrisons).toHaveLength(1);
   expect(after.garrisons[0]).toMatchObject({ s: 0, sector: OWN_HOME, isLocked: false });

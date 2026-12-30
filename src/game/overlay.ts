@@ -366,6 +366,14 @@ interface Work {
   share: number;
 }
 const LABEL_HALF_HEIGHT = 9;
+const LABEL_ABOVE_BADGE_PIXELS = 28;
+const GARRISON_BADGE_METRES = 3.4;
+const isBehindNestPlate = (x: number, y: number, halfWidth: number) =>
+  [...nestPlates.values()].some(
+    ([plateX, plateY]) =>
+      Math.abs(plateX - x) < PLATE_HALF_WIDTH + halfWidth &&
+      Math.abs(plateY - y) < PLATE_HALF_HEIGHT + LABEL_HALF_HEIGHT,
+  );
 function drawLabelBeside({ x, z }: Pos, label: string) {
   const halfWidth = label.length * 3.6;
   const [belowX, belowY] = scr(x, 0, z + C.crate.reach);
@@ -373,8 +381,11 @@ function drawLabelBeside({ x, z }: Pos, label: string) {
   const below = { x: keep(belowX, halfWidth), y: belowY + 14 };
   const isHidden =
     below.y > vh ||
+    isBehindNestPlate(below.x, below.y, halfWidth) ||
     labelBlockers.some((panel) => covers(panel, below.x, below.y, halfWidth, LABEL_HALF_HEIGHT));
-  const at = isHidden ? { x: keep(aboveX, halfWidth), y: aboveY - 8 } : below;
+  const badgeY = scr(x, GARRISON_BADGE_METRES, z)[1];
+  const above = Math.min(aboveY - 8, badgeY - LABEL_ABOVE_BADGE_PIXELS);
+  const at = isHidden ? { x: keep(aboveX, halfWidth), y: above } : below;
   txt(label, at.x, at.y, '#fff');
 }
 function drawWork(place: Pos, own: number, work: Work | null, label: string) {
@@ -450,7 +461,6 @@ function drawLockTag(x: number, y: number) {
   icon('lock', x, y, LOCK_TAG_PIXELS - 2, '#141a0e');
 }
 const CRATE_BADGE_METRES = 3;
-const GARRISON_BADGE_METRES = 3.4;
 function drawSupplyBadges() {
   supplyBadges.clear();
   for (const crate of app.G.crates)
