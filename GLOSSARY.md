@@ -130,6 +130,14 @@ _Avoid_: Game, round, session
 The full-screen paper map of the real battlefield, where the commander gives supply orders while the match goes on.
 _Avoid_: Minimap (the small one in a corner), menu
 
+**Result**:
+The screen after a match: win, loss or draw, the reason, and the front line over time.
+_Avoid_: Score screen, summary
+
+**Turning point**:
+The last moment the winner took the lead in sectors and kept it to the end. A draw has none.
+_Avoid_: Climax, comeback
+
 ### Sound
 
 **Shout**:

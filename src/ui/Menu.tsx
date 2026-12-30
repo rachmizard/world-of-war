@@ -73,6 +73,7 @@ function Menu() {
   const lost = useStore(ui, (state) => state.lost);
   const defeated = useStore(ui, (state) => state.mode === 'over' && state.end?.outcome === 'loss');
   const overMatch = mode !== 'menu' || lost;
+  const showsResult = mode === 'over' && !lost;
 
   useEffect(() => {
     if (overMatch && screen === 'root') menu.current!.focus();
@@ -126,7 +127,11 @@ function Menu() {
           aria-hidden="true"
         />
       )}
-      <div className={COLUMN}>{lost ? <LostGraphics /> : <Screens />}</div>
+      <div
+        className={`${COLUMN} ${showsResult ? 'max-row:py-4 short:max-w-[820px] desk:max-w-[900px]' : ''}`}
+      >
+        {lost ? <LostGraphics /> : <Screens />}
+      </div>
     </div>
   );
 }

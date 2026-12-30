@@ -123,8 +123,12 @@ export interface SideState {
   cap: number;
   ai: number;
 }
+export interface FrontMark {
+  t: number;
+  own: number[];
+}
 export interface Match {
-  v: 5;
+  v: 6;
   map: string;
   rng: number;
   t: number;
@@ -138,6 +142,7 @@ export interface Match {
   left: number;
   pt: Point[];
   sectors: SectorState[];
+  front: FrontMark[];
   sd: SideState[];
 }
 interface BotPriorities {
@@ -527,7 +532,7 @@ const Sim = (() => {
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 5,
+      v: 6,
       map,
       rng: seed | 0,
       t: 0,
@@ -545,6 +550,7 @@ const Sim = (() => {
         p: 0,
       })),
       sectors: field(map).sectors.map((_, i) => ({ own: firstOwner(map, i), opensAt: 0 })),
+      front: [{ t: 0, own: field(map).sectors.map((_, i) => firstOwner(map, i)) }],
       sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0 })),
     };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
@@ -807,6 +813,11 @@ const Sim = (() => {
       G.ev.push({ k: 'sector', s, i });
     });
   }
+  function recordFront(G: Match) {
+    const latest = G.front.at(-1)!;
+    if (G.sectors.every(({ own }, i) => own === latest.own[i])) return;
+    G.front.push({ t: G.t, own: G.sectors.map(({ own }) => own) });
+  }
   function runClock(G: Match) {
     const left = G.left - C.dt;
     const isRoundingRest = left < C.dt / 2;
@@ -868,6 +879,7 @@ const Sim = (() => {
     if (tk % 5 === 0) for (const s of [0, 1]) shootFromHeadquarters(G, s);
     G.pt.forEach((_, i) => contest(G, i));
     moveFront(G);
+    recordFront(G);
     if (!G.hold) runClock(G);
     judge(G);
     if (!G.hold && !G.over) ai(G, 1, C.diff[G.diff]);

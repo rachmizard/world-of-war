@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import type { Diff, Kind, Match, Pos } from '../sim.ts';
+import type { Diff, FrontMark, Kind, Match, Pos } from '../sim.ts';
 import { FIRST_BATTLE_MODE, isBattleMode } from './operations.ts';
 import type { BattleMode } from './operations.ts';
 
@@ -104,8 +104,7 @@ interface End {
   kill: number;
   lost: number;
   cap: number;
-  ahead: number;
-  behind: number;
+  front: FrontMark[];
 }
 interface Ui {
   mode: Mode;
@@ -196,8 +195,6 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   box: [number, number, number, number] | null;
   alert: Pos | null;
   ptr: [number, number] | null;
-  ahead: number;
-  behind: number;
   step: number;
   stepT: number;
   tips: Set<string>;
@@ -217,8 +214,6 @@ const app = {
   box: null,
   alert: null,
   ptr: null,
-  ahead: 0,
-  behind: 0,
   step: -1,
   stepT: 0,
   tips: new Set(),
