@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FRAME, open, run, snap } from './harness.ts';
 
-const VERSION_ON_THE_88_M_MAP = 3;
+const VERSION_WITH_POINTS_A_B_C = 4;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
@@ -110,8 +110,7 @@ test('a finished match leaves no save', async ({ page }) => {
   await page.click('#pause');
   await run(page, 2);
   await changeStoredMatch(page, {
-    tick: [120, 0.01],
-    pt: [0, 1, 2].map(() => ({ own: 0, by: -1, p: 0 })),
+    sectors: Array.from({ length: 5 }, () => ({ own: 0, opensAt: 0 })),
   });
   await reloadToMenu(page);
   await button(page, /^Lanjutkan/).click();
@@ -124,11 +123,11 @@ test('a finished match leaves no save', async ({ page }) => {
   await expect(page.locator('#continue')).toHaveCount(0);
 });
 
-test('a save from the 88 m map is dropped with a message', async ({ page }) => {
+test('a save from before Territory is dropped with a message', async ({ page }) => {
   const errors = await startMatch(page);
   await page.click('#pause');
   await run(page, 2);
-  await changeStoredMatch(page, { v: VERSION_ON_THE_88_M_MAP });
+  await changeStoredMatch(page, { v: VERSION_WITH_POINTS_A_B_C });
   await reloadToMenu(page);
   await expect(page.locator('#dropped')).toContainText('versi ini');
   expect(await storedMatch(page)).toBeNull();

@@ -69,7 +69,7 @@ function Menu() {
   const screen = useStore(ui, (state) => state.screen);
   const team = useStore(ui, (state) => state.team);
   const lost = useStore(ui, (state) => state.lost);
-  const defeated = useStore(ui, (state) => state.mode === 'over' && !state.end?.win);
+  const defeated = useStore(ui, (state) => state.mode === 'over' && state.end?.outcome === 'loss');
   const overMatch = mode !== 'menu' || lost;
 
   useEffect(() => {

@@ -18,9 +18,8 @@ import { autosave, discardSave } from './save.ts';
 // --- main loop ---
 let ht = 0;
 let ft = 0;
-const heldBy = (side: number) => app.G.pt.filter((point) => point.own === side).length;
 function countLead(dt: number) {
-  const lead = heldBy(0) - heldBy(1);
+  const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
   if (lead > 0) app.ahead += dt;
   if (lead < 0) app.behind += dt;
 }

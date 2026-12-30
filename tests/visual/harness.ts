@@ -259,7 +259,7 @@ export async function open(page: Page, gfx: Graphics, hot: Scene | null = MAIN_M
     gfx,
     hot: hot && {
       step: -1,
-      tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last', 'pin'],
+      tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'ending', 'pin'],
       diff: 'normal',
       ...hot,
     },

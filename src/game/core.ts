@@ -3,12 +3,15 @@ import { createRoot } from '@react-three/fiber';
 import { CFG, Sim } from '../sim.ts';
 import type { Kind } from '../sim.ts';
 import { FIRST_MAP } from '../maps.ts';
+import { app } from './state.ts';
 import type { Tier } from './state.ts';
 
 const $ = <E extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as E;
 const C = CFG;
 const { U } = C;
 const field = Sim.field(FIRST_MAP);
+const sectorName = (sector: number) =>
+  app.team === 'america' ? field.sectorNames[sector] : field.sectorNames.toReversed()[sector];
 const SC = ['#4aa8ff', '#ff5b3a'];
 const SD = ['#1d5fa8', '#b0301a'];
 const KS: Kind[] = ['inf', 'mg', 'tank'];
@@ -89,6 +92,7 @@ export {
   AUTO,
   C,
   field,
+  sectorName,
   rr,
   reseed,
   U,
