@@ -18,14 +18,30 @@ const SHORT_MAP: BattleMap = {
         { x: -18, z: 20 },
         { x: 18, z: 20 },
       ],
+      depots: [
+        { x: 0, z: 30 },
+        { x: 0, z: 17 },
+      ],
     },
-    { south: 14, north: -14, strongpoints: [{ x: 0, z: 0 }] },
+    {
+      south: 14,
+      north: -14,
+      strongpoints: [{ x: 0, z: 0 }],
+      depots: [
+        { x: -8, z: 10 },
+        { x: 8, z: -10 },
+      ],
+    },
     {
       south: -14,
       north: -50,
       strongpoints: [
         { x: -18, z: -20 },
         { x: 18, z: -20 },
+      ],
+      depots: [
+        { x: 0, z: -17 },
+        { x: 0, z: -30 },
       ],
     },
   ],

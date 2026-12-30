@@ -21,12 +21,12 @@
   },
   "src/game/hud.ts": {
     "local/no-comments": {
-      "count": 9
+      "count": 7
     }
   },
   "src/game/input.ts": {
     "local/no-comments": {
-      "count": 23
+      "count": 22
     }
   },
   "src/game/loop.ts": {

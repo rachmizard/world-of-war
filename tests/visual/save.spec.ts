@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FRAME, open, run, snap } from './harness.ts';
 
 const VERSION_WITHOUT_FRONT_HISTORY = 5;
+const VERSION_WITHOUT_TRUCKS = 6;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
@@ -150,20 +151,21 @@ test('a finished match leaves no save', async ({ page }) => {
   await expect(page.locator('#continue')).toHaveCount(0);
 });
 
-test('a save from before the front line history is dropped with a message', async ({ page }) => {
-  const errors = await startMatch(page);
-  await page.click('#pause');
-  await run(page, 2);
-  await changeStoredMatch(page, { v: VERSION_WITHOUT_FRONT_HISTORY });
-  await reloadToMenu(page);
-  await expect(page.locator('#dropped')).toContainText('versi ini');
-  expect(await storedMatch(page)).toBeNull();
-  await expect(page.locator('#continue')).toHaveCount(0);
-  await reloadToMenu(page);
-  await expect(button(page, 'Lawan komputer')).toBeVisible();
-  await expect(page.locator('#dropped')).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
+for (const v of [VERSION_WITHOUT_FRONT_HISTORY, VERSION_WITHOUT_TRUCKS])
+  test(`a save from version ${v} is dropped with a message`, async ({ page }) => {
+    const errors = await startMatch(page);
+    await page.click('#pause');
+    await run(page, 2);
+    await changeStoredMatch(page, { v });
+    await reloadToMenu(page);
+    await expect(page.locator('#dropped')).toContainText('versi ini');
+    expect(await storedMatch(page)).toBeNull();
+    await expect(page.locator('#continue')).toHaveCount(0);
+    await reloadToMenu(page);
+    await expect(button(page, 'Lawan komputer')).toBeVisible();
+    await expect(page.locator('#dropped')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 
 test('a damaged save is dropped instead of stopping the game', async ({ page }) => {
   const errors = await startMatch(page);

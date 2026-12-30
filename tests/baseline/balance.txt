@@ -1,9 +1,11 @@
-idle vs easy            matches  24 wins 0% draws 0% to the clock 0% minutes p10/50/90 3.1/3.1/3.2 front moves 3.0 retaken 0.0 kill/lost 0.0 0.0 prone 2 broken 0
-novice (4s) vs easy     matches  24 wins 100% draws 0% to the clock 0% minutes p10/50/90 5.7/7.3/9.3 front moves 3.3 retaken 0.1 kill/lost 7.8 1.1 prone 85 broken 0
-novice (4s) vs normal   matches 192 wins 58% draws 0% to the clock 3% minutes p10/50/90 8.3/11.5/15.8 front moves 3.5 retaken 0.1 kill/lost 7.9 11.0 prone 151 broken 0
-novice (4s) vs hard     matches  24 wins 0% draws 0% to the clock 0% minutes p10/50/90 6.3/7.8/10.3 front moves 3.7 retaken 0.2 kill/lost 0.4 14.3 prone 93 broken 0
-average (2s) vs normal  matches  24 wins 96% draws 0% to the clock 0% minutes p10/50/90 6.4/8.6/14.2 front moves 3.3 retaken 0.0 kill/lost 10.6 1.9 prone 95 broken 0
-average (2s) vs hard    matches  24 wins 21% draws 0% to the clock 13% minutes p10/50/90 8.3/12.1/20.0 front moves 3.4 retaken 0.1 kill/lost 4.8 11.3 prone 106 broken 0
-expert (1s) vs normal   matches  24 wins 100% draws 0% to the clock 0% minutes p10/50/90 4.8/6.3/9.3 front moves 3.3 retaken 0.1 kill/lost 9.7 0.5 prone 62 broken 0
-expert (1s) vs hard     matches  24 wins 63% draws 0% to the clock 13% minutes p10/50/90 7.0/13.4/20.0 front moves 3.8 retaken 0.4 kill/lost 9.1 5.9 prone 85 broken 0
-same bot, same income   matches 192 wins 48% draws 0% to the clock 8% minutes p10/50/90 8.2/11.7/19.1 front moves 3.6 retaken 0.2 kill/lost 8.8 8.8 prone 112 broken 0
+idle vs easy            matches  24 wins 0% draws 0% to the clock 0% minutes p10/50/90 3.1/3.1/3.2 front moves 3.0 retaken 0.0 kill/lost 0.0 0.0 prone 2 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+novice (4s) vs easy     matches  24 wins 100% draws 0% to the clock 0% minutes p10/50/90 5.7/7.3/9.3 front moves 3.3 retaken 0.1 kill/lost 7.8 1.1 prone 85 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+novice (4s) vs normal   matches 192 wins 58% draws 0% to the clock 3% minutes p10/50/90 8.3/11.5/15.8 front moves 3.5 retaken 0.1 kill/lost 7.9 11.0 prone 151 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+novice (4s) vs hard     matches  24 wins 0% draws 0% to the clock 0% minutes p10/50/90 6.3/7.8/10.3 front moves 3.7 retaken 0.2 kill/lost 0.4 14.3 prone 93 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+average (2s) vs normal  matches  24 wins 96% draws 0% to the clock 0% minutes p10/50/90 6.4/8.6/14.2 front moves 3.3 retaken 0.0 kill/lost 10.6 1.9 prone 95 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+average (2s) vs hard    matches  24 wins 21% draws 0% to the clock 13% minutes p10/50/90 8.3/12.1/20.0 front moves 3.4 retaken 0.1 kill/lost 4.8 11.3 prone 106 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+expert (1s) vs normal   matches  24 wins 100% draws 0% to the clock 0% minutes p10/50/90 4.8/6.3/9.3 front moves 3.3 retaken 0.1 kill/lost 9.7 0.5 prone 62 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+expert (1s) vs hard     matches  24 wins 63% draws 0% to the clock 13% minutes p10/50/90 7.0/13.4/20.0 front moves 3.8 retaken 0.4 kill/lost 9.1 5.9 prone 85 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+same bot, same income   matches 192 wins 48% draws 0% to the clock 8% minutes p10/50/90 8.2/11.7/19.1 front moves 3.6 retaken 0.2 kill/lost 8.8 8.8 prone 112 crates 0.0/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+same bot, my truck      matches 192 wins 57% draws 0% to the clock 11% minutes p10/50/90 8.0/11.7/20.0 front moves 3.5 retaken 0.2 kill/lost 9.4 8.0 prone 112 crates 2.8/0.0 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0
+same bot, both trucks   matches 192 wins 53% draws 0% to the clock 10% minutes p10/50/90 8.0/12.3/20.0 front moves 3.6 retaken 0.2 kill/lost 9.1 8.7 prone 115 crates 2.0/1.9 trucks lost 0.0/0.0 looted 0.0/0.0 broken 0

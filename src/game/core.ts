@@ -26,12 +26,16 @@ const MARK = [
   'M16 0L32 16L16 32L0 16z',
   'M16 2a14 14 0 1 1 0 28a14 14 0 1 1 0-28z',
 ];
+const TRUCK_SHAPE =
+  'M1 5h13v11H1zM15 9h4l4 4v3h-8zM6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM18 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6z';
 const FREE = '#4a4e3c';
 const mark = (own: number) => (own < 0 ? 2 : own);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let seedR = 7;
 const reseed = (seed: number) => {
+  const previousSeed = seedR;
   seedR = seed;
+  return previousSeed;
 };
 const rr = () => {
   const v = Math.sin(seedR++ * 127.1) * 43758.5453;
@@ -106,6 +110,7 @@ export {
   SD,
   KS,
   MARK,
+  TRUCK_SHAPE,
   FREE,
   mark,
   calm,

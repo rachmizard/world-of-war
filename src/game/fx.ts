@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Kind, Pos, Proj, Side, Unit } from '../sim.ts';
+import type { Pos, Proj, Side, Truck, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
 import { app, ui } from './state.ts';
+import type { MessageIcon } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
 import {
   MOST_CORPSES,
@@ -33,6 +34,7 @@ import {
 import type { Corpse, Role, Soldier } from './soldier.ts';
 import { build, drive, shove, smoulder, tracks, wreck } from './tank.ts';
 import type { Tank } from './tank.ts';
+import { drawSupply, follow, truckWrecks, wreckTruck } from './truck.ts';
 import { burn, burst, engine, explode, fallen, play, rifle, tone } from './audio.ts';
 
 // --- effects ---
@@ -421,6 +423,22 @@ function events() {
         wrecks.push({ g: v.tank.g, tank: v.tank, x: e.x, z: e.z, t: 0 });
         view.delete(e.id);
       }
+    } else if (e.k === 'truckLost') {
+      boom(e.x, e.z, 3);
+      play('blast', e.x, e.z, 0.6);
+      wreckTruck(e.s, e.x, e.z, e.a);
+      announceLostTruck(e.s, e);
+    } else if (e.k === 'crate') {
+      if (!e.s) say(`Truk menurunkan peti di ${sectorName(e.i)}`, e, false, 'truck');
+      settleDust(e);
+    } else if (e.k === 'looted') {
+      announceLoot(e.s, e.i, e);
+    } else if (e.k === 'truckTurned' && !e.s) {
+      say(`${sectorName(e.i)} jatuh. Truk kembali, pilih sektor lain.`, e, false, 'truck');
+      tone([392, 330]);
+    } else if (e.k === 'truckReady' && !e.s) {
+      say('Truk pengganti siap di markas', field.headquarters[0], false, 'truck');
+      tone([523]);
     } else if (e.k === 'cap' && app.mode !== 'menu') {
       announceStrongpoint(e.s, e.i);
     } else if (e.k === 'sector' && app.mode !== 'menu') {
@@ -462,6 +480,37 @@ function announceSector(side: Side, sector: number) {
   else say(`Kamu merebut ${name}${isLast ? '' : minePause}`, centreOf(sector));
   tone(side ? [330, 294, 247, 196] : [392, 523, 659, 784]);
 }
+function announceLostTruck(side: Side, at: Pos) {
+  if (side) {
+    say('Kamu menghancurkan truk musuh', at, false, 'truck');
+    return;
+  }
+  say(`Trukmu hancur. Penggantinya siap ${C.truck.replaceSeconds} detik lagi.`, at, true, 'truck');
+  tone([330, 247, 196]);
+}
+function announceLoot(side: Side, sector: number, at: Pos) {
+  const name = sectorName(sector);
+  if (side) say(`Musuh menjarah petimu di ${name}`, at, true, 'crate');
+  else say(`Kamu menjarah peti di ${name}: +${C.crate.lootSupplies} pasokan`, at, false, 'crate');
+  tone(side ? [330, 247] : [523, 659, 784]);
+}
+function settleDust({ x, z }: Pos) {
+  for (let i = 0; i < 8; i++)
+    part(
+      0,
+      x + j2() * 1.6,
+      hAt(x, z) + 0.2,
+      z + j2() * 1.6,
+      j2() * 2,
+      0.5,
+      j2() * 2,
+      0.9,
+      0.3,
+      1.3,
+      '#a8926c',
+      0.4,
+    );
+}
 function announceOpening(sector: number) {
   const isMine = app.G.sectors[sector].own === 0;
   const name = sectorName(sector);
@@ -472,7 +521,7 @@ function announceOpening(sector: number) {
   tone([523, 392]);
 }
 // at: where it happened. Space moves the camera there. bad: a loss, which looks different, stays longer and goes last when there are more than three
-function say(t: string, at?: Pos, bad = false, k?: Kind) {
+function say(t: string, at?: Pos, bad = false, k?: MessageIcon) {
   if (at) app.alert = { x: at.x, z: at.z };
   const id = ++mid;
   ui.setState((s) => {
@@ -516,6 +565,34 @@ function formation(u: Unit, i: number, crew = 0): [number, number] {
   return [Math.cos(u.a) * r + Math.sin(u.a) * f, -Math.sin(u.a) * r + Math.cos(u.a) * f];
 }
 const armour: Tank[] = [];
+const TRUCK_ENGINE_PITCH = 1.45;
+const DUST_PUFFS_PER_SECOND = 12;
+const SMOKING_BELOW_HEALTH = 0.5;
+function moveTruck(truck: Truck, dt: number, betweenSteps: number) {
+  const { x, z, heading, speed, isShown } = follow(truck, betweenSteps, dt);
+  if (!isShown || !Sim.isOnTheRoad(truck)) return;
+  engine(truck.id, x, z, speed > 1, TRUCK_ENGINE_PITCH);
+  const behindX = x - Math.sin(heading) * 2.4;
+  const behindZ = z - Math.cos(heading) * 2.4;
+  const y = hAt(x, z);
+  if (speed > 1 && Rn() < dt * DUST_PUFFS_PER_SECOND)
+    part(
+      0,
+      behindX + j2() * 1.6,
+      y + 0.25,
+      behindZ + j2() * 1.6,
+      0,
+      0.6,
+      0,
+      1.3,
+      0.45,
+      1.9,
+      '#a8926c',
+      0.4,
+    );
+  if (truck.hp < C.truck.hp * SMOKING_BELOW_HEALTH && Rn() < dt * 9)
+    part(0, x, y + 1.9, z, 0.4, 2, 0, 1.6, 0.4, 1.9, '#3a3632', 0.7);
+}
 const BUNKER_FIRES = [
   { ...burningBunkers[0], height: 3.6, spread: 1.6, strength: 1.25 },
   { ...burningBunkers[1], height: 3.3, spread: 1.4, strength: 1 },
@@ -612,7 +689,7 @@ function world(dt: number, al: number, now: number) {
     const men = v.men!;
     const go = u.st === 'move' || u.st === 'retreat';
     const pinned = u.sup >= C.prone && u.st !== 'retreat';
-    const f = u.tgt ? Sim.get(app.G, u.tgt) : undefined;
+    const f = u.tgt ? Sim.target(app.G, u.tgt) : undefined;
     const aimed = !!f && u.st !== 'retreat';
     const y = hAt(x, z);
     const dist = f ? hyp(f.x - x, f.z - z) : 1;
@@ -778,6 +855,10 @@ function world(dt: number, al: number, now: number) {
     const z = sceneryZ * UU.uTurn.value;
     fire(x, hAt(x, z) + height, z, spread, strength);
   }
+  for (const { x, z, seconds } of truckWrecks)
+    fire(x, hAt(x, z) + 1.4, z, 1, clamp(1.1 - seconds / 26, 0.2, 1));
+  if (app.mode !== 'menu') for (const truck of app.G.trucks) moveTruck(truck, dt, al);
+  drawSupply(dt);
   dismiss();
   tracks(armour);
   let n = 0;

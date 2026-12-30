@@ -1,5 +1,5 @@
 import { Sim } from '../sim.ts';
-import type { CaptureBlock, Strongpoint, Unit } from '../sim.ts';
+import type { CaptureBlock, Crate, Strongpoint, Target, Truck, Unit } from '../sim.ts';
 import {
   C,
   FREE,
@@ -7,6 +7,7 @@ import {
   SC,
   SD,
   TAU,
+  TRUCK_SHAPE,
   U,
   calm,
   cam,
@@ -19,6 +20,7 @@ import {
 } from './core.ts';
 import { app } from './state.ts';
 import type { Stat } from './state.ts';
+import { truckViews } from './truck.ts';
 import { floats, view, vis } from './fx.ts';
 import { covered, dpr, g2, ov, scr, vh, vw } from './camera.ts';
 import { STEP } from './steps.ts';
@@ -27,6 +29,10 @@ import { STEP } from './steps.ts';
 const IC = {
   inf: new Path2D('M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'),
   mg: new Path2D('M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z'),
+  truck: new Path2D(TRUCK_SHAPE),
+  crate: new Path2D(
+    'M2 4h20v16H2zM4.5 6.5v2.2h15V6.5zM4.5 10.8v2.4h15v-2.4zM4.5 15.3v2.2h15v-2.2z',
+  ),
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
   flag: new Path2D('M6 3h2v18H6zM9 4h10l-3 4 3 4H9z'),
   lock: new Path2D('M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zM10 10h4V7a2 2 0 0 0-4 0z'),
@@ -78,7 +84,7 @@ const icon = (k: keyof typeof IC, x: number, y: number, s: number, c: string) =>
   g2.translate(x - s / 2, y - s / 2);
   g2.scale(s / 24, s / 24);
   g2.fillStyle = c;
-  g2.fill(IC[k]);
+  g2.fill(IC[k], 'evenodd');
   g2.restore();
 };
 // Text at x, moved so it is not cut off at the side of the screen. half: half its width
@@ -119,10 +125,11 @@ const WAY_OUT_OF: Record<string, WayOut> = {
   system: 'below',
   alert: 'above',
   orders: 'above',
+  supply: 'above',
   dock: 'above',
   rail: 'left',
 };
-const HIDES_PLATES = ['system', 'orders', 'dock', 'rail'];
+const HIDES_PLATES = ['system', 'supply', 'orders', 'dock', 'rail'];
 interface Panel {
   id: string;
   box: DOMRect;
@@ -165,6 +172,7 @@ function placeMarkers() {
     const v = view.get(u.id);
     return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
   });
+  for (const v of truckViews) if (v?.sx !== undefined) plates.push([v.sx, v.sy!]);
   const hides = (x: number, y: number, m = 0) =>
     plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
   field.strongpoints.forEach((p, i) => {
@@ -297,6 +305,122 @@ function drawPointer(x: number, y: number, angle: number) {
   g2.restore();
 }
 const ENEMY_CAPTURE_DASH = [9, 5];
+const CRATE_BADGE_PIXELS = 27;
+const crateBadges = new Map<number, [number, number]>();
+const WATCHED_REACHES = 2.4;
+function crateLabel(crate: Crate, own: number) {
+  const { looted, con } = crate;
+  if (con) return own ? 'Diperebutkan. Usir musuh dulu' : 'Diperebutkan';
+  if (looted > 0) return own ? 'Menjarah' : 'Musuh menjarah';
+  const waiting = app.G.units.filter(
+    (u) => !u.s && u.st !== 'retreat' && Sim.D(u, crate) < C.crate.reach,
+  );
+  const isWrongKind = own === 1 && waiting.length > 0 && waiting.every((u) => u.k !== 'inf');
+  return isWrongKind ? 'Hanya infanteri yang bisa menjarah' : '';
+}
+function drawCrateRing(crate: Crate, own: number) {
+  const { x, z, looted } = crate;
+  const isWatched = app.G.units.some(
+    (u) => vis(u) && u.k !== 'tank' && Sim.D(u, crate) < C.crate.reach * WATCHED_REACHES,
+  );
+  if (!isWatched) return;
+  ring(x, z, C.crate.reach);
+  g2.strokeStyle = SC[own];
+  g2.globalAlpha = 0.75;
+  g2.lineWidth = 2;
+  g2.stroke();
+  g2.globalAlpha = 1;
+  if (looted > 0) {
+    const raider = 1 - own;
+    ring(x, z, C.crate.reach, Math.PI, Math.PI - TAU * looted);
+    g2.strokeStyle = SC[raider];
+    g2.lineWidth = 6;
+    if (raider) g2.setLineDash(ENEMY_CAPTURE_DASH);
+    g2.stroke();
+    g2.setLineDash([]);
+  }
+  const label = crateLabel(crate, own);
+  const [labelX, labelY] = scr(x, 0, z + C.crate.reach);
+  if (label) txt(label, keep(labelX, label.length * 3.6), labelY + 14, '#fff');
+}
+function drawCrateBadges() {
+  crateBadges.clear();
+  for (const { id, x, z, sector } of app.G.crates) {
+    const { own } = app.G.sectors[sector];
+    const [badgeX, badgeY] = scr(x, 3, z);
+    const isOnScreen = badgeX > 0 && badgeX < vw && badgeY > 0 && badgeY < vh;
+    if (own < 0 || !isOnScreen || !isMarkerFree(badgeX, badgeY)) continue;
+    crateBadges.set(id, [badgeX, badgeY]);
+    const scale = CRATE_BADGE_PIXELS / MARKER_BOX;
+    g2.save();
+    g2.translate(badgeX - CRATE_BADGE_PIXELS / 2, badgeY - CRATE_BADGE_PIXELS / 2);
+    g2.scale(scale, scale);
+    g2.lineWidth = 2.5;
+    g2.strokeStyle = '#fff';
+    g2.fillStyle = SD[own];
+    g2.fill(MK[mark(own)]);
+    g2.stroke(MK[mark(own)]);
+    g2.restore();
+    icon('crate', badgeX, badgeY, CRATE_BADGE_PIXELS * 0.52, '#fff');
+  }
+}
+function drawPlate(side: number, x: number, y: number, isSelected: boolean) {
+  const shape = side ? FOE : OWN;
+  g2.save();
+  g2.translate(x, y);
+  g2.lineWidth = isSelected ? 6 : 4;
+  g2.strokeStyle = isSelected ? '#ffcf3a' : '#141a0e';
+  g2.stroke(shape);
+  if (isSelected) {
+    g2.lineWidth = 2;
+    g2.strokeStyle = '#141a0e';
+    g2.stroke(shape);
+  }
+  g2.fillStyle = SD[side];
+  g2.fill(shape);
+  g2.restore();
+}
+function drawHealth(x: number, y: number, health: number) {
+  g2.fillStyle = '#141a0e';
+  g2.fillRect(x - 20, y + 12, 40, 6);
+  g2.fillStyle = health > 0.35 ? '#e9ecd8' : '#ff6b4a';
+  g2.fillRect(x - 19, y + 13, 38 * health, 4);
+}
+function drawPointers(x: number, y: number, unmovedX: number, unmovedY: number) {
+  if (x < unmovedX - 1) drawPointer(x + 25, y, 0);
+  if (y < unmovedY - 1) drawPointer(x, y + 23, Math.PI / 2);
+  if (y > unmovedY + 1) drawPointer(x, y - 17, -Math.PI / 2);
+}
+const TRUCK_PLATE_HEIGHT = 3.8;
+const SECONDS_UNDER_FIRE = 3;
+function drawTruckPlate({ s, hp, hit, sector, st }: Truck) {
+  const v = truckViews[s];
+  if (!v) return;
+  v.sx = undefined;
+  v.sy = undefined;
+  if (!v.isShown || !Sim.isOnTheRoad(app.G.trucks[s])) return;
+  const [x0, top] = scr(v.x, TRUCK_PLATE_HEIGHT, v.z);
+  const y0 = top - 8;
+  if (x0 < -30 || x0 > vw + 30 || top < -22 || top > vh + 38) return;
+  const { x, y } = besidePanels(x0, y0);
+  if (isTooFarBehind(x0, y0, { x, y })) return;
+  v.sx = x;
+  v.sy = y;
+  drawPlate(s, x, y, false);
+  icon('truck', x, y, 20, '#fff');
+  drawHealth(x, y, hp / C.truck.hp);
+  drawPointers(x, y, x0, y0);
+  if (s) return;
+  const isUnderFire = app.G.t - hit < SECONDS_UNDER_FIRE;
+  const duty = st === 'out' ? `Ke ${sectorName(sector)}` : 'Pulang';
+  const label = isUnderFire ? 'Truk diserang!' : duty;
+  txt(label, keep(x, label.length * 3.8), y - 17, isUnderFire ? '#ffc2b3' : '#fff');
+}
+const targetView = (target: Target) =>
+  target.k === 'truck' ? truckViews[target.s] : view.get(target.id);
+const isTargetShown = (target: Target) =>
+  target.k === 'truck' ? !target.s || !!target.vis : vis(target);
+const radiusOf = (target: Target) => (target.k === 'truck' ? C.truck.radius : U[target.k].r);
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, vw, vh);
@@ -336,6 +460,10 @@ function overlay(now: number, dt: number) {
       txt('Diperebutkan', keep(a, 44), b + 14, '#fff');
     }
   });
+  for (const crate of app.G.crates) {
+    const { own } = app.G.sectors[crate.sector];
+    if (own >= 0) drawCrateRing(crate, own);
+  }
   // Shields mark cover only where they help: around a selected squad, where it is going, and near the mouse
   if (foot)
     for (const s of field.slots) {
@@ -386,10 +514,10 @@ function overlay(now: number, dt: number) {
   for (const u of my) {
     const v = view.get(u.id);
     if (!v) continue;
-    const foe = view.get(u.focus);
-    const fu = Sim.get(app.G, u.focus);
-    if (foe && fu && vis(fu)) {
-      ring(foe.x, foe.z, U[fu.k].r + 1.4);
+    const target = Sim.target(app.G, u.focus);
+    const foe = target && targetView(target);
+    if (target && foe && isTargetShown(target)) {
+      ring(foe.x, foe.z, radiusOf(target) + 1.4);
       g2.strokeStyle = '#ff8a70';
       g2.lineWidth = 3;
       g2.stroke();
@@ -428,7 +556,9 @@ function overlay(now: number, dt: number) {
       g2.setLineDash([]);
     }
   }
+  for (const truck of app.G.trucks) drawTruckPlate(truck);
   placeMarkers();
+  drawCrateBadges();
   for (const u of app.G.units) {
     if (!vis(u)) continue;
     const v = view.get(u.id);
@@ -443,21 +573,7 @@ function overlay(now: number, dt: number) {
     v.sy = y;
     const h = u.hp / U[u.k].hp;
     const on = app.sel.has(u.id);
-    const P = u.s ? FOE : OWN;
-    const w = 38 * h;
-    g2.save();
-    g2.translate(x, y);
-    g2.lineWidth = on ? 6 : 4;
-    g2.strokeStyle = on ? '#ffcf3a' : '#141a0e';
-    g2.stroke(P);
-    if (on) {
-      g2.lineWidth = 2;
-      g2.strokeStyle = '#141a0e';
-      g2.stroke(P);
-    }
-    g2.fillStyle = SD[u.s];
-    g2.fill(P);
-    g2.restore();
+    drawPlate(u.s, x, y, on);
     const n = u.s ? 0 : app.slots.indexOf(u.id) + 1;
     icon(u.k, n ? x + 7 : x, y, 18, '#fff');
     if (n) {
@@ -466,13 +582,8 @@ function overlay(now: number, dt: number) {
       g2.fillStyle = '#fff';
       g2.fillText(`${n}`, x - 11, y + 5);
     }
-    g2.fillStyle = '#141a0e';
-    g2.fillRect(x - 20, y + 12, 40, 6);
-    g2.fillStyle = h > 0.35 ? '#e9ecd8' : '#ff6b4a';
-    g2.fillRect(x - 19, y + 13, w, 4);
-    if (x < x0 - 1) drawPointer(x + 25, y, 0);
-    if (y < y0 - 9) drawPointer(x, y + 23, Math.PI / 2);
-    if (y > y0 - 7) drawPointer(x, y - 17, -Math.PI / 2);
+    drawHealth(x, y, h);
+    drawPointers(x, y, x0, y0 - 8);
     if (u.cov >= 0 && x === x0) icon('sh', x + 31, y + 2, 15, '#e9ecd8');
     const st = status(u);
     if (st === 'back' || st === 'pin' || st === 'prone' || (st === 'setup' && !u.s))
@@ -532,4 +643,15 @@ function overlay(now: number, dt: number) {
   }
 }
 
-export { STAT, isBehindPanels, isFighting, keyTargets, markers, overlay, status, wayOut };
+export {
+  STAT,
+  crateBadges,
+  distanceFromCamera,
+  isBehindPanels,
+  isFighting,
+  keyTargets,
+  markers,
+  overlay,
+  status,
+  wayOut,
+};

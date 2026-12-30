@@ -23,6 +23,8 @@ const KEYS = [
   ['Z X C', 'Ke titik garis depan'],
   ['Q', 'Pilih semua'],
   ['B', 'Beli regu'],
+  ['T', 'Pilih sektor, kirim truk'],
+  ['Y', 'Tarik truk'],
   [`1–${C.popMax}`, 'Regu atau grup'],
   [`Shift+1–${C.popMax}`, 'Simpan grup'],
   ['Spasi', 'Ke kabar terakhir'],
@@ -36,7 +38,8 @@ function Manual() {
       <p className="text-[17px]/[1.35] font-semibold">{GOAL}</p>
       <p className="mt-1.5">
         Hanya sektor di garis depan yang bisa direbut. Kuasai semua titiknya supaya sektor itu
-        jatuh.
+        jatuh. Truk mengantar peti pasokan ke sektormu. Infanteri bisa menjarah peti di sektor
+        musuh.
       </p>
       <div className="my-3 grid gap-2 short:my-2 short:gap-1">
         {UNITS.map(([kind, text]) => (
@@ -52,7 +55,7 @@ function Manual() {
             Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu
             supaya regumu melawan musuh yang ditemui di jalan. Tahan kartu regu untuk memilih
             beberapa regu. Ketuk Beli di kartu kosong untuk menambah regu. Geser layar atau ketuk
-            sektor di peta untuk memindahkan kamera. Cubit untuk zoom.
+            sektor di peta untuk memindahkan kamera dan mengirim truk. Cubit untuk zoom.
           </p>
         ) : (
           <dl

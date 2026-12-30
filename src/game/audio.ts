@@ -33,7 +33,7 @@ let farT = 6;
 const takes: Record<string, AudioBuffer[]> = {};
 const lastS: Record<string, number> = {};
 const loops = new Map<string, Loop>();
-const tanks = new Map<number, { x: number; z: number; mv: boolean; t: number }>();
+const tanks = new Map<number, { x: number; z: number; mv: boolean; t: number; pitch: number }>();
 const burning = { x: 0, z: 0, v: 0 };
 
 // --- music: streamed by an <audio> element, because decoded tracks would take about 80 MB ---
@@ -213,8 +213,8 @@ const fallen = (x: number, z: number) => {
 };
 
 // Called every frame by fx.ts for each visible tank and each fire. mix() turns them into loops
-const engine = (id: number, x: number, z: number, mv: boolean) => {
-  tanks.set(id, { x, z, mv, t: 0 });
+const engine = (id: number, x: number, z: number, mv: boolean, pitch = 1) => {
+  tanks.set(id, { x, z, mv, t: 0, pitch });
 };
 const burn = (x: number, z: number, k: number) => {
   const v = k * hear(x, z).v;
@@ -277,7 +277,7 @@ function mix(dt: number) {
       gone ? 0 : (k.mv ? 0.1 : 0.045) * hear(k.x, k.z).v,
       k.x,
       k.z,
-      k.mv ? 1 : 0.72,
+      (k.mv ? 1 : 0.72) * k.pitch,
     );
     if (k.t > 2) {
       const c = loops.get(`tank${id}`);

@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import type { Diff, FrontMark, Kind, Match, Pos } from '../sim.ts';
+import type { Diff, FrontMark, Kind, Match, Pos, TruckState } from '../sim.ts';
 import { FIRST_BATTLE_MODE, isBattleMode } from './operations.ts';
 import type { BattleMode } from './operations.ts';
 
@@ -50,15 +50,16 @@ interface Queued {
   left: number;
   prog: number;
 }
+type MessageIcon = Kind | 'truck' | 'crate';
 interface Msg {
   id: number;
   t: string;
   bad: boolean;
-  k?: Kind;
+  k?: MessageIcon;
 } // bad: a loss, shown larger and in red. k: the squad it is about
 // A squad under fire out of view. The tag sits at that edge of the battlefield, `at` pixels along it
 interface Danger {
-  k: Kind;
+  k: Kind | 'truck';
   n: number;
   edge: 'l' | 'r' | 't' | 'b';
   at: number;
@@ -69,8 +70,17 @@ interface StrongpointView {
   by: number;
   p: number;
 }
+interface TruckView {
+  st: TruckState;
+  sector: number;
+  isWaiting: boolean;
+  replacedIn: number;
+}
 interface SectorView {
   own: number;
+  hasCrate: boolean;
+  isCrateContested: boolean;
+  takeFirst: number;
   touchesFront: boolean;
   isFrontLineNorth: boolean;
   opensIn: number;
@@ -93,6 +103,8 @@ interface HudView {
   aim: Aim;
   gren: number | null;
   danger: Danger | null;
+  truck: TruckView;
+  supplySector: number;
 }
 type Outcome = 'win' | 'loss' | 'draw';
 interface End {
@@ -190,6 +202,7 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   sel: Set<number>;
   aim: Aim;
   isShopOpen: boolean;
+  supplySector: number;
   slots: number[];
   groups: number[][];
   box: [number, number, number, number] | null;
@@ -209,6 +222,7 @@ const app = {
   sel: new Set(),
   aim: '',
   isShopOpen: false,
+  supplySector: -1,
   slots: [],
   groups: [],
   box: null,
@@ -235,6 +249,7 @@ export type {
   Danger,
   End,
   HudView,
+  MessageIcon,
   Mode,
   Msg,
   Outcome,
@@ -245,5 +260,6 @@ export type {
   StrongpointView,
   Team,
   Tier,
+  TruckView,
   Txt,
 };

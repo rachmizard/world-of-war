@@ -74,6 +74,34 @@ export interface Unit extends Pos {
   turn?: number;
   am?: XZ; // attack-move target, absent without that order
 }
+export type TruckState = 'home' | 'out' | 'back' | 'lost';
+export interface Truck extends Pos {
+  k: 'truck';
+  id: number;
+  s: Side;
+  px: number;
+  pz: number;
+  a: number;
+  hp: number;
+  hit: number;
+  vis: number;
+  st: TruckState;
+  sector: number;
+  loaded: boolean;
+  path: XZ[];
+  replacedIn: number;
+}
+export type Target = Unit | Truck;
+export interface TruckBlock {
+  why: 'notOurs';
+  takeFirst: number;
+}
+export interface Crate extends Pos {
+  id: number;
+  sector: number;
+  looted: number;
+  con: boolean;
+}
 interface Flight extends Pos {
   t: number;
   T: number;
@@ -102,7 +130,10 @@ export type Ev =
   | { k: 'cap'; s: Side; i: number }
   | { k: 'sector'; s: Side; i: number }
   | { k: 'open'; i: number }
-  | { k: 'throw'; s: Side };
+  | { k: 'throw'; s: Side }
+  | { k: 'crate' | 'looted' | 'truckTurned'; s: Side; i: number; x: number; z: number }
+  | { k: 'truckLost'; s: Side; x: number; z: number; a: number }
+  | { k: 'truckReady'; s: Side };
 export interface Point {
   own: number;
   by: number;
@@ -128,7 +159,7 @@ export interface FrontMark {
   own: number[];
 }
 export interface Match {
-  v: 6;
+  v: 7;
   map: string;
   rng: number;
   t: number;
@@ -136,6 +167,8 @@ export interface Match {
   hold: number;
   ids: number;
   units: Unit[];
+  trucks: [south: Truck, north: Truck];
+  crates: Crate[];
   proj: Proj[];
   ev: Ev[];
   over: { win: Side | null; t: number } | null;
@@ -179,12 +212,23 @@ interface Config {
   capR: number;
   popMax: number;
   start: number;
+  mostSupplies: number;
   income: number;
   perSector: number;
   U: Record<Kind, UnitCfg>;
   gren: { rng: number; fly: number; r: number; dmg: number; cd: number };
   at: { rng: number; cd: number; dmg: number[] };
   shell: { cd: number; r: number; dmg: number; tank: number[] };
+  truck: {
+    hp: number;
+    speed: number;
+    turnRate: number;
+    radius: number;
+    see: number;
+    replaceSeconds: number;
+    aimPenaltyMetres: number;
+  };
+  crate: { reach: number; lootSeconds: number; lootSupplies: number };
   prone: number;
   pin: number;
   diff: Record<Diff, Bot & { n: string; inc: number }>;
@@ -200,6 +244,7 @@ const CFG: Config = {
   capR: 6,
   popMax: 8,
   start: 150,
+  mostSupplies: 600,
   income: 3.2,
   perSector: 0.3,
   U: {
@@ -234,6 +279,16 @@ const CFG: Config = {
   gren: { rng: 15, fly: 1.3, r: 3.6, dmg: 52, cd: 22 },
   at: { rng: 10, cd: 5.5, dmg: [65, 105, 190] }, // automatic anti-tank grenade: front, side, rear
   shell: { cd: 3.2, r: 3.2, dmg: 36, tank: [80, 125, 180] },
+  truck: {
+    hp: 50,
+    speed: 6,
+    turnRate: 1.8,
+    radius: 1.8,
+    see: 14,
+    replaceSeconds: 45,
+    aimPenaltyMetres: 8,
+  },
+  crate: { reach: 5, lootSeconds: 6, lootSupplies: 60 },
   prone: 45,
   pin: 90,
   diff: {
@@ -529,10 +584,20 @@ const Sim = (() => {
     return { why: 'behindFront', takeFirst };
   }
 
+  const isOnTheRoad = ({ st }: Truck) => st === 'out' || st === 'back';
+  const target = (G: Match, id: number): Target | undefined =>
+    id < 0
+      ? G.trucks.find((truck) => truck.id === id && isOnTheRoad(truck) && truck.hp > 0)
+      : get(G, id);
+  const targets = (G: Match): Target[] => [
+    ...G.units,
+    ...G.trucks.filter((truck) => isOnTheRoad(truck) && truck.hp > 0),
+  ];
+
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 6,
+      v: 7,
       map,
       rng: seed | 0,
       t: 0,
@@ -540,6 +605,8 @@ const Sim = (() => {
       hold: guide ? 1 : 0,
       ids: 1,
       units: [],
+      trucks: [newTruck(map, 0), newTruck(map, 1)],
+      crates: [],
       proj: [],
       ev: [],
       over: null,
@@ -555,6 +622,38 @@ const Sim = (() => {
     };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
     return G;
+  }
+  const TRUCK_ID: Record<Side, number> = [-1, -2];
+  const PARKED_BESIDE_HEADQUARTERS = 7;
+  const homeFace = (s: Side) => (s ? 0 : Math.PI);
+  function truckPark(map: string, s: Side): Pos {
+    const { x, z } = field(map).headquarters[s];
+    return { x: x + forward(s) * PARKED_BESIDE_HEADQUARTERS, z };
+  }
+  function truckGate(map: string, s: Side): XZ {
+    const { x, z } = field(map).headquarters[s];
+    return [x, z - forward(s) * 5];
+  }
+  function newTruck(map: string, s: Side): Truck {
+    const { x, z } = truckPark(map, s);
+    return {
+      k: 'truck',
+      id: TRUCK_ID[s],
+      s,
+      x,
+      z,
+      px: x,
+      pz: z,
+      a: homeFace(s),
+      hp: C.truck.hp,
+      hit: -9,
+      vis: 0,
+      st: 'home',
+      sector: -1,
+      loaded: false,
+      path: [],
+      replacedIn: 0,
+    };
   }
   function spawn(G: Match, s: Side, k: Kind, dx = 0) {
     const b = fieldOf(G).headquarters[s];
@@ -609,7 +708,7 @@ const Sim = (() => {
   function cancel(G: Match, s: Side, i: number) {
     const [q] = G.sd[s].q.splice(i, 1);
     if (!q) return false;
-    G.sd[s].sup = Math.min(600, G.sd[s].sup + U[q.k].cost);
+    G.sd[s].sup = Math.min(C.mostSupplies, G.sd[s].sup + U[q.k].cost);
     return true;
   }
 
@@ -633,7 +732,6 @@ const Sim = (() => {
     }
     return best;
   }
-  const homeFace = (s: Side) => (s ? 0 : Math.PI);
   function move(G: Match, u: Unit, x: number, z: number, snap = true) {
     if (u.st === 'retreat') return false;
     let goalX = x;
@@ -735,6 +833,24 @@ const Sim = (() => {
       G.ev.push({ k: 'gone', id: u.id, s: u.s, u: u.k, x: u.x, z: u.z, a: u.a });
     }
   }
+  function hurtTruck(G: Match, truck: Truck, dmg: number) {
+    if (truck.hp <= 0) return;
+    truck.hp -= dmg;
+    truck.hit = G.t;
+    if (truck.hp > 0) return;
+    const { s, x, z, a } = truck;
+    Object.assign(truck, newTruck(G.map, s), {
+      st: 'lost',
+      hp: 0,
+      sector: truck.sector,
+      replacedIn: C.truck.replaceSeconds,
+    });
+    G.ev.push({ k: 'truckLost', s, x, z, a });
+  }
+  function hurtTarget(G: Match, e: Target, dmg: number, f: Pos, sup = 0) {
+    if (e.k === 'truck') hurtTruck(G, e, dmg);
+    else hurt(G, e, dmg, f, sup);
+  }
   function blast(
     G: Match,
     s: Side,
@@ -754,6 +870,11 @@ const Sim = (() => {
       const q = 1 - 0.6 * Math.min(1, d / r);
       if (u.k === 'tank') hurt(G, u, tankDmg * q, f);
       else hurt(G, u, dmg * q, f, sup, pierce);
+    }
+    for (const truck of G.trucks) {
+      const d = D(truck, f);
+      if (truck.s === s || !isOnTheRoad(truck) || d > r + 1) continue;
+      hurtTruck(G, truck, dmg * (1 - 0.6 * Math.min(1, d / r)));
     }
   }
 
@@ -808,10 +929,129 @@ const Sim = (() => {
       const [{ own: s }] = inside;
       if (s === NOBODY || s === sector.own || inside.some(({ own }) => own !== s)) return;
       sector.own = s;
+      const crate = crateIn(G, i);
+      if (crate) crate.looted = 0;
       const next = G.sectors[i + forward(s)];
       if (next && next.own !== s) next.opensAt = G.t + C.sectorPauseSeconds;
       G.ev.push({ k: 'sector', s, i });
     });
+  }
+  function truckBlock(G: Match, s: Side, sector: number): TruckBlock | null {
+    if (G.sectors[sector].own === s) return null;
+    return { why: 'notOurs', takeFirst: G.sectors.findIndex((_, i) => canAdvanceInto(G, s, i)) };
+  }
+  function sendTruck(G: Match, s: Side, sector: number) {
+    if (truckBlock(G, s, sector)) return false;
+    const truck = G.trucks[s];
+    if (truck.sector === sector) return true;
+    truck.sector = sector;
+    if (truck.st === 'out' && isWanted(G, truck)) driveOut(G, truck);
+    else direct(G, truck);
+    return true;
+  }
+  function recallTruck(G: Match, s: Side) {
+    const truck = G.trucks[s];
+    if (truck.sector < 0) return false;
+    truck.sector = -1;
+    direct(G, truck);
+    return true;
+  }
+  const crateIn = (G: Match, sector: number) => G.crates.find((crate) => crate.sector === sector);
+  const isSupplied = (G: Match, sector: number) => !!crateIn(G, sector);
+  const isWanted = (G: Match, { s, sector }: Truck) =>
+    sector >= 0 && G.sectors[sector].own === s && !isSupplied(G, sector);
+  const truckRoute = (G: Match, from: XZ, to: XZ) => path(fieldOf(G), 'tank', ...from, ...to);
+  function driveOut(G: Match, truck: Truck) {
+    const { s, st, sector } = truck;
+    const { x, z } = fieldOf(G).sectors[sector].depots[s];
+    const gate = truckGate(G.map, s);
+    if (st === 'home') {
+      Object.assign(truck, { loaded: true, hp: C.truck.hp });
+      truck.path = [gate, ...truckRoute(G, gate, [x, z])];
+    } else truck.path = truckRoute(G, [truck.x, truck.z], [x, z]);
+    truck.st = 'out';
+  }
+  function driveHome(G: Match, truck: Truck) {
+    const { x, z } = truckPark(G.map, truck.s);
+    truck.path = [...truckRoute(G, [truck.x, truck.z], truckGate(G.map, truck.s)), [x, z]];
+    truck.st = 'back';
+  }
+  function direct(G: Match, truck: Truck) {
+    const { st, loaded } = truck;
+    if (!isWanted(G, truck)) {
+      if (st === 'out') driveHome(G, truck);
+    } else if (st === 'home' || (st === 'back' && loaded)) driveOut(G, truck);
+  }
+  const REACHED_METRES = 1.5;
+  const SLOWEST_IN_A_TURN = 0.35;
+  function drive(truck: Truck) {
+    const { dt } = C;
+    const { speed, turnRate } = C.truck;
+    const [next] = truck.path;
+    if (!next) return;
+    const [x, z] = next;
+    const turn = wrap(ang(truck, { x, z }) - truck.a);
+    truck.a = wrap(truck.a + clamp(turn, -turnRate * dt, turnRate * dt));
+    const metres = speed * dt * clamp(1.2 - Math.abs(turn), SLOWEST_IN_A_TURN, 1);
+    truck.x += Math.sin(truck.a) * metres;
+    truck.z += Math.cos(truck.a) * metres;
+    if (hyp(x - truck.x, z - truck.z) < REACHED_METRES) truck.path.shift();
+  }
+  const STEPS_BETWEEN_ROAD_CHECKS = 10;
+  function keepToTheRoad(G: Match, truck: Truck) {
+    const [next, ...rest] = truck.path;
+    const isDue = Math.round(G.t / C.dt) % STEPS_BETWEEN_ROAD_CHECKS === 0;
+    if (!next || !isDue || clear(fieldOf(G), 'tank', truck.x, truck.z, ...next)) return;
+    truck.path = [...truckRoute(G, [truck.x, truck.z], next), ...rest];
+  }
+  const UNLOADING_METRES = 4;
+  function unload(G: Match, truck: Truck) {
+    const { s, sector } = truck;
+    const { x, z } = fieldOf(G).sectors[sector].depots[s];
+    if (D(truck, { x, z }) > UNLOADING_METRES) return;
+    G.crates.push({ id: G.ids++, sector, x, z, looted: 0, con: false });
+    truck.loaded = false;
+    G.ev.push({ k: 'crate', s, i: sector, x, z });
+  }
+  function runTruck(G: Match, truck: Truck) {
+    const { s, sector } = truck;
+    truck.px = truck.x;
+    truck.pz = truck.z;
+    if (truck.st === 'lost') {
+      truck.replacedIn = Math.max(0, truck.replacedIn - C.dt);
+      if (truck.replacedIn > 0) return;
+      Object.assign(truck, newTruck(G.map, s), { sector });
+      G.ev.push({ k: 'truckReady', s });
+    }
+    if (truck.st === 'out' && G.sectors[sector].own !== s)
+      G.ev.push({ k: 'truckTurned', s, i: sector, x: truck.x, z: truck.z });
+    direct(G, truck);
+    keepToTheRoad(G, truck);
+    drive(truck);
+    if (truck.st === 'out') unload(G, truck);
+    if (truck.st === 'back' && !truck.path.length)
+      Object.assign(truck, newTruck(G.map, s), { sector, px: truck.px, pz: truck.pz });
+  }
+  const isBeside = (u: Unit, crate: Crate) =>
+    u.k !== 'tank' && u.st !== 'retreat' && D(u, crate) < C.crate.reach;
+  const canLoot = (u: Unit) => u.k === 'inf' && u.st === 'idle' && u.sup < C.pin;
+  function tendCrate(G: Match, crate: Crate) {
+    const beside = G.units.filter((u) => isBeside(u, crate));
+    const { own } = G.sectors[crate.sector];
+    const raiders = beside.filter(({ s }) => s !== own);
+    crate.con = raiders.length > 0 && raiders.length < beside.length;
+    if (crate.con) return;
+    const share = C.dt / C.crate.lootSeconds;
+    crate.looted = raiders.some(canLoot) ? crate.looted + share : Math.max(0, crate.looted - share);
+    if (crate.looted < 1) return;
+    const [{ s }] = raiders;
+    G.sd[s].sup = Math.min(C.mostSupplies, G.sd[s].sup + C.crate.lootSupplies);
+    G.ev.push({ k: 'looted', s, i: crate.sector, x: crate.x, z: crate.z });
+  }
+  function runSupply(G: Match) {
+    for (const truck of G.trucks) runTruck(G, truck);
+    for (const crate of G.crates) tendCrate(G, crate);
+    G.crates = G.crates.filter(({ looted }) => looted < 1);
   }
   function recordFront(G: Match) {
     const latest = G.front.at(-1)!;
@@ -844,7 +1084,7 @@ const Sim = (() => {
       const sd = G.sd[s];
       if (!(s && G.hold))
         sd.sup = Math.min(
-          600,
+          C.mostSupplies,
           sd.sup + (C.income + held(G, s) * C.perSector) * (s ? C.diff[G.diff].inc : 1) * dt,
         );
       const [q] = sd.q;
@@ -880,17 +1120,21 @@ const Sim = (() => {
     G.pt.forEach((_, i) => contest(G, i));
     moveFront(G);
     recordFront(G);
+    runSupply(G);
     if (!G.hold) runClock(G);
     judge(G);
     if (!G.hold && !G.over) ai(G, 1, C.diff[G.diff]);
   }
+  const sightOf = (e: Target) => (e.k === 'truck' ? C.truck.see : U[e.k].see);
   function look(G: Match) {
     const { headquarters } = fieldOf(G);
-    for (const u of G.units) {
+    const eyes = targets(G);
+    for (const u of eyes) {
       const o = 1 - u.s;
+      const secondsSinceShot = G.t - ((u.k !== 'truck' && u.fire) || -9);
       u.vis =
-        (G.t - (u.fire ?? -9) < 1 && G.units.some((e) => e.s === o && D(e, u) < 32)) ||
-        G.units.some((e) => e.s === o && D(e, u) < U[e.k].see && los(G, e, u)) ||
+        (secondsSinceShot < 1 && eyes.some((e) => e.s === o && D(e, u) < 32)) ||
+        eyes.some((e) => e.s === o && D(e, u) < sightOf(e) && los(G, e, u)) ||
         D(headquarters[o], u) < 22
           ? 1
           : 0;
@@ -899,19 +1143,17 @@ const Sim = (() => {
 
   function pick(G: Match, u: Unit) {
     const S = U[u.k];
-    const f = u.focus && get(G, u.focus);
-    let best: Unit | null = null;
+    const f = u.focus && target(G, u.focus);
+    let best: Target | null = null;
     let m = 1e9;
-    for (const e of G.units) {
+    for (const e of targets(G)) {
       if (e.s === u.s || !e.vis || e.hp <= 0) continue;
       const d = D(u, e);
       if (d > S.rng || !los(G, u, e)) continue;
       const tankBias = u.k === 'tank' ? -8 : 25;
-      let w =
-        d +
-        (e.k === 'tank' ? tankBias : 0) +
-        (e.st === 'retreat' ? 6 : 0) +
-        (covered(G, e, u) ? 4 : 0);
+      let w = d + (e.k === 'tank' ? tankBias : 0);
+      if (e.k === 'truck') w += C.truck.aimPenaltyMetres;
+      else w += (e.st === 'retreat' ? 6 : 0) + (covered(G, e, u) ? 4 : 0);
       if (u.k === 'mg' && Math.abs(wrap(ang(u, e) - u.a)) > S.arc!) w += 40;
       if (f && e.id === f.id) w -= 100;
       if (w < m) {
@@ -921,11 +1163,23 @@ const Sim = (() => {
     }
     return best;
   }
-  const shot = (G: Match, u: Unit, e: Unit, w: Weapon) => {
+  const shot = (G: Match, u: Unit, e: Target, w: Weapon) => {
     u.fire = G.t;
     G.ev.push({ k: 'shot', s: u.s, id: u.id, to: e.id, w, x: u.x, z: u.z, X: e.x, Z: e.z });
   };
 
+  const PUSHED_PER_STEP = 0.4;
+  function makeWayForTrucks(G: Match, u: Unit) {
+    for (const truck of G.trucks) {
+      const d = D(u, truck);
+      const room = (U[u.k].r + C.truck.radius) * 0.8;
+      if (!isOnTheRoad(truck) || d >= room || d < 0.01) continue;
+      const push = (room - d) * PUSHED_PER_STEP;
+      const x = u.x + ((u.x - truck.x) / d) * push;
+      const z = u.z + ((u.z - truck.z) / d) * push;
+      if (free(fieldOf(G), u.k, x, z)) Object.assign(u, { x, z });
+    }
+  }
   const repathDue = (u: Unit, dt: number) => {
     u.rp = (u.rp || 0) - dt;
     return u.rp <= 0;
@@ -944,7 +1198,7 @@ const Sim = (() => {
       G.sd[u.s].sup -= h * 0.25;
     }
     // attack and grenade orders: get in range first
-    if (u.focus && !get(G, u.focus)) u.focus = 0;
+    if (u.focus && !target(G, u.focus)) u.focus = 0;
     if (u.want) {
       const [x, z] = u.want;
       const q = { x, z };
@@ -969,8 +1223,8 @@ const Sim = (() => {
       }
     } else if (u.focus && repathDue(u, dt)) {
       u.rp = 0.6;
-      const e = get(G, u.focus)!;
-      const infantryReach = e.k === 'inf' ? 13 : 8;
+      const e = target(G, u.focus)!;
+      const infantryReach = e.k === 'inf' || e.k === 'truck' ? 13 : 8;
       const near = u.k === 'inf' ? infantryReach : S.rng * 0.8;
       const seen = e.vis && D(u, e) < near && los(G, u, e);
       if (seen) {
@@ -989,7 +1243,7 @@ const Sim = (() => {
     }
     // attack-move: stop for an enemy this squad can hurt, go on a second after the last one is gone
     if (u.am) {
-      const e = u.tgt && get(G, u.tgt);
+      const e = u.tgt && target(G, u.tgt);
       if (
         e &&
         e.hp > 0 &&
@@ -1065,6 +1319,7 @@ const Sim = (() => {
             }
           }
         }
+    if (u.cov < 0 || u.st === 'move') makeWayForTrucks(G, u);
     if (u.st === 'retreat') {
       u.tgt = 0;
       return;
@@ -1074,7 +1329,7 @@ const Sim = (() => {
       const e = pick(G, u);
       u.tgt = e ? e.id : 0;
     }
-    const e = u.tgt && get(G, u.tgt);
+    const e = u.tgt && target(G, u.tgt);
     if (e && e.hp <= 0) return;
     if (u.k === 'mg') {
       if (moving || pinned) {
@@ -1101,7 +1356,13 @@ const Sim = (() => {
         const d = D(u, e);
         const q = (d < 14 ? 1 : 0.75) * (prone ? 0.5 : 1);
         shot(G, u, e, 'mg');
-        hurt(G, e, S.dps! * 0.2 * q * (e.k === 'tank' ? 0.05 : 1), u, 8.5 * (prone ? 0.4 : 1));
+        hurtTarget(
+          G,
+          e,
+          S.dps! * 0.2 * q * (e.k === 'tank' ? 0.05 : 1),
+          u,
+          8.5 * (prone ? 0.4 : 1),
+        );
         for (const o of G.units)
           if (o !== e && o.s === e.s && o.k !== 'tank' && D(o, e) < 4) hurt(G, o, 0.3, u, 4);
       }
@@ -1137,7 +1398,7 @@ const Sim = (() => {
           (men(u) / S.men) * (d < 8 ? 1.25 : beyondClose) * (moving ? 0.35 : 1) * (prone ? 0.4 : 1);
         const fl = e.k === 'mg' && Math.abs(wrap(ang(e, u) - e.a)) > U.mg.arc! ? 2.2 : 1;
         shot(G, u, e, 'inf');
-        hurt(G, e, S.dps! * 0.5 * q * fl * (e.k === 'tank' ? 0.03 : 1), u, 1.5);
+        hurtTarget(G, e, S.dps! * 0.5 * q * fl * (e.k === 'tank' ? 0.03 : 1), u, 1.5);
       }
     } else {
       const w = e ? ang(u, e) : u.a;
@@ -1147,7 +1408,7 @@ const Sim = (() => {
       if (u.cx <= 0 && e.k !== 'tank' && D(u, e) < 17) {
         u.cx = 0.25;
         shot(G, u, e, 'mg');
-        hurt(G, e, 1.3, u, 3);
+        hurtTarget(G, e, 1.3, u, 3);
       }
       if (u.cd <= 0) {
         u.cd = C.shell.cd;
@@ -1338,6 +1599,13 @@ const Sim = (() => {
     isOpen,
     touchesFront,
     captureBlock,
+    truckBlock,
+    sendTruck,
+    recallTruck,
+    isOnTheRoad,
+    crateIn,
+    isSupplied,
+    target,
     newGame,
     step,
     buy,

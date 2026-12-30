@@ -8,6 +8,7 @@ import { clearStamps, stampQ } from './materials.ts';
 import { fogPaint, setTeam, tankG } from './world.ts';
 import { tone, wake } from './audio.ts';
 import { corpses, debris, floats, parts, tracers, view, wrecks } from './fx.ts';
+import { forgetTrucks } from './truck.ts';
 import { startGraphics } from './autoGraphics.ts';
 import { hud } from './hud.ts';
 import { showGuide } from './tutorial.ts';
@@ -70,6 +71,7 @@ ren.domElement.addEventListener('webglcontextlost', (e) => {
 function clearView() {
   for (const v of view.values()) if (v.g) tankG.remove(v.g);
   view.clear();
+  forgetTrucks();
   wrecks.forEach((w) => tankG.remove(w.g));
   for (const a of [wrecks, parts, debris, tracers, corpses, floats, stampQ]) a.length = 0;
   clearStamps();
@@ -81,6 +83,7 @@ function clearMatch() {
   Object.assign(app, {
     aim: '',
     isShopOpen: false,
+    supplySector: -1,
     slots: [],
     groups: [],
     box: null,

@@ -4,66 +4,81 @@
   "quiet": {
    "drawCalls": 221,
    "triangles": 321083,
-   "msPerFrame": 509
+   "msPerFrame": 473
   },
   "firefight": {
    "drawCalls": 262,
    "triangles": 480588,
-   "msPerFrame": 411
+   "msPerFrame": 420
   },
   "sixSquadsPerSide": {
    "drawCalls": 269,
    "triangles": 550860,
-   "msPerFrame": 442
+   "msPerFrame": 425
   },
   "eightSquadsPerSide": {
    "drawCalls": 275,
    "triangles": 619859,
-   "msPerFrame": 468
+   "msPerFrame": 447
+  },
+  "eightSquadsWithSupply": {
+   "drawCalls": 285,
+   "triangles": 637307,
+   "msPerFrame": 492
   }
  },
  "mid": {
   "quiet": {
    "drawCalls": 235,
    "triangles": 360081,
-   "msPerFrame": 576
+   "msPerFrame": 602
   },
   "firefight": {
    "drawCalls": 284,
    "triangles": 557291,
-   "msPerFrame": 542
+   "msPerFrame": 560
   },
   "sixSquadsPerSide": {
    "drawCalls": 291,
    "triangles": 642843,
-   "msPerFrame": 581
+   "msPerFrame": 697
   },
   "eightSquadsPerSide": {
    "drawCalls": 299,
    "triangles": 729108,
-   "msPerFrame": 616
+   "msPerFrame": 567
+  },
+  "eightSquadsWithSupply": {
+   "drawCalls": 312,
+   "triangles": 750927,
+   "msPerFrame": 642
   }
  },
  "high": {
   "quiet": {
    "drawCalls": 246,
    "triangles": 719354,
-   "msPerFrame": 1813
+   "msPerFrame": 1691
   },
   "firefight": {
    "drawCalls": 304,
    "triangles": 1029255,
-   "msPerFrame": 1797
+   "msPerFrame": 1949
   },
   "sixSquadsPerSide": {
    "drawCalls": 311,
    "triangles": 1158545,
-   "msPerFrame": 1859
+   "msPerFrame": 1956
   },
   "eightSquadsPerSide": {
    "drawCalls": 321,
    "triangles": 1288764,
-   "msPerFrame": 2037
+   "msPerFrame": 2098
+  },
+  "eightSquadsWithSupply": {
+   "drawCalls": 336,
+   "triangles": 1314955,
+   "msPerFrame": 2112
   }
  }
 }

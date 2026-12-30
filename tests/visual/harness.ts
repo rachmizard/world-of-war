@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { Sim, type Kind, type Match } from '../../src/sim.ts';
+import { Sim, type Kind, type Match, type Side } from '../../src/sim.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
 export interface Cam {
@@ -90,6 +90,29 @@ export function facingArmies(squadsPerSide: number) {
       Object.assign(G.units.at(-1)!, { x, z, px: x, pz: z });
     });
   return G;
+}
+const nextToTheFront = (G: Match, side: Side) => {
+  const owners = G.sectors.map(({ own }) => own);
+  return side ? owners.indexOf(side) : owners.lastIndexOf(side);
+};
+export function putCrate(G: Match, sector: number) {
+  const { own } = G.sectors[sector];
+  const [x, z] = depotOf(G, sector, own);
+  G.crates.push({ id: G.ids++, sector, x, z, looted: 0, con: false });
+}
+export function depotOf(G: Match, sector: number, side: Side) {
+  const { x, z } = Sim.field(G.map).sectors[sector].depots[side];
+  return [x, z] as const;
+}
+export function takeBluff(G: Match, own: Side = 0) {
+  G.sectors[2] = { own, opensAt: 0 };
+  Sim.field(G.map).strongpoints.forEach(({ sector }, i) => {
+    if (sector === 2) G.pt[i] = { own, by: -1, p: 0 };
+  });
+}
+export function putTruckOnTheRoad(G: Match, side: Side, x: number, z: number) {
+  Sim.sendTruck(G, side, nextToTheFront(G, side));
+  Object.assign(G.trucks[side], { x, z, px: x, pz: z, a: side ? 0 : Math.PI });
 }
 // What must happen in the browser once the player stays idle until second t
 export function advance(from: Match, t: number) {
@@ -305,3 +328,22 @@ export const runUndrawn = (page: Page, seconds: number, frameMs: number) =>
   page.evaluate(([time, ms]) => window.rig.runUndrawn(time, ms), [seconds, frameMs]);
 export const snap = (page: Page): Promise<Snap> =>
   page.evaluate(() => JSON.parse(JSON.stringify(window.rig.snap!())));
+export const overlaps = (page: Page, ids: string[]) =>
+  page.evaluate((names) => {
+    const boxes = names.flatMap((id) => {
+      const box = document.getElementById(id)?.getBoundingClientRect();
+      return box?.width ? [{ id, box }] : [];
+    });
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.box.left < b.box.right &&
+            b.box.left < a.box.right &&
+            a.box.top < b.box.bottom &&
+            b.box.top < a.box.bottom,
+        )
+        .map((b) => `${a.id} on ${b.id}`),
+    );
+  }, ids);
