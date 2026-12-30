@@ -1,69 +1,69 @@
 {
- "machine": "4 CPU, SwiftShader (no GPU), 640x360",
+ "machine": "2 CPU, SwiftShader (no GPU), 640x360",
  "low": {
   "quiet": {
    "drawCalls": 221,
    "triangles": 321083,
-   "msPerFrame": 1360
+   "msPerFrame": 509
   },
   "firefight": {
-   "drawCalls": 266,
-   "triangles": 415234,
-   "msPerFrame": 1134
+   "drawCalls": 262,
+   "triangles": 480588,
+   "msPerFrame": 411
   },
   "sixSquadsPerSide": {
    "drawCalls": 269,
    "triangles": 550860,
-   "msPerFrame": 1088
+   "msPerFrame": 442
   },
   "eightSquadsPerSide": {
    "drawCalls": 275,
    "triangles": 619859,
-   "msPerFrame": 1461
+   "msPerFrame": 468
   }
  },
  "mid": {
   "quiet": {
    "drawCalls": 235,
    "triangles": 360081,
-   "msPerFrame": 1038
+   "msPerFrame": 576
   },
   "firefight": {
-   "drawCalls": 288,
-   "triangles": 474523,
-   "msPerFrame": 1189
+   "drawCalls": 284,
+   "triangles": 557291,
+   "msPerFrame": 542
   },
   "sixSquadsPerSide": {
    "drawCalls": 291,
    "triangles": 642843,
-   "msPerFrame": 1268
+   "msPerFrame": 581
   },
   "eightSquadsPerSide": {
    "drawCalls": 299,
    "triangles": 729108,
-   "msPerFrame": 1839
+   "msPerFrame": 616
   }
  },
  "high": {
   "quiet": {
    "drawCalls": 246,
    "triangles": 719354,
-   "msPerFrame": 3685
+   "msPerFrame": 1813
   },
   "firefight": {
-   "drawCalls": 308,
-   "triangles": 891413,
-   "msPerFrame": 3774
+   "drawCalls": 304,
+   "triangles": 1029255,
+   "msPerFrame": 1797
   },
   "sixSquadsPerSide": {
    "drawCalls": 311,
    "triangles": 1158545,
-   "msPerFrame": 5171
+   "msPerFrame": 1859
   },
   "eightSquadsPerSide": {
    "drawCalls": 321,
    "triangles": 1288764,
-   "msPerFrame": 6243
+   "msPerFrame": 2037
   }
  }
 }
