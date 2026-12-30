@@ -170,7 +170,7 @@ export interface FrontMark {
   own: number[];
 }
 export interface Match {
-  v: 8;
+  v: 9;
   map: string;
   rng: number;
   t: number;
@@ -647,7 +647,7 @@ const Sim = (() => {
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 8,
+      v: 9,
       map,
       rng: seed | 0,
       t: 0,

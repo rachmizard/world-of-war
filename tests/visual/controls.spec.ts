@@ -579,6 +579,7 @@ test('a point behind the camera stays off the screen, and the guide arrow points
   page,
 }) => {
   const G = Sim.newGame(5, 'easy', 1);
+  G.nests = [];
   const guideStepToFirstPoint = 1;
   await open(page, 'low', { G, cam: { x: 0, z: -84, h: 20 }, step: guideStepToFirstPoint });
   await page.evaluate(() => {

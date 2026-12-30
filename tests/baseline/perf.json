@@ -25,6 +25,16 @@
    "drawCalls": 285,
    "triangles": 637307,
    "msPerFrame": 492
+  },
+  "enemyHeadquarters": {
+   "drawCalls": 162,
+   "triangles": 231920,
+   "msPerFrame": 1442
+  },
+  "ownHeadquarters": {
+   "drawCalls": 185,
+   "triangles": 235091,
+   "msPerFrame": 884
   }
  },
  "mid": {
@@ -52,6 +62,16 @@
    "drawCalls": 312,
    "triangles": 750927,
    "msPerFrame": 642
+  },
+  "enemyHeadquarters": {
+   "drawCalls": 166,
+   "triangles": 246067,
+   "msPerFrame": 1022
+  },
+  "ownHeadquarters": {
+   "drawCalls": 228,
+   "triangles": 307978,
+   "msPerFrame": 1146
   }
  },
  "high": {
@@ -79,6 +99,16 @@
    "drawCalls": 336,
    "triangles": 1314955,
    "msPerFrame": 2112
+  },
+  "enemyHeadquarters": {
+   "drawCalls": 167,
+   "triangles": 431490,
+   "msPerFrame": 5663
+  },
+  "ownHeadquarters": {
+   "drawCalls": 268,
+   "triangles": 643333,
+   "msPerFrame": 3374
   }
  }
 }
