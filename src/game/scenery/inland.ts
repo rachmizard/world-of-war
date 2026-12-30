@@ -3,7 +3,7 @@ import { sandEdge } from '../materials.ts';
 import type { SceneryKit } from '../world.ts';
 
 const METRES_BETWEEN_POLES = 20;
-const FROM_THE_SIDE = 2.5;
+const FROM_THE_SIDE = 0.6;
 const LEANS = [0.12, -0.05, 0.05, -0.22, 0.1, -0.08];
 
 function powerPoles({ P, at, box, cyl, hAt }: SceneryKit) {

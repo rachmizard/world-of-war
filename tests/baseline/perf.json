@@ -3,67 +3,67 @@
  "low": {
   "quiet": {
    "drawCalls": 232,
-   "triangles": 830775,
-   "msPerFrame": 1814
+   "triangles": 813131,
+   "msPerFrame": 2759
   },
   "firefight": {
    "drawCalls": 277,
-   "triangles": 924926,
-   "msPerFrame": 2597
+   "triangles": 907282,
+   "msPerFrame": 2237
   },
   "sixSquadsPerSide": {
    "drawCalls": 280,
-   "triangles": 1060552,
-   "msPerFrame": 2193
+   "triangles": 1042908,
+   "msPerFrame": 2232
   },
   "eightSquadsPerSide": {
    "drawCalls": 286,
-   "triangles": 1129551,
-   "msPerFrame": 1978
+   "triangles": 1111907,
+   "msPerFrame": 3141
   }
  },
  "mid": {
   "quiet": {
    "drawCalls": 279,
-   "triangles": 1032410,
-   "msPerFrame": 3266
+   "triangles": 1013754,
+   "msPerFrame": 2834
   },
   "firefight": {
    "drawCalls": 333,
-   "triangles": 1148984,
-   "msPerFrame": 2617
+   "triangles": 1130328,
+   "msPerFrame": 3140
   },
   "sixSquadsPerSide": {
    "drawCalls": 338,
-   "triangles": 1319494,
-   "msPerFrame": 2251
+   "triangles": 1300838,
+   "msPerFrame": 5502
   },
   "eightSquadsPerSide": {
    "drawCalls": 346,
-   "triangles": 1405759,
-   "msPerFrame": 2547
+   "triangles": 1387103,
+   "msPerFrame": 2832
   }
  },
  "high": {
   "quiet": {
    "drawCalls": 321,
-   "triangles": 1900898,
-   "msPerFrame": 7570
+   "triangles": 1867890,
+   "msPerFrame": 7380
   },
   "firefight": {
    "drawCalls": 386,
-   "triangles": 2078009,
-   "msPerFrame": 7856
+   "triangles": 2045001,
+   "msPerFrame": 8531
   },
   "sixSquadsPerSide": {
    "drawCalls": 392,
-   "triangles": 2350213,
-   "msPerFrame": 8189
+   "triangles": 2317205,
+   "msPerFrame": 8883
   },
   "eightSquadsPerSide": {
    "drawCalls": 402,
-   "triangles": 2480432,
-   "msPerFrame": 9564
+   "triangles": 2447424,
+   "msPerFrame": 12335
   }
  }
 }

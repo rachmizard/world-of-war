@@ -1,7 +1,18 @@
 // Baseline screenshots. Update with `bun run baseline:visual --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
 import type { Match } from '../../src/sim.ts';
-import { advance, facingArmies, open, run, snap, state, type Scene, type Tier } from './harness.ts';
+import {
+  FRAME,
+  advance,
+  facingArmies,
+  open,
+  run,
+  runUndrawn,
+  snap,
+  state,
+  type Scene,
+  type Tier,
+} from './harness.ts';
 
 // Three grenades explode in the first frames: fire, smoke, debris, flash and scorch marks
 const boom = (G: Match) => {
@@ -18,6 +29,7 @@ const SCENE = {
   tank: { G: state(74, 144), cam: { x: 0, z: 5, h: 34 } },
   explosion: { G: boom(state(74, 144)), cam: { x: 1, z: 7, h: 26 } },
   beach: { G: state(74, 144), cam: { x: 4, z: 84, h: 24 } },
+  'sea-wall': { G: state(74, 144), cam: { x: 0, z: 49, h: 30 } },
 };
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const shot = async (page: Page, name: string) =>
@@ -48,11 +60,13 @@ for (const gfx of ['low', 'mid', 'high'] as const)
 const GERMANY = {
   tank: { ...SCENE.tank, team: 'germany' },
   beach: { ...SCENE.beach, cam: { x: -4, z: -84, h: 30 }, team: 'germany' },
+  'sea-wall': { ...SCENE['sea-wall'], cam: { x: 0, z: -49, h: 30 }, team: 'germany' },
 } satisfies Record<string, Scene>;
 for (const [gfx, k] of [
   ['mid', 'tank'],
   ['mid', 'beach'],
   ['high', 'beach'],
+  ['mid', 'sea-wall'],
 ] as const)
   test(`${gfx} germany ${k}`, async ({ page }) => {
     await play(page, gfx, GERMANY[k], 6, ONLY3D);
@@ -69,6 +83,25 @@ for (const team of ['america', 'germany'] as const)
       await shot(page, `${part}-${team}`);
     });
 
+const MENU_STATIONS: [string, string[]][] = [
+  ['title', []],
+  ['root', ['#b1']],
+  ['setup', ['#b1', '#b1']],
+  ['aside', ['#b1', '#b2']],
+];
+const SECONDS_UNTIL_CAMERA_ARRIVES = 3;
+for (const team of ['america', 'germany'] as const)
+  for (const [station, clicks] of MENU_STATIONS)
+    test(`menu scene ${station} for ${team}`, async ({ page }) => {
+      await page.addInitScript((worn) => localStorage.setItem('wow.team', `"${worn}"`), team);
+      expect(await open(page, 'mid')).toEqual([]);
+      await page.addStyleTag({ content: '#hud,#ov,#menu{visibility:hidden!important}' });
+      for (const id of clicks) await page.locator(id).dispatchEvent('click');
+      await runUndrawn(page, SECONDS_UNTIL_CAMERA_ARRIVES, FRAME);
+      await run(page, 2);
+      await shot(page, `menu-${station}-${team}`);
+    });
+
 const MENU_SCREENS: [string, string[]][] = [
   ['title', []],
   ['main', ['#b1']],
@@ -83,7 +116,7 @@ test.describe('UI', () => {
     test(`menu ${name}`, async ({ page }) => {
       expect(await open(page, 'low')).toEqual([]);
       await page.addStyleTag({ content: ONLYUI });
-      for (const id of clicks) await page.click(id);
+      for (const id of clicks) await page.locator(id).dispatchEvent('click');
       await shot(page, `ui-menu-${name}`);
     });
   test('pause', async ({ page }) => {
