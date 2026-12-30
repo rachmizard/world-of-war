@@ -6,7 +6,8 @@ Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omah
 
 1. Buka `index.html` di browser yang mendukung WebGL 2.
 2. Tekan di mana saja, lalu pilih **Lawan komputer**.
-3. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Panduan sudah menyala untuk pemain baru.
+3. Pilih operasi, lalu tekan **Lanjut**. Untuk saat ini ada satu: **Wilayah** di Pantai Omaha.
+4. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Panduan sudah menyala untuk pemain baru.
 
 Internet hanya dipakai untuk memuat font.
 
@@ -94,6 +95,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/ui/Cap.tsx` | Label tombol pintas, hanya untuk mouse |
 | `src/ui/style.css` | Tema Tailwind: warna, font, dan tampilan dasar tombol |
 | `src/scene/Scene.tsx` | Adegan 3D dengan React Three Fiber |
+| `src/game/operations.ts` | Mode dan peta yang bisa dipilih di **Pilih operasi**, dengan nama dan tujuannya |
 | `src/game/state.ts` | State bersama (`app`) dan store UI (`ui`) |
 | `src/game/core.ts` | Renderer, kamera, matahari |
 | `src/game/materials.ts` | Tekstur prosedural, material, air, partikel |

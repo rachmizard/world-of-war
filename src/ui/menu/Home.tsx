@@ -52,7 +52,7 @@ function Home() {
                 Lanjutkan
               </MenuItem>
             )}
-            <MenuItem id="b1" go={() => open('setup')}>
+            <MenuItem id="b1" go={() => open('operation')}>
               Lawan komputer
             </MenuItem>
             <MenuItem id="online" note="Segera hadir">

@@ -50,6 +50,7 @@ const STAGES: Record<Team, Stage> = {
 const STATION_OF: Record<Screen, StationName> = {
   title: 'title',
   root: 'root',
+  operation: 'setup',
   setup: 'setup',
   settings: 'aside',
   manual: 'aside',
