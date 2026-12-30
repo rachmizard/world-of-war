@@ -56,6 +56,8 @@ const groundReach = { x: halfWidth + 25, z: halfDepth + 31 };
 const sandEdge = field.sectors[0].north;
 const glslFloat = (value: number) => value.toFixed(2);
 const SEA_SHARE = `sst(${glslFloat(halfDepth - 8)},${glslFloat(halfDepth - 2)},p.y)`;
+const SHINGLE_SHARE = `sst(${glslFloat(sandEdge - 3.6)},${glslFloat(sandEdge - 2.4)},alongShore)*sst(${glslFloat(sandEdge + 3)},${glslFloat(sandEdge + 0.6)},alongShore)`;
+const WET_SAND_SHARE = `sst(${glslFloat(halfDepth - 23)},${glslFloat(halfDepth - 13)},p.y+(n2-.5)*9.)`;
 const SUN = new T.Vector3(-0.62, 0.6, -0.4).normalize();
 const SUNC = new T.Color(1, 0.9, 0.77);
 const smooth = (a: number, b: number, v: number) => {
@@ -71,6 +73,9 @@ float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return f
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s/.9375;}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+`;
+const PEBBLES = `
+vec3 pebbles(vec2 p){vec2 cell=floor(p),inside=fract(p);float nearest=9.,tone=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 o=vec2(i,j);float h=h21(cell+o);vec2 d=o+.5+.4*vec2(h*2.-1.,fract(h*37.)*2.-1.)-inside;float r=dot(d,d);if(r<nearest){nearest=r;tone=h;}}return mix(vec3(.21,.185,.15),vec3(.40,.36,.29),fract(tone*13.))*mix(1.05,.5,sst(.12,.42,nearest));}
 `;
 const CAUS = `
 float caus(vec2 p,float t){float c=0.;mat2 r=mat2(.8,.6,-.6,.8);vec2 q=p;for(int i=0;i<3;i++){q=r*q*1.25+vec2(sin(t*.7+q.y*1.7),cos(t*.6+q.x*1.9))*.42;float a=1.-abs(sin(q.x+t*.35)*sin(q.y-t*.3));c+=pow(a,7.);}return c*.62;}
@@ -409,7 +414,7 @@ function groundMat() {
         '#include <common>',
         `#include <common>\n${
           FRAG0
-        }varying vec4 vLand;varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;`,
+        }${PEBBLES}varying vec4 vLand;varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;`,
       )
       .replace(
         '#include <color_fragment>',
@@ -418,7 +423,7 @@ function groundMat() {
       vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+${glslFloat(groundReach.x)})/${glslFloat(2 * groundReach.x)},(${glslFloat(groundReach.z)}-p.y)/${glslFloat(2 * groundReach.z)}));vec4 st=vec4(0.);if(abs(sp.x)<${glslFloat(halfWidth)}&&abs(sp.y)<${glslFloat(halfDepth)})st=texture2D(uStamp,vec2((sp.x+${glslFloat(halfWidth)})/${glslFloat(width)},(${glslFloat(halfDepth)}-sp.y)/${glslFloat(depth)}));
       vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,vLand.y>.5?3.:1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
       float n1=fb(p*.085),n2=fb(p*.37+9.),wd=vWP.y-(${WY.toFixed(2)});
-      float sd=sst(${glslFloat(sandEdge)},${glslFloat(sandEdge + 8)},p.y+(n2-.5)*9.+(ds.a-.5)*2.);
+      float sd=sst(${glslFloat(sandEdge - 2)},${glslFloat(sandEdge + 2)},p.y+(n2-.5)*4.+(ds.a-.5)*2.);
       float rd=sst(.34,.62,mk.r*(.72+.5*n2)+(dd.a-dg.a)*.24+sst(.66,.8,n1)*.35);
       vec3 gr=mix(vec3(.052,.088,.024),vec3(.125,.165,.048),n1);gr=mix(gr,vec3(.20,.19,.085),sst(.52,.8,n2)*.6);gr*=mix(.45,1.35,dg.a);
       vec3 di=mix(vec3(.150,.092,.045),vec3(.330,.225,.125),d2.a*.5+n2*.5)*mix(.5,1.3,dd.a);
@@ -431,16 +436,18 @@ function groundMat() {
       vec3 sn=mix(vec3(.40,.33,.23),vec3(.54,.46,.33),n2)*mix(.75,1.12,ds.a);
       diffuseColor.rgb=mix(mix(gr,di,rd),sn,sd);vec4 dt=mix(mix(dg,dd,rd),ds,sd);
       float cr=sst(.15,.7,mk.g+(dd.a-.5)*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.056,.032)*mix(.6,1.5,dd.a),cr*.85);dt=mix(dt,dd,cr);
+      float alongShore=p.y+(n2-.5)*2.4,shingle=${SHINGLE_SHARE};if(shingle>0.)diffuseColor.rgb=mix(diffuseColor.rgb,pebbles(p*7.)*mix(.8,1.15,ds.a),shingle*(1.-cr));
       float tr=st.g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.032,.018),tr*.82);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.015,.012)*(.6+dd.a),clamp(st.r*(.55+.7*n2),0.,1.)*.92);
       float rgh=clamp(.86+(dt.b-.5)*.5,.3,1.),wet=sst(.34,.02,wd+(dt.a-.5)*.14);
+      float wetSand=sd*${WET_SAND_SHARE}*(1.-wet);diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.44,.48),wetSand);rgh=mix(rgh,mix(.55,.36,sst(.45,.7,n2)),wetSand);
       diffuseColor.rgb*=mix(1.,.40,wet);rgh=mix(rgh,.16,wet*wet);`,
       )
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;')
       .replace(
         '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;dn*=uTurn;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}',
+        '#include <normal_fragment_begin>\n{vec3 wn=inverseTransformDirection(normal,viewMatrix);vec2 dn=(dt.rg*2.-1.)*mix(1.05,.35,wet)*(1.-sd*.45)*(1.-wetSand*.6)+(d2.rg*2.-1.)*.5*(1.-wet);dn.x+=st.g*sin(p.y*16.)*.25;dn*=uTurn;normal=normalize(vNM*normalize(wn+vec3(dn.x,0.,dn.y)));}',
       )
       .replace(
         '#include <aomap_fragment>',

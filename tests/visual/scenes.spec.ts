@@ -1,7 +1,18 @@
 // Baseline screenshots. Update with `bun run baseline:visual --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
 import type { Match } from '../../src/sim.ts';
-import { advance, open, run, snap, state, type Scene, type Tier } from './harness.ts';
+import {
+  FRAME,
+  advance,
+  facingArmies,
+  open,
+  run,
+  runUndrawn,
+  snap,
+  state,
+  type Scene,
+  type Tier,
+} from './harness.ts';
 
 // Three grenades explode in the first frames: fire, smoke, debris, flash and scorch marks
 const boom = (G: Match) => {
@@ -15,10 +26,12 @@ const boom = (G: Match) => {
 };
 const SCENE = {
   firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },
-  tank: { G: state(5959, 206), cam: { x: 0, z: 5, h: 34 } },
-  explosion: { G: boom(state(5959, 206)), cam: { x: 1, z: 7, h: 26 } },
-  beach: { G: state(5959, 206), cam: { x: 4, z: 84, h: 24 } },
+  tank: { G: state(74, 144), cam: { x: 0, z: 5, h: 34 } },
+  explosion: { G: boom(state(74, 144)), cam: { x: 1, z: 7, h: 26 } },
+  beach: { G: state(74, 144), cam: { x: 4, z: 84, h: 24 } },
+  'sea-wall': { G: state(74, 144), cam: { x: 0, z: 49, h: 30 } },
 };
+const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const shot = async (page: Page, name: string) =>
   expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot(`${name}.png`);
 // No HUD or icons, so the 3D scene fills the image
@@ -47,11 +60,13 @@ for (const gfx of ['low', 'mid', 'high'] as const)
 const GERMANY = {
   tank: { ...SCENE.tank, team: 'germany' },
   beach: { ...SCENE.beach, cam: { x: -4, z: -84, h: 30 }, team: 'germany' },
+  'sea-wall': { ...SCENE['sea-wall'], cam: { x: 0, z: -49, h: 30 }, team: 'germany' },
 } satisfies Record<string, Scene>;
 for (const [gfx, k] of [
   ['mid', 'tank'],
   ['mid', 'beach'],
   ['high', 'beach'],
+  ['mid', 'sea-wall'],
 ] as const)
   test(`${gfx} germany ${k}`, async ({ page }) => {
     await play(page, gfx, GERMANY[k], 6, ONLY3D);
@@ -64,7 +79,7 @@ for (const team of ['america', 'germany'] as const)
     ['north', -45],
   ] as const)
     test(`${part} of the map for ${team}`, async ({ page }) => {
-      await play(page, 'mid', { G: state(5959, 206), cam: { x: 0, z, h: 44 }, team });
+      await play(page, 'mid', { G: state(74, 144), cam: { x: 0, z, h: 44 }, team });
       await shot(page, `${part}-${team}`);
     });
 
@@ -84,6 +99,25 @@ for (const team of ['america', 'germany'] as const)
       await shot(page, `sector-${sector}-${team}`);
     });
 
+const MENU_STATIONS: [string, string[]][] = [
+  ['title', []],
+  ['root', ['#b1']],
+  ['setup', ['#b1', '#b1']],
+  ['aside', ['#b1', '#b2']],
+];
+const SECONDS_UNTIL_CAMERA_ARRIVES = 3;
+for (const team of ['america', 'germany'] as const)
+  for (const [station, clicks] of MENU_STATIONS)
+    test(`menu scene ${station} for ${team}`, async ({ page }) => {
+      await page.addInitScript((worn) => localStorage.setItem('wow.team', `"${worn}"`), team);
+      expect(await open(page, 'mid')).toEqual([]);
+      await page.addStyleTag({ content: '#hud,#ov,#menu{visibility:hidden!important}' });
+      for (const id of clicks) await page.locator(id).dispatchEvent('click');
+      await runUndrawn(page, SECONDS_UNTIL_CAMERA_ARRIVES, FRAME);
+      await run(page, 2);
+      await shot(page, `menu-${station}-${team}`);
+    });
+
 const MENU_SCREENS: [string, string[]][] = [
   ['title', []],
   ['main', ['#b1']],
@@ -98,7 +132,7 @@ test.describe('UI', () => {
     test(`menu ${name}`, async ({ page }) => {
       expect(await open(page, 'low')).toEqual([]);
       await page.addStyleTag({ content: ONLYUI });
-      for (const id of clicks) await page.click(id);
+      for (const id of clicks) await page.locator(id).dispatchEvent('click');
       await shot(page, `ui-menu-${name}`);
     });
   test('pause', async ({ page }) => {
@@ -125,8 +159,9 @@ test.describe('UI', () => {
   });
   test('win', async ({ page }) => {
     const G = structuredClone(SCENE.firefight.G);
-    G.tick = [120, 0.01];
-    G.pt.forEach((p) => Object.assign(p, { own: 0, by: -1, p: 0 }));
+    G.sectors.forEach((sector) => {
+      sector.own = 0;
+    });
     await open(page, 'low', { ...SCENE.firefight, G });
     await page.click('#b1');
     await run(page, 4);
@@ -142,14 +177,31 @@ test.describe('UI', () => {
   });
   test('loss', async ({ page }) => {
     const G = structuredClone(SCENE.firefight.G);
-    G.tick = [0.01, 120];
-    G.pt.forEach((p) => Object.assign(p, { own: 1, by: -1, p: 0 }));
+    G.left = 0.01;
+    G.sectors[2].own = 1;
     await open(page, 'low', { ...SCENE.firefight, G });
     await page.click('#b1');
     await run(page, 4);
     await expect(page.locator('#mt')).toHaveText('Kalah');
-    await expect(page.locator('#ms')).toContainText('lebih banyak titik');
+    await expect(page.locator('#ms')).toHaveText('Waktu habis. Kamu memegang 2 sektor, musuh 3.');
     await shot(page, 'ui-loss');
+  });
+  test('draw', async ({ page }) => {
+    const G = structuredClone(SCENE.firefight.G);
+    G.left = 0.01;
+    await open(page, 'low', { ...SCENE.firefight, G });
+    await page.click('#b1');
+    await run(page, 4);
+    await expect(page.locator('#mt')).toHaveText('Seri');
+    await expect(page.locator('#ms')).toContainText('sama-sama memegang 2 sektor');
+    await shot(page, 'ui-draw');
+  });
+});
+test.describe('laptop', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+  test('eight squads', async ({ page }) => {
+    await play(page, 'low', EIGHT_SQUADS);
+    await shot(page, 'laptop-eight-squads');
   });
 });
 test.describe('phone held sideways', () => {
@@ -157,6 +209,10 @@ test.describe('phone held sideways', () => {
   test('sideways match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
     await shot(page, 'sideways-match');
+  });
+  test('sideways eight squads', async ({ page }) => {
+    await play(page, 'low', EIGHT_SQUADS);
+    await shot(page, 'sideways-eight-squads');
   });
   test('sideways menu', async ({ page }) => {
     await open(page, 'low');
@@ -172,6 +228,10 @@ test.describe('phone', () => {
   test('match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
     await shot(page, 'phone-match');
+  });
+  test('eight squads', async ({ page }) => {
+    await play(page, 'low', EIGHT_SQUADS);
+    await shot(page, 'phone-eight-squads');
   });
   test('menu', async ({ page }) => {
     await open(page, 'low');

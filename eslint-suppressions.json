@@ -21,7 +21,7 @@
   },
   "src/game/hud.ts": {
     "local/no-comments": {
-      "count": 16
+      "count": 13
     }
   },
   "src/game/input.ts": {
@@ -51,7 +51,7 @@
   },
   "src/game/overlay.ts": {
     "local/no-comments": {
-      "count": 9
+      "count": 4
     }
   },
   "src/game/pipeline.ts": {
@@ -86,7 +86,7 @@
   },
   "src/game/world.ts": {
     "local/no-comments": {
-      "count": 60
+      "count": 58
     }
   },
   "src/scene/Scene.tsx": {
@@ -106,15 +106,10 @@
   },
   "src/ui/Hud.tsx": {
     "local/no-comments": {
-      "count": 13
+      "count": 11
     }
   },
   "src/ui/Icon.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "tests/balance.ts": {
     "local/no-comments": {
       "count": 1
     }
@@ -126,7 +121,7 @@
   },
   "tests/visual/controls.spec.ts": {
     "local/no-comments": {
-      "count": 30
+      "count": 27
     }
   },
   "tests/visual/harness.ts": {

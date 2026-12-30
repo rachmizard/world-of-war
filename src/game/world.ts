@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AUTO, SC, TAU, U, cam3, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
+import { AUTO, C, SC, TAU, U, cam3, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
 import type { Obstacle, Road } from '../maps.ts';
@@ -27,12 +27,12 @@ import {
   trenches,
   withTrenches,
 } from './scenery/inlandGround.ts';
-import { shore } from './scenery/shore.ts';
+import { DECK_HEIGHT, landingSite, shingleBankHeight, shore, shoreModel } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
 const { width, depth, halfWidth, halfDepth } = field;
 const [southHq, northHq] = field.headquarters;
-const strongpoints = field.sectors.flatMap((sector) => sector.strongpoints);
+const { strongpoints } = field;
 const METRES_PER_SCENERY_SET = 88;
 const scenerySets = depth / METRES_PER_SCENERY_SET;
 const thinnedScenerySets = Math.sqrt(scenerySets);
@@ -108,7 +108,7 @@ function height(x: number, z: number) {
           ? -d * (1 - q * q) * (1 - 0.25 * q) + 0.14 * q * q * Math.min(1, r * 0.7)
           : 0.14 * Math.min(1, r * 0.7) * (1 - (q - 1) / 0.7);
   }
-  h += hill(x, z) + bluffRise(z);
+  h += hill(x, z) + shingleBankHeight(z) + bluffRise(z);
   return withTrenches(x, z, h, WY + DRY_ABOVE_WATER);
 }
 const HX = groundReach.x * 4 + 1;
@@ -1139,7 +1139,7 @@ const M: Record<string, (halfWidth: number, halfDepth: number) => Part[]> = {
     return o;
   },
 };
-const sceneryKit = { P, at, box, cyl, rock, prof, rbox, lathe, sack, hAt, rr };
+const sceneryKit = { P, at, on, box, cyl, rock, prof, rbox, lathe, sack, hAt, rr };
 Object.assign(M, inlandModels(sceneryKit));
 const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000, army: 4000 };
 type SceneryKit = typeof sceneryKit;
@@ -1164,11 +1164,13 @@ const ALLOBJ: Part[] = [];
 {
   const all = ALLOBJ;
   const G0 = (x: number, z: number) => hAt(x, z);
+  const modelAt = (kind: string, z: number, obstacleHalfWidth = 0, obstacleHalfDepth = 0) =>
+    shoreModel(sceneryKit, kind, z) ?? M[kind](obstacleHalfWidth, obstacleHalfDepth);
   field.obstacles.forEach((o) =>
-    all.push(...at(M[o.k](o.w, o.d), o.x, G0(o.x, o.z) - 0.03, o.z, facing(o))),
+    all.push(...at(modelAt(o.k, o.z, o.w, o.d), o.x, G0(o.x, o.z) - 0.03, o.z, facing(o))),
   );
   field.cover.forEach(([x, z, a, k]) => {
-    const m = M[k](0, 0);
+    const m = modelAt(k, z);
     const c = Math.cos(a);
     const s = Math.sin(a);
     m.forEach((p) => {
@@ -1254,8 +1256,8 @@ const ALLOBJ: Part[] = [];
       );
   for (const sd of [-1, 1])
     ship.push(...on(star(0.62), sd * 2.84, 1.6, 4.3, 0, (sd * Math.PI) / 2));
-  all.push(...at(ship, -9, -0.42, southHq.z + 4.4, 0.12));
-  // tents and crates
+  all.push(...at(ship, landingSite.craft.x, -0.42, landingSite.craft.z, 0.12));
+  const { pontoon } = landingSite;
   const tent = new T.BufferGeometry();
   const tv: number[] = [];
   {
@@ -1306,14 +1308,14 @@ const ALLOBJ: Part[] = [];
         P(cyl(0.05, 0.05, 2.6, 6), '#5a4128', 'wood', 0, 1.25, 2.72),
         P(cyl(0.05, 0.05, 2.6, 6), '#5a4128', 'wood', 0, 1.25, -2.72),
       ],
-      9,
-      G0(9, southHq.z - 0.6),
-      southHq.z - 0.6,
+      landingSite.tent.x,
+      G0(landingSite.tent.x, landingSite.tent.z),
+      landingSite.tent.z,
       0.3,
     ),
-    ...crate(4.2, G0(4.2, southHq.z + 1.6), southHq.z + 1.6, 1.1, 0.2),
-    ...crate(5.6, G0(5.6, southHq.z + 1.9), southHq.z + 1.9, 1, 0.6),
-    ...crate(4.8, G0(4.8, southHq.z + 1.7) + 0.86, southHq.z + 1.7, 0.85, 0.9),
+    ...crate(pontoon.x - 1.4, DECK_HEIGHT, pontoon.z - 1.9, 1.1, 0.2),
+    ...crate(pontoon.x, DECK_HEIGHT, pontoon.z - 1.6, 1, 0.6),
+    ...crate(pontoon.x - 0.8, DECK_HEIGHT + 0.86, pontoon.z - 1.8, 0.85, 0.9),
   );
   for (let i = 0; i < 4; i++)
     all.push(
@@ -1323,9 +1325,9 @@ const ALLOBJ: Part[] = [];
           P(new T.TorusGeometry(0.365, 0.025, 5, 16), '#444', 'steel', 0, 0.32, 0, 1.571, 0, 0),
           P(new T.TorusGeometry(0.365, 0.025, 5, 16), '#444', 'steel', 0, 0.64, 0, 1.571, 0, 0),
         ],
-        6.6 + (i % 2) * 0.8,
-        G0(7, southHq.z - 5),
-        southHq.z - 5.4 + (i > 1 ? 0.8 : 0),
+        pontoon.x + 1 + (i % 2) * 0.8,
+        DECK_HEIGHT,
+        pontoon.z + 0.6 + (i > 1 ? 0.8 : 0),
         i,
       ),
     );
@@ -1796,8 +1798,7 @@ reseed(SCATTER_SEED.plants);
   veg(inOneVersion(merge([P(gb.done(), '#76883a', 'grass')])), gl, 13, false, grassI);
 }
 reseed(SCATTER_SEED.army);
-// point flags: waving cloth
-const flags = field.points.map((p) => {
+const flags = strongpoints.map((p) => {
   const g = new T.Group();
   const y = hAt(p.x, p.z);
   const pole = new T.Mesh(
@@ -2370,7 +2371,8 @@ const KIT = kits(worn);
 const hullG = KIT.map((k) => k.hull);
 const turG = KIT.map((k) => k.turret);
 const barG = KIT.map((k) => k.barrel);
-const MEN = 90;
+const MOST_CORPSES = 44;
+const MEN = C.popMax * U.inf.men + MOST_CORPSES;
 const men = (part: 'body' | 'head' | 'arm' | 'fore' | 'thigh' | 'shin', n = 1) =>
   KIT.map((k) => inst(k[part], VS, MEN * n));
 const manI = {
@@ -2382,9 +2384,11 @@ const manI = {
   shin: men('shin', 2),
 };
 const rifleI = inst(rifleG, VS, MEN * 2);
-const mgI = inst(mgG, VS, 12);
-const triI = inst(triG, VS, 12);
-const TANKS = 16;
+const MOST_SQUADS = C.popMax * 2;
+const mgI = inst(mgG, VS, MOST_SQUADS);
+const triI = inst(triG, VS, MOST_SQUADS);
+const MOST_WRECKS = 4;
+const TANKS = MOST_SQUADS + MOST_WRECKS;
 const linkI = inst(linkG, VT, TANKS * 76);
 const wheelI = KIT.map((k) => inst(k.wheel, VS, TANKS * 14));
 const WRECK = uber({ mud: 1, rim: 0.02 });
@@ -2464,7 +2468,7 @@ function turn(f: number) {
   waterM.geometry.rotateY(Math.PI);
   for (const g of [propG, plantG, grassI]) g.rotation.y = f > 0 ? 0 : Math.PI;
   flags.forEach((cl, i) => {
-    cl.parent!.position.y = hAt(field.points[i].x, field.points[i].z);
+    cl.parent!.position.y = hAt(strongpoints[i].x, strongpoints[i].z);
   });
 }
 // Call with no tanks on the field: their meshes keep the geometry they were built with
@@ -2498,6 +2502,8 @@ export {
   WRECK,
   LIMB,
   MEN,
+  MOST_CORPSES,
+  MOST_SQUADS,
   manI,
   rifleI,
   triI,

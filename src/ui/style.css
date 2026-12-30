@@ -22,7 +22,8 @@
   --font-sans: 'Saira Semi Condensed', 'Arial Narrow', Arial, sans-serif;
   --font-stencil: 'Saira Stencil One', 'Arial Narrow', sans-serif;
   --breakpoint-row: 38.75rem; /* 620px: the bottom strip fits on one row */
-  --breakpoint-full: 68.75rem; /* 1100px: squads, buying and orders fit side by side */
+  --breakpoint-wide: 46.25rem; /* 740px: the cards of 8 squads fit in one row */
+  --breakpoint-full: 75rem; /* 1200px: squads, buying and orders fit side by side */
   --animate-beckon: beckon 1s infinite alternate;
   --animate-deal: deal 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   --animate-rise: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;

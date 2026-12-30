@@ -1,6 +1,6 @@
 import { Sim } from '../sim.ts';
-import type { Kind, Pos, Unit } from '../sim.ts';
-import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, field, hyp, mark } from './core.ts';
+import type { CaptureBlock, Kind, Pos, Unit } from '../sim.ts';
+import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, field, hyp, mark, sectorName } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Danger, Queued } from './state.ts';
 import { UU, sandEdge } from './materials.ts';
@@ -9,13 +9,13 @@ import { riseAt } from './world.ts';
 import { float, say, vis } from './fx.ts';
 import { atHeight, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
-import { status } from './overlay.ts';
+import { status, wayOut } from './overlay.ts';
 
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
 const picked = () => mine().filter((u) => app.sel.has(u.id));
 const throws = (u: Unit) => u.k === 'inf' && u.st !== 'retreat'; // can be told to throw a grenade
 const able = () => picked().filter((u) => u.st !== 'retreat');
-const KEYS = [1, 2, 3, 4, 5, 6];
+const KEYS = Array.from({ length: C.popMax }, (_, i) => i + 1);
 const group = (n: number) => (app.groups[n] ?? []).filter((id) => Sim.get(app.G, id)); // an empty group counts as not saved
 // A squad keeps its card, and so its number key, until it is lost
 function seat(a: Unit[]) {
@@ -58,19 +58,39 @@ function danger(a: Unit[]): Danger | null {
     ? { k: u.k, n, edge: dx < 0 ? 'l' : 'r', at: h + (dz / Math.abs(dx)) * w }
     : { k: u.k, n, edge: dz < 0 ? 't' : 'b', at: w + (dx / Math.abs(dz)) * h };
 }
-const LOW = C.tickets / 5; // points left when the warning starts
-// Enemies start on one of your points: say so before it is lost, at most every 20 s for each point
-let warnT: number[] = [];
-function threat() {
+const ENDING_SECONDS = 120;
+const SECONDS_BETWEEN_WARNINGS = 20;
+let warnedAt: number[] = [];
+function warnOfCaptures() {
   const { t, pt } = app.G;
-  if (warnT.some((w) => w > t)) warnT = [];
+  if (warnedAt.some((earlier) => earlier > t)) warnedAt = [];
   pt.forEach((p, i) => {
-    if (p.own !== 0 || p.by !== 1 || !p.p || t - (warnT[i] ?? -99) < 20) return;
-    warnT[i] = t;
-    say(`Musuh mulai merebut titik ${field.points[i].n}`, field.points[i]);
+    const isBeingLost = p.own === 0 && p.by === 1 && p.p > 0;
+    if (!isBeingLost || t - (warnedAt[i] ?? -Infinity) < SECONDS_BETWEEN_WARNINGS) return;
+    warnedAt[i] = t;
+    const place = field.strongpoints[i];
+    say(`Musuh mulai merebut titik di ${sectorName(place.sector)}`, place);
     tone([330, 294], 0.04);
   });
 }
+function warnOfEnding() {
+  if (app.tips.has('ending')) return;
+  app.tips.add('ending');
+  const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
+  if (lead > 0) say('Sisa 2 menit. Kamu unggul, tahan garis depan.');
+  else if (lead < 0) say('Sisa 2 menit. Kamu kalah sektor, rebut lagi.', undefined, true);
+  else say('Sisa 2 menit. Sektor masih seri, rebut satu lagi.');
+  tone([523, 392], 0.05);
+}
+const sectorViews = () =>
+  app.G.sectors.map(({ own, opensAt }, i) => ({
+    own,
+    touchesFront: Sim.touchesFront(app.G, i),
+    opensIn: Math.max(0, Math.ceil(opensAt - app.G.t)),
+    strongpoints: app.G.pt
+      .filter((_, j) => field.strongpoints[j].sector === i)
+      .map(({ own: holder, by, p }) => ({ own: holder, by, p })),
+  }));
 // Copy match state to the store. Called about 7 times a second and after every order
 function hud() {
   if (!app.G || app.mode === 'menu') return;
@@ -82,20 +102,11 @@ function hud() {
   const g = KEYS.map(group);
   seat(a);
   if (app.aim && !(app.aim === 'gren' ? inf : able()).length) app.aim = '';
-  const held = [0, 1].map((side) => G.pt.filter((p) => p.own === side).length);
-  const loss = held.map((own, side) => (G.hold ? 0 : Math.max(0, held[1 - side] - own) * C.bleed));
-  const low = G.tick[0] <= LOW;
-  if (low && loss[0] && !app.tips.has('low')) {
-    app.tips.add('low');
-    say('Poinmu menipis. Rebut titik lagi.', undefined, true);
-    tone([392, 330], 0.05);
+  const isEnding = G.left <= ENDING_SECONDS;
+  if (app.mode === 'play') {
+    warnOfCaptures();
+    if (isEnding) warnOfEnding();
   }
-  if (G.tick[1] <= LOW && loss[1] && !app.tips.has('last')) {
-    app.tips.add('last');
-    say('Musuh hampir kalah. Tahan titikmu.');
-    tone([523, 659], 0.05);
-  }
-  if (app.mode === 'play') threat();
   // Squads being built wait in the free places, in the order they will arrive
   let n = 0;
   let left = 0;
@@ -107,12 +118,11 @@ function hud() {
   };
   ui.setState({
     hud: {
-      tick: [...G.tick],
-      loss,
-      low,
-      pt: G.pt.map(({ own, by, p }) => ({ own, by, p })),
+      secondsLeft: Math.ceil(G.left),
+      isEnding,
+      sectors: sectorViews(),
       sup: Math.floor(sd.sup),
-      inc: C.income + held[0] * C.perPoint,
+      inc: C.income + Sim.held(G, 0) * C.perSector,
       cards: Array.from({ length: C.popMax }, (_, i) => {
         const u = a.find((o) => o.id === app.slots[i]);
         return u
@@ -166,11 +176,17 @@ function drawMini(cv: HTMLCanvasElement) {
     m.fill(MINI[mark(own)]);
     m.restore();
   };
-  field.points.forEach((p, i) => {
+  m.fillStyle = '#fff';
+  app.G.sectors.slice(1).forEach(({ own }, i) => {
+    if (own !== app.G.sectors[i].own)
+      m.fillRect(0, Z(field.sectors[i].north) - 2, miniSize.width, 4);
+  });
+  field.strongpoints.forEach((p, i) => {
     const { own } = app.G.pt[i];
+    const open = Sim.isOpen(app.G, p.sector);
     m.fillStyle = own < 0 ? '#e8e5d6' : SC[own];
-    m.globalAlpha = 0.5;
-    shape(own, p.x, p.z, own ? 15 : 18);
+    m.globalAlpha = open ? 0.8 : 0.45;
+    shape(own, p.x, p.z, open ? 15 : 9);
     m.globalAlpha = 1;
   });
   for (const u of app.G.units)
@@ -248,7 +264,11 @@ function refuse(p?: Pos) {
   else say('Pilih regu dulu');
   tone([262], 0.04);
 }
-// Send the selection to a place, or at an enemy
+function refuseCapture(strongpoint: number, block: CaptureBlock) {
+  const place = field.strongpoints[strongpoint];
+  float('Terkunci', place.x, place.z);
+  say(`${sectorName(place.sector)} belum bisa direbut. ${wayOut(block)}.`);
+}
 function order(p: Pos, foe?: Unit | null, go = false) {
   const a = able();
   app.aim = '';
@@ -270,12 +290,13 @@ function order(p: Pos, foe?: Unit | null, go = false) {
         clamp(p.z, -field.halfDepth + ORDER_MARGIN, field.halfDepth - ORDER_MARGIN),
       ),
     );
-    const c =
-      a.every((u) => u.k === 'tank') &&
-      field.points.find((o) => hyp(o.x - p.x, o.z - p.z) < C.capR);
+    const target = field.strongpoints.findIndex((o) => hyp(o.x - p.x, o.z - p.z) < C.capR);
+    const block = target < 0 ? null : Sim.captureBlock(app.G, 0, target);
+    const onlyTanks = a.every((u) => u.k === 'tank');
     const stuck = a.every((u) => u.sup >= C.pin);
     if (stuck) float('Tertahan. Tekan Mundur', a[0].x, a[0].z);
-    else if (c) float('Tank tidak bisa merebut titik', p.x, p.z);
+    else if (block) refuseCapture(target, block);
+    else if (target >= 0 && onlyTanks) float('Tank tidak bisa merebut titik', p.x, p.z);
     else if (go) float('Serbu', p.x, p.z);
     tone(go ? [520, 600] : [520], 0.03);
   }
