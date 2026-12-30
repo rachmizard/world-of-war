@@ -1321,6 +1321,8 @@ test.describe('phone held sideways', () => {
     await page.tap('#b1');
     for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
     await page.tap('#b1');
+    for (const id of ['#b1', '#b2']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    await page.tap('#b1');
     await run(page, 2);
     await page.tap('#al');
     await page.tap('#snd');
