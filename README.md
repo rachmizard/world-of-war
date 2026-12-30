@@ -1,6 +1,6 @@
 # World of War
 
-Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omaha, Normandia, 6 Juni 1944. Kamu memimpin infanteri, senapan mesin, dan tank untuk merebut tiga titik dari pasukan AI. Kameranya miring dari atas dan makin rendah saat didekatkan. Mekaniknya terinspirasi Company of Heroes. Game ini masih prototipe.
+Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omaha, Normandia, 6 Juni 1944. Kamu memimpin infanteri, senapan mesin, dan tank untuk mendorong garis depan melewati lima sektor. Kameranya miring dari atas dan makin rendah saat didekatkan. Mekaniknya terinspirasi Company of Heroes. Game ini masih prototipe.
 
 ## Main
 
@@ -20,7 +20,7 @@ Internet hanya dipakai untuk memuat font.
 | Beli regu | Tombol di bawah. Saat ada regu terpilih, tekan **Beli** dulu | Tombol di bawah |
 | Batalkan pembelian | Ketuk kartu regu yang masih dikirim, pasokan kembali penuh | Klik kartunya |
 | Bergerak | Ketuk tujuan | Klik kanan tujuan |
-| Kirim ke titik A, B, C | Ketuk titik atau hurufnya | `Z`, `X`, `C` |
+| Kirim ke titik garis depan | Ketuk titik atau tandanya | Klik kanan, atau `Z`, `X`, `C` dari kiri |
 | Menyerang | Ketuk musuh | Klik kanan musuh |
 | Serbu | Tombol **Serbu**, lalu ketuk tujuan | `E`, lalu klik tujuan atau tekan `Z`, `X`, `C` |
 | Berhenti | Tombol **Berhenti** | `F` |
@@ -34,9 +34,17 @@ Internet hanya dipakai untuk memuat font.
 
 Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`. `Ctrl`+`W` menutup tab, jadi browser bertanya dulu kalau match masih berjalan.
 
-Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Titik A, B, dan C ada di tebing, di tengah medan.
+Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Medan terbagi menjadi lima sektor, masing-masing dengan dua atau tiga titik: Pantai, Tembok laut, Tebing, Desa Vierville, dan Jalan pedalaman.
 
-Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
+Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis.
+
+- Tiap pihak mulai dengan dua sektor. Tebing di tengah belum dikuasai siapa pun.
+- Hanya sektor di garis depan yang bisa direbut. Titik di sektor lain bergambar gembok.
+- Merebut satu titik butuh 12 detik. Titik itu tetap milikmu walau regumu pergi.
+- Sektor jatuh kalau semua titiknya dipegang satu pihak. Sektor berikutnya terbuka 45 detik kemudian, dan sektor yang hilang bisa direbut lagi.
+- Titik di sektor yang tidak lagi di garis depan kembali ke pemilik sektornya.
+- Tiap sektor menambah pasokan.
+- Match berlangsung paling lama 20 menit. Kalau jumlah sektor sama saat waktu habis, hasilnya seri.
 
 Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, pilih **Lanjutkan** di menu utama. Match dibuka dalam keadaan jeda. Untuk membuangnya, jeda match, pilih **Keluar ke menu**, lalu **Hapus dan keluar**. Memulai match baru juga menghapus simpanan yang lama.
 

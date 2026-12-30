@@ -13,7 +13,8 @@ function guide() {
     endGuide();
     return;
   }
-  if (s.go) app.G.hold = 0;
+  const isFirstSectorTaken = app.G.sectors.some(({ own }, i) => own === 0 && Sim.isOpen(app.G, i));
+  if (s.go || isFirstSectorTaken) app.G.hold = 0;
   if (s.time ? app.G.t - app.stepT > s.time : s.ok!()) {
     app.step++;
     app.stepT = app.G.t;

@@ -4,7 +4,7 @@ import { app, ui } from './state.ts';
 import { tone, wake } from './audio.ts';
 import { float, view, vis } from './fx.ts';
 import { ground, look, ov, scr, vh, vw } from './camera.ts';
-import { letters } from './overlay.ts';
+import { keyTargets, markers } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
@@ -42,10 +42,12 @@ function under(x: number, y: number) {
   }
   return hit;
 }
-// What is meant at x, y: a point by its letter, else a squad and the ground
+// What is meant at x, y: a strongpoint by its marker, else a squad and the ground
 function aimAt(x: number, y: number) {
-  const i = letters.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
-  return i < 0 ? { p: ground(x, y), hit: under(x, y) } : { p: field.points[i] as Pos, hit: null };
+  const i = markers.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
+  return i < 0
+    ? { p: ground(x, y), hit: under(x, y) }
+    : { p: field.strongpoints[i] as Pos, hit: null };
 }
 // A double click selects every squad of that kind
 function choose(u: Unit) {
@@ -253,9 +255,8 @@ document.documentElement.addEventListener('pointerleave', still);
 }
 
 // --- keyboard ---
-// W, A, S, D and the arrows move the camera (loop.ts), so no order may use them. Z, X, C: points A, B, C
+// W, A, S, D and the arrows move the camera (loop.ts), so no order may use them.
 const keys = new Set<string>();
-const POINT_KEYS = 'zxc'.slice(0, field.points.length);
 const KEY: Record<string, () => void> = {
   e: aimGo,
   f: stop,
@@ -272,7 +273,7 @@ window.addEventListener('keydown', (e) => {
   if (app.mode !== 'play' || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
-  const i = POINT_KEYS.indexOf(k); // e.code, because Shift+1 types "!"
+  const target = keyTargets().find(({ key }) => key === k); // e.code, because Shift+1 types "!"
   if (n) {
     e.preventDefault();
     if (!e.repeat) (e.ctrlKey || e.shiftKey ? save : recall)(n);
@@ -288,7 +289,7 @@ window.addEventListener('keydown', (e) => {
     if ((e.target as Element).closest?.('button')) return;
     e.preventDefault();
   } // Space presses a focused button
-  if (i >= 0) order(field.points[i], null, app.aim === 'go');
+  if (target) order(target.place, null, app.aim === 'go');
   else if (Object.hasOwn(KEY, k)) KEY[k]();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));

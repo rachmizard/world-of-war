@@ -1,6 +1,21 @@
 import { Sim } from '../sim.ts';
-import type { Unit } from '../sim.ts';
-import { C, FREE, MARK, SC, SD, TAU, U, calm, clamp, field, hyp, mark } from './core.ts';
+import type { CaptureBlock, Strongpoint, Unit } from '../sim.ts';
+import {
+  C,
+  FREE,
+  MARK,
+  SC,
+  SD,
+  TAU,
+  U,
+  calm,
+  cam,
+  clamp,
+  field,
+  hyp,
+  mark,
+  sectorName,
+} from './core.ts';
 import { app } from './state.ts';
 import type { Stat } from './state.ts';
 import { floats, view, vis } from './fx.ts';
@@ -12,6 +27,8 @@ const IC = {
   inf: new Path2D('M5 11a7 7 0 0 1 14 0h2v2H3v-2zM8 14h8v2l4 2v4H4v-4l4-2z'),
   mg: new Path2D('M1 8h4l2 2h8V8h8v2h-5v3h-5l4 8h-2.5l-4-7-3 7H5l3-8H5l-2 2H1z'),
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
+  flag: new Path2D('M6 3h2v18H6zM9 4h10l-3 4 3 4H9z'),
+  lock: new Path2D('M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zM10 10h4V7a2 2 0 0 0-4 0z'),
   sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'),
 };
 const MK = MARK.map((d) => new Path2D(d));
@@ -66,8 +83,25 @@ const icon = (k: keyof typeof IC, x: number, y: number, s: number, c: string) =>
 // Text at x, moved so it is not cut off at the side of the screen. half: half its width
 const keep = (x: number, half: number) =>
   clamp(x, Math.min(x + half, half), Math.max(x - half, vw - half));
-// Where the letters A, B and C are on screen, for drawing and for a tap on one. null: out of view
-const letters: ([number, number] | null)[] = [];
+const markers: ([number, number] | null)[] = [];
+const isOpen = ({ sector }: Strongpoint) => Sim.isOpen(app.G, sector);
+const distanceFromCamera = (sector: number) => {
+  const { south, north } = field.sectors[sector];
+  return Math.abs(cam.z - (south + north) / 2);
+};
+function keyTargets() {
+  const [nearest] = field.sectors
+    .flatMap((_, i) => (Sim.isOpen(app.G, i) ? [i] : []))
+    .sort((a, b) => distanceFromCamera(a) - distanceFromCamera(b));
+  return field.strongpoints
+    .filter(({ sector }) => sector === nearest)
+    .sort((a, b) => a.x - b.x)
+    .map((place, i) => ({ key: 'zxc'[i], place }));
+}
+const wayOut = (block: CaptureBlock) =>
+  block.why === 'behindFront'
+    ? `Rebut dulu ${sectorName(block.takeFirst)}`
+    : `Terbuka ${Math.ceil(block.secondsLeft)} detik lagi`;
 const moved: ([number, number] | null)[] = [];
 const SPOTS: [number, number][] = [
   [0, -34],
@@ -77,10 +111,8 @@ const SPOTS: [number, number][] = [
   [-46, -20],
   [46, -20],
 ];
-// A letter behind the guide or the alert goes above it, one behind the points or the minimap below them.
-// One that would cover a plate moves up or aside, and stays there until its own place is clearly free
-function place() {
-  const [gb, sb, pb, ab] = ['guide', 'side', 'score', 'alert'].map((id) =>
+function placeMarkers() {
+  const [gb, sb, pb, ab] = ['guide', 'side', 'sectors', 'alert'].map((id) =>
     document.getElementById(id)?.getBoundingClientRect(),
   );
   const under = (b: DOMRect | undefined, x: number, y: number): b is DOMRect =>
@@ -91,10 +123,11 @@ function place() {
   });
   const hides = (x: number, y: number, m = 0) =>
     plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
-  field.points.forEach((p, i) => {
+  field.strongpoints.forEach((p, i) => {
     const [x0, y0] = scr(p.x, 8.4, p.z);
-    if (y0 < -40 || x0 < -40 || x0 > vw + 40) {
-      letters[i] = null;
+    const isSafelyMine = app.G.pt[i].own === 0 && !isOpen(p);
+    if (isSafelyMine || y0 < -40 || x0 < -40 || x0 > vw + 40) {
+      markers[i] = null;
       moved[i] = null;
       return;
     }
@@ -114,7 +147,7 @@ function place() {
       x += at[0];
       y += at[1];
     }
-    letters[i] = [x, y];
+    markers[i] = [x, y];
     g2.lineWidth = 5;
     g2.strokeStyle = '#141a0e';
     g2.beginPath();
@@ -126,6 +159,56 @@ function place() {
     g2.stroke();
   });
 }
+function drawClosedRing(place: Strongpoint, i: number, colour: string) {
+  g2.strokeStyle = colour;
+  g2.globalAlpha = 0.45;
+  g2.lineWidth = 1.5;
+  g2.stroke();
+  g2.globalAlpha = 1;
+  const block = Sim.captureBlock(app.G, 0, i);
+  const isWaitingHere = app.G.units.some(
+    (u) => !u.s && u.k !== 'tank' && u.st !== 'retreat' && Sim.D(u, place) < C.capR,
+  );
+  if (!block || !isWaitingHere) return;
+  const [x, y] = scr(place.x, 0, place.z + C.capR);
+  const label = `Terkunci. ${wayOut(block)}`;
+  txt(label, keep(x, label.length * 3.6), y + 14, '#fff');
+}
+const OPEN_MARKER_PIXELS = 34;
+const CLOSED_MARKER_PIXELS = 24;
+const MARKER_BOX = 32;
+function drawMarkers() {
+  const targets = app.touch ? [] : keyTargets();
+  markers.forEach((at, i) => {
+    if (!at) return;
+    const place = field.strongpoints[i];
+    const open = isOpen(place);
+    const { own } = app.G.pt[i];
+    const [x, y] = at;
+    const size = open ? OPEN_MARKER_PIXELS : CLOSED_MARKER_PIXELS;
+    g2.lineWidth = 2;
+    g2.strokeStyle = '#fff';
+    g2.save();
+    g2.translate(x - size / 2, y - size / 2);
+    g2.scale(size / MARKER_BOX, size / MARKER_BOX);
+    g2.fillStyle = own < 0 ? FREE : SD[own];
+    g2.fill(MK[mark(own)]);
+    g2.stroke(MK[mark(own)]);
+    g2.restore();
+    icon(open ? 'flag' : 'lock', x, y, size * 0.5, '#fff');
+    const shortcut = targets.find((target) => target.place === place);
+    if (shortcut) drawKeyCap(shortcut.key.toUpperCase(), x + size / 2, y - size / 2);
+  });
+}
+const KEY_CAP_PIXELS = 15;
+function drawKeyCap(key: string, x: number, y: number) {
+  g2.fillStyle = '#141a0e';
+  g2.fillRect(x - KEY_CAP_PIXELS / 2, y - KEY_CAP_PIXELS / 2, KEY_CAP_PIXELS, KEY_CAP_PIXELS);
+  g2.font = '700 12px "Saira Semi Condensed",Arial';
+  g2.textAlign = 'center';
+  g2.fillStyle = '#fff';
+  g2.fillText(key, x, y + 4);
+}
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, vw, vh);
@@ -134,10 +217,14 @@ function overlay(now: number, dt: number) {
   g2.lineJoin = 'round';
   const my = app.G.units.filter((u) => app.sel.has(u.id));
   const foot = my.some((u) => u.k !== 'tank');
-  field.points.forEach((p, i) => {
+  field.strongpoints.forEach((p, i) => {
     const q = app.G.pt[i];
     const c = q.own < 0 ? '#ffffff' : SC[q.own];
     ring(p.x, p.z, C.capR);
+    if (!isOpen(p)) {
+      drawClosedRing(p, i, c);
+      return;
+    }
     g2.strokeStyle = c;
     g2.globalAlpha = 0.75;
     g2.lineWidth = 2.5;
@@ -249,7 +336,7 @@ function overlay(now: number, dt: number) {
       g2.setLineDash([]);
     }
   }
-  place(); // the stems, under the plates
+  placeMarkers();
   for (const u of app.G.units) {
     if (!vis(u)) continue;
     const v = view.get(u.id);
@@ -295,25 +382,7 @@ function overlay(now: number, dt: number) {
     if (st === 'back' || st === 'pin' || st === 'prone' || (st === 'setup' && !u.s))
       txt(STAT[st], keep(x, 32), y - 17, st === 'pin' ? '#ffc2b3' : '#fff');
   }
-  // The letters come last, above the plates
-  letters.forEach((l, i) => {
-    if (!l) return;
-    const { own } = app.G.pt[i];
-    const [x, y] = l;
-    g2.lineWidth = 2;
-    g2.strokeStyle = '#fff';
-    g2.save();
-    g2.translate(x - 17, y - 17);
-    g2.scale(34 / 32, 34 / 32);
-    g2.fillStyle = own < 0 ? FREE : SD[own];
-    g2.fill(MK[mark(own)]);
-    g2.stroke(MK[mark(own)]);
-    g2.restore();
-    g2.font = '700 17px "Saira Semi Condensed",Arial';
-    g2.textAlign = 'center';
-    g2.fillStyle = '#fff';
-    g2.fillText(field.points[i].n, x, y + 6);
-  });
+  drawMarkers();
   for (let i = floats.length; i--;) {
     const f = floats[i];
     f.a += dt;
@@ -365,4 +434,4 @@ function overlay(now: number, dt: number) {
   }
 }
 
-export { STAT, isFighting, letters, overlay, status };
+export { STAT, isFighting, keyTargets, markers, overlay, status, wayOut };

@@ -1,15 +1,18 @@
 import { CFG as C, Sim, type Bot, type Diff } from '../src/sim.ts';
-// me: null (idle), or an AI profile {think, skill}
+
+const SAMPLE_EVERY_STEPS = 20;
+
 function play(seed: number, diff: Diff, me: Bot | null) {
   const G = Sim.newGame(seed, diff, 0);
   const { halfWidth, halfDepth } = Sim.field(G.map);
-  const st = { prone: 0, nan: 0 };
+  const st = { prone: 0, nan: 0, frontMoves: 0 };
   let n = 0;
-  while (!G.over && G.t < 1200) {
+  while (!G.over) {
     if (me) Sim.ai(G, 0, me);
     Sim.step(G);
+    st.frontMoves += G.ev.filter(({ k }) => k === 'sector').length;
     G.ev.length = 0;
-    if (++n % 20 === 0)
+    if (++n % SAMPLE_EVERY_STEPS === 0)
       for (const u of G.units) {
         if (u.sup > C.prone) st.prone++;
         if (!Number.isFinite(u.x + u.z + u.hp + u.a)) st.nan++;
@@ -23,35 +26,31 @@ if (import.meta.main) {
   const perRow = +process.argv[2] || 40;
   const evenMatches = perRow * 8;
   const row = (name: string, diff: Diff, me: Bot | null, N = perRow) => {
-    let w = 0;
-    const t: number[] = [];
-    let k = 0;
-    let l = 0;
-    let p = 0;
-    let bad = 0;
-    for (let s = 1; s <= N; s++) {
-      const { G, st } = play(s * 7919, diff, me);
-      if (G.over?.win === 0) w++;
-      t.push(G.t);
-      k += G.sd[0].kill;
-      l += G.sd[0].lost;
-      p += st.prone;
-      bad += st.nan;
-    }
-    t.sort((a, b) => a - b);
+    const matches = Array.from({ length: N }, (_, i) => play((i + 1) * 7919, diff, me));
+    const share = (counts: (match: (typeof matches)[number]) => boolean) =>
+      `${((100 * matches.filter(counts).length) / N).toFixed(0)}%`;
+    const mean = (value: (match: (typeof matches)[number]) => number) =>
+      matches.reduce((sum, match) => sum + value(match), 0) / N;
+    const minutes = matches.map(({ G }) => G.t / 60).sort((a, b) => a - b);
     console.log(
-      name.padEnd(30),
+      name.padEnd(24),
       'wins',
-      `${((100 * w) / N).toFixed(0)}%`,
+      share(({ G }) => G.over!.win === 0),
+      'draws',
+      share(({ G }) => G.over!.win === null),
+      'to the clock',
+      share(({ G }) => !G.left),
       'minutes p10/50/90',
-      [0.1, 0.5, 0.9].map((q) => (t[(N * q) | 0] / 60).toFixed(1)).join('/'),
+      [0.1, 0.5, 0.9].map((q) => minutes[(N * q) | 0].toFixed(1)).join('/'),
+      'front moves',
+      mean(({ st }) => st.frontMoves).toFixed(1),
       'kill/lost',
-      (k / N).toFixed(1),
-      (l / N).toFixed(1),
+      mean(({ G }) => G.sd[0].kill).toFixed(1),
+      mean(({ G }) => G.sd[0].lost).toFixed(1),
       'prone',
-      (p / N).toFixed(0),
+      mean(({ st }) => st.prone).toFixed(0),
       'broken',
-      bad,
+      matches.reduce((sum, { st }) => sum + st.nan, 0),
     );
   };
   row('idle vs easy', 'easy', null);

@@ -10,7 +10,7 @@ const COMPUTER_SCREEN = { width: 1280, height: 800 };
 const SMOOTH_FRAME_MS = 17;
 const CAPPED_AT_30_FPS_MS = 33.3;
 const QUIET_FIELD = state(7919, 4);
-const FIREFIGHT = state(424242, 287);
+const FIREFIGHT = state(49, 248);
 
 const smooth: FrameMs = () => SMOOTH_FRAME_MS;
 const cappedAt30: FrameMs = () => CAPPED_AT_30_FPS_MS;
