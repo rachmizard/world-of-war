@@ -1,69 +1,69 @@
 {
- "machine": "2 CPU, SwiftShader (no GPU), 640x360",
+ "machine": "4 CPU, SwiftShader (no GPU), 640x360",
  "low": {
   "quiet": {
-   "drawCalls": 232,
-   "triangles": 813131,
-   "msPerFrame": 804
+   "drawCalls": 221,
+   "triangles": 321083,
+   "msPerFrame": 1360
   },
   "firefight": {
-   "drawCalls": 273,
-   "triangles": 972636,
-   "msPerFrame": 596
+   "drawCalls": 266,
+   "triangles": 415234,
+   "msPerFrame": 1134
   },
   "sixSquadsPerSide": {
-   "drawCalls": 280,
-   "triangles": 1042908,
-   "msPerFrame": 1056
+   "drawCalls": 269,
+   "triangles": 550860,
+   "msPerFrame": 1088
   },
   "eightSquadsPerSide": {
-   "drawCalls": 286,
-   "triangles": 1111907,
-   "msPerFrame": 842
+   "drawCalls": 275,
+   "triangles": 619859,
+   "msPerFrame": 1461
   }
  },
  "mid": {
   "quiet": {
-   "drawCalls": 279,
-   "triangles": 1013754,
-   "msPerFrame": 975
+   "drawCalls": 235,
+   "triangles": 360081,
+   "msPerFrame": 1038
   },
   "firefight": {
-   "drawCalls": 329,
-   "triangles": 1213096,
-   "msPerFrame": 912
+   "drawCalls": 288,
+   "triangles": 474523,
+   "msPerFrame": 1189
   },
   "sixSquadsPerSide": {
-   "drawCalls": 338,
-   "triangles": 1300838,
-   "msPerFrame": 954
+   "drawCalls": 291,
+   "triangles": 642843,
+   "msPerFrame": 1268
   },
   "eightSquadsPerSide": {
-   "drawCalls": 346,
-   "triangles": 1387103,
-   "msPerFrame": 873
+   "drawCalls": 299,
+   "triangles": 729108,
+   "msPerFrame": 1839
   }
  },
  "high": {
   "quiet": {
-   "drawCalls": 321,
-   "triangles": 1867890,
-   "msPerFrame": 2450
+   "drawCalls": 246,
+   "triangles": 719354,
+   "msPerFrame": 3685
   },
   "firefight": {
-   "drawCalls": 382,
-   "triangles": 2182843,
-   "msPerFrame": 2466
+   "drawCalls": 308,
+   "triangles": 891413,
+   "msPerFrame": 3774
   },
   "sixSquadsPerSide": {
-   "drawCalls": 392,
-   "triangles": 2317205,
-   "msPerFrame": 2639
+   "drawCalls": 311,
+   "triangles": 1158545,
+   "msPerFrame": 5171
   },
   "eightSquadsPerSide": {
-   "drawCalls": 402,
-   "triangles": 2447424,
-   "msPerFrame": 2725
+   "drawCalls": 321,
+   "triangles": 1288764,
+   "msPerFrame": 6243
   }
  }
 }

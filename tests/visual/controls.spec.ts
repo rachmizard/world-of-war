@@ -2,7 +2,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFG as C, Sim, type Match, type Unit } from '../../src/sim.ts';
 import { FIRST_MAP } from '../../src/maps.ts';
-import { facingArmies, open, run, snap, state, type Snap } from './harness.ts';
+import {
+  FRAME,
+  facingArmies,
+  open,
+  run,
+  runUndrawn,
+  snap,
+  state,
+  type Snap,
+  type Team,
+} from './harness.ts';
 
 const G0 = state(7919, 4);
 const mine = (d: Snap) => d.G.units.filter((u) => !u.s);
@@ -743,6 +753,48 @@ test('front line, clock and danger', async ({ page }) => {
   expect((await snap(page)).cam.x).toBeLessThan(-20);
   await expect(page.locator('#alert')).toHaveCount(0);
 });
+const SLOPE: Record<Team, { cameraZ: number; squadZ: number }> = {
+  america: { cameraZ: 17, squadZ: 23 },
+  germany: { cameraZ: -1, squadZ: 6 },
+};
+const PLACES_ON_SLOPE = [
+  [0.42, 0.3],
+  [0.6, 0.42],
+  [0.6, 0.24],
+];
+const SECONDS_TO_WALK = 12;
+async function sendAlongSlope(
+  page: Page,
+  team: Team,
+  give: { order(x: number, y: number): Promise<void>; pick(x: number, y: number): Promise<void> },
+) {
+  const { cameraZ, squadZ: z } = SLOPE[team];
+  const G = Sim.newGame(5, 'easy', 1);
+  G.units = [];
+  Sim.spawn(G, 0, 'tank');
+  Object.assign(G.units[0], { x: 0, z, px: 0, pz: z });
+  await open(page, 'low', { G, cam: { x: 0, z: cameraZ, h: 24 }, team });
+  await page.locator('#b1').click();
+  await run(page, 2);
+  const { width, height } = (await page.locator('#ov').boundingBox())!;
+  await page.locator('#cards [data-u]').click();
+  for (const [across, down] of PLACES_ON_SLOPE) {
+    await give.order(width * across, height * down);
+    await runUndrawn(page, SECONDS_TO_WALK, FRAME);
+    await run(page, 2);
+    expect((await snap(page)).G.units[0].st).toBe('idle');
+    await page.locator('#no').click();
+    expect(await on(page)).toBe(0);
+    await give.pick(width * across, height * down);
+    expect(await on(page), `tank under ${across}, ${down}`).toBe(1);
+  }
+}
+for (const team of ['america', 'germany'] as const)
+  test(`a tank sent along the bluff slope arrives under the mouse, as ${team}`, ({ page }) =>
+    sendAlongSlope(page, team, {
+      order: (x, y) => page.mouse.click(x, y, { button: 'right' }),
+      pick: (x, y) => page.mouse.click(x, y),
+    }));
 test('a locked strongpoint says why, and a fallen sector is announced', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 1);
   const { strongpoints } = Sim.field(G.map);
@@ -1007,6 +1059,11 @@ test.describe('phone', () => {
     expect(await on(page)).toBe(1);
     await expect(page.locator('#cards kbd')).toHaveCount(0);
   });
+  for (const team of ['america', 'germany'] as const)
+    test(`a tank sent along the bluff slope arrives under the finger, as ${team}`, ({ page }) => {
+      const tap = (x: number, y: number) => page.touchscreen.tap(x, y);
+      return sendAlongSlope(page, team, { order: tap, pick: tap });
+    });
   test('no browser zoom', async ({ page }) => {
     await start(page);
     const cdp = await page.context().newCDPSession(page);

@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { $, V, cam, cam3, clamp, field, lerp, ren, stageState, sun } from './core.ts';
 import { app } from './state.ts';
-import { SUN } from './materials.ts';
-import { hAt } from './world.ts';
+import { SUN, WY } from './materials.ts';
+import { hAt, riseAt } from './world.ts';
 import { q, resize } from './pipeline.ts';
 import { j2 } from './fx.ts';
 
@@ -12,6 +12,9 @@ const g2 = ov.getContext('2d')!;
 const RC = new T.Raycaster();
 const NDC = new T.Vector2();
 const PL = new T.Plane(new T.Vector3(0, 1, 0), 0);
+const HIGHEST_GROUND = 14;
+const RAY_STEP = 0.5;
+const RAY_HALVINGS = 8;
 let vw = 1;
 let vh = 1;
 let dpr = 1;
@@ -95,11 +98,12 @@ function look() {
   const { h } = cam;
   const p = tilt(h);
   const back = h / Math.tan(p);
-  cam3.position.set(cam.x + a * j, h + b * j, cam.z + back);
-  cam3.userData.ty = 0;
+  const rise = riseAt(cam.z);
+  cam3.position.set(cam.x + a * j, rise + h + b * j, cam.z + back);
+  cam3.userData.ty = rise;
   cam3.userData.tx = cam.x + a * j;
   cam3.userData.tz = cam.z;
-  cam3.lookAt(cam.x + a * j, 0, cam.z);
+  cam3.lookAt(cam.x + a * j, rise, cam.z);
   cam3.updateMatrixWorld();
   cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert();
   // shadows cover the ground in view: a trapezoid from the bottom edge (n) to the top edge (f) of the screen, measured across the sun.
@@ -137,7 +141,7 @@ function look() {
   }
   const t = (2 * e) / q.sh;
   const snap = (x: number) => Math.round(x / t) * t;
-  V.set(cam.x, 0, cam.z);
+  V.set(cam.x, rise, cam.z);
   const u = V.dot(SX) + cu;
   const w = V.dot(SY) + cw;
   V.set(0, 0, 0).addScaledVector(SX, snap(u)).addScaledVector(SY, snap(w));
@@ -153,10 +157,42 @@ const scr = (x: number, y: number, z: number): [number, number] => {
   V.applyMatrix4(cam3.projectionMatrix);
   return [((V.x + 1) / 2) * vw, ((1 - V.y) / 2) * vh];
 };
-const ground = (x: number, y: number) => {
+interface GroundSpot {
+  x: number;
+  y: number;
+  z: number;
+}
+const rayThrough = (x: number, y: number) => {
   RC.setFromCamera(NDC.set((x / vw) * 2 - 1, 1 - (y / vh) * 2), cam3);
-  return RC.ray.intersectPlane(PL, V) ? { x: V.x, z: V.z } : null;
+  return RC.ray;
 };
+const surfaceAt = (x: number, z: number) => Math.max(hAt(x, z), WY);
+function ground(x: number, y: number): GroundSpot | null {
+  const { origin, direction } = rayThrough(x, y);
+  if (direction.y >= 0) return null;
+  const isUnderground = (metres: number) => {
+    V.copy(direction).multiplyScalar(metres).add(origin);
+    return V.y <= surfaceAt(V.x, V.z);
+  };
+  const deepest = (WY - origin.y) / direction.y;
+  let above = Math.max(0, (HIGHEST_GROUND - origin.y) / direction.y);
+  let below = above;
+  while (below < deepest && !isUnderground(below)) {
+    above = below;
+    below += RAY_STEP;
+  }
+  for (let i = 0; i < RAY_HALVINGS; i++) {
+    const middle = (above + below) / 2;
+    if (isUnderground(middle)) below = middle;
+    else above = middle;
+  }
+  V.copy(direction).multiplyScalar(below).add(origin);
+  return { x: V.x, y: V.y, z: V.z };
+}
+function atHeight(x: number, y: number, height: number) {
+  PL.constant = -height;
+  return rayThrough(x, y).intersectPlane(PL, V) ? { x: V.x, z: V.z } : null;
+}
 
-export { film, g2, scr, dpr, vw, vh, ground, ov, look, size };
-export type { Shot };
+export { film, g2, scr, dpr, vw, vh, ground, atHeight, ov, look, size };
+export type { GroundSpot, Shot };

@@ -5,6 +5,7 @@ import type { Tier } from './state.ts';
 import { NOISE, QS, SST, UU, WY, glslFloat, mats, partM, skyM, stampRun } from './materials.ts';
 import {
   aimView,
+  cullGround,
   eachWaterPatchInView,
   fogT,
   grassI,
@@ -358,6 +359,7 @@ function draw(now: number) {
   ren.setRenderTarget(RT.s);
   ren.setClearColor(0x8c969c, 1);
   partM.visible = !RT.smoke;
+  cullGround();
   ren.render(scene, cam3);
   partM.visible = true;
   skyM.visible = true;

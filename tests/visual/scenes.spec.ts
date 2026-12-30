@@ -83,6 +83,22 @@ for (const team of ['america', 'germany'] as const)
       await shot(page, `${part}-${team}`);
     });
 
+const FARTHEST_ZOOM = 78;
+const SECTOR_IN_SCENERY = { bluff: 0, village: -36, inland: -68 };
+for (const team of ['america', 'germany'] as const)
+  for (const [sector, sceneryZ] of Object.entries(SECTOR_IN_SCENERY))
+    test(`${sector} sector for ${team}`, async ({ page }) => {
+      const z = team === 'germany' ? -sceneryZ : sceneryZ;
+      await play(
+        page,
+        'mid',
+        { G: state(5959, 206), cam: { x: 0, z, h: FARTHEST_ZOOM }, team },
+        6,
+        ONLY3D,
+      );
+      await shot(page, `sector-${sector}-${team}`);
+    });
+
 const MENU_STATIONS: [string, string[]][] = [
   ['title', []],
   ['root', ['#b1']],

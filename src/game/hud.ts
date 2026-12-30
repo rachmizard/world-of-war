@@ -5,8 +5,9 @@ import { app, ui } from './state.ts';
 import type { Danger, Queued } from './state.ts';
 import { UU, sandEdge } from './materials.ts';
 import { tone } from './audio.ts';
+import { riseAt } from './world.ts';
 import { float, say, vis } from './fx.ts';
-import { ground, scr, vh, vw } from './camera.ts';
+import { atHeight, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
 import { status, wayOut } from './overlay.ts';
 
@@ -209,7 +210,7 @@ function drawMini(cv: HTMLCanvasElement) {
     [vw, 0],
     [vw, vh],
     [0, vh],
-  ].map(([x, y]) => ground(x, y));
+  ].map(([x, y]) => atHeight(x, y, riseAt(cam.z)));
   if (c.every(Boolean)) {
     m.strokeStyle = '#fff';
     m.lineWidth = 2;
