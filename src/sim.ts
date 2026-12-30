@@ -91,15 +91,29 @@ export interface Truck extends Pos {
   path: XZ[];
   replacedIn: number;
 }
-export type Target = Unit | Truck;
+export interface Garrison extends Pos {
+  k: 'garrison';
+  id: number;
+  s: Side;
+  sector: number;
+  hp: number;
+  razed: number;
+  isLocked: boolean;
+  isDefended: boolean;
+}
+export type Mover = Unit | Truck;
+export type Target = Mover | Garrison;
 export interface TruckBlock {
   why: 'notOurs';
   takeFirst: number;
 }
+export type BuildBlock =
+  { why: 'notOurs'; takeFirst: number } | { why: 'alreadyBuilt' } | { why: 'noCrate' };
 export interface Crate extends Pos {
   id: number;
   sector: number;
   looted: number;
+  built: number;
   con: boolean;
 }
 interface Flight extends Pos {
@@ -133,7 +147,10 @@ export type Ev =
   | { k: 'throw'; s: Side }
   | { k: 'crate' | 'looted' | 'truckTurned'; s: Side; i: number; x: number; z: number }
   | { k: 'truckLost'; s: Side; x: number; z: number; a: number }
-  | { k: 'truckReady'; s: Side };
+  | { k: 'truckReady'; s: Side }
+  | { k: 'built' | 'locked' | 'unlocked'; s: Side; i: number; x: number; z: number }
+  | { k: 'garrisonLost'; s: Side; i: number; x: number; z: number; why: GarrisonLoss };
+export type GarrisonLoss = 'raid' | 'shells' | 'sector';
 export interface Point {
   own: number;
   by: number;
@@ -159,7 +176,7 @@ export interface FrontMark {
   own: number[];
 }
 export interface Match {
-  v: 7;
+  v: 8;
   map: string;
   rng: number;
   t: number;
@@ -169,6 +186,7 @@ export interface Match {
   units: Unit[];
   trucks: [south: Truck, north: Truck];
   crates: Crate[];
+  garrisons: Garrison[];
   proj: Proj[];
   ev: Ev[];
   over: { win: Side | null; t: number } | null;
@@ -229,6 +247,13 @@ interface Config {
     aimPenaltyMetres: number;
   };
   crate: { reach: number; lootSeconds: number; lootSupplies: number };
+  garrison: {
+    buildSeconds: number;
+    lockMetres: number;
+    reach: number;
+    razeSeconds: number;
+    hp: number;
+  };
   prone: number;
   pin: number;
   diff: Record<Diff, Bot & { n: string; inc: number }>;
@@ -289,6 +314,7 @@ const CFG: Config = {
     aimPenaltyMetres: 8,
   },
   crate: { reach: 5, lootSeconds: 6, lootSupplies: 60 },
+  garrison: { buildSeconds: 10, lockMetres: 15, reach: 5, razeSeconds: 8, hp: 100 },
   prone: 45,
   pin: 90,
   diff: {
@@ -588,8 +614,8 @@ const Sim = (() => {
   const target = (G: Match, id: number): Target | undefined =>
     id < 0
       ? G.trucks.find((truck) => truck.id === id && isOnTheRoad(truck) && truck.hp > 0)
-      : get(G, id);
-  const targets = (G: Match): Target[] => [
+      : (get(G, id) ?? G.garrisons.find((garrison) => garrison.id === id && garrison.hp > 0));
+  const targets = (G: Match): Mover[] => [
     ...G.units,
     ...G.trucks.filter((truck) => isOnTheRoad(truck) && truck.hp > 0),
   ];
@@ -597,7 +623,7 @@ const Sim = (() => {
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 7,
+      v: 8,
       map,
       rng: seed | 0,
       t: 0,
@@ -607,6 +633,7 @@ const Sim = (() => {
       units: [],
       trucks: [newTruck(map, 0), newTruck(map, 1)],
       crates: [],
+      garrisons: [],
       proj: [],
       ev: [],
       over: null,
@@ -754,12 +781,15 @@ const Sim = (() => {
     u.set = 0;
     return true;
   }
+  const canRaze = ({ k }: Unit) => k !== 'mg';
   function attack(G: Match, u: Unit, id: number) {
-    if (u.st === 'retreat') return;
+    if (u.st === 'retreat') return false;
+    if (target(G, id)?.k === 'garrison' && !canRaze(u)) return false;
     u.want = null;
     u.focus = id;
     u.rp = 0;
     delete u.am;
+    return true;
   }
   // Go there, but stop for every enemy met on the way. unit() stops and resumes it
   function attackMove(G: Match, u: Unit, x: number, z: number) {
@@ -849,7 +879,7 @@ const Sim = (() => {
   }
   function hurtTarget(G: Match, e: Target, dmg: number, f: Pos, sup = 0) {
     if (e.k === 'truck') hurtTruck(G, e, dmg);
-    else hurt(G, e, dmg, f, sup);
+    else if (e.k !== 'garrison') hurt(G, e, dmg, f, sup);
   }
   function blast(
     G: Match,
@@ -930,7 +960,7 @@ const Sim = (() => {
       if (s === NOBODY || s === sector.own || inside.some(({ own }) => own !== s)) return;
       sector.own = s;
       const crate = crateIn(G, i);
-      if (crate) crate.looted = 0;
+      if (crate) Object.assign(crate, { looted: 0, built: 0 });
       const next = G.sectors[i + forward(s)];
       if (next && next.own !== s) next.opensAt = G.t + C.sectorPauseSeconds;
       G.ev.push({ k: 'sector', s, i });
@@ -939,6 +969,39 @@ const Sim = (() => {
   function truckBlock(G: Match, s: Side, sector: number): TruckBlock | null {
     if (G.sectors[sector].own === s) return null;
     return { why: 'notOurs', takeFirst: G.sectors.findIndex((_, i) => canAdvanceInto(G, s, i)) };
+  }
+  const garrisonIn = (G: Match, sector: number) =>
+    G.garrisons.find((garrison) => garrison.sector === sector);
+  function buildBlock(G: Match, s: Side, sector: number): BuildBlock | null {
+    const notOurs = truckBlock(G, s, sector);
+    if (notOurs) return notOurs;
+    if (garrisonIn(G, sector)) return { why: 'alreadyBuilt' };
+    return crateIn(G, sector) ? null : { why: 'noCrate' };
+  }
+  const BESIDE_METRES = 2.8;
+  const PLACES_AROUND = 6;
+  const ROOM_FOR_A_SQUAD = 2.6;
+  function openPlaceBeside(G: Match, u: Unit, crate: Crate): XZ {
+    const comrades = G.units.filter((o) => o !== u && o.s === u.s);
+    const straight = ang(crate, u);
+    const places = Array.from({ length: PLACES_AROUND }, (_, i): XZ => {
+      const turns = i % 2 ? (i + 1) / 2 : -i / 2;
+      const angle = straight + (turns * 2 * Math.PI) / PLACES_AROUND;
+      return [crate.x + Math.sin(angle) * BESIDE_METRES, crate.z + Math.cos(angle) * BESIDE_METRES];
+    });
+    const isTaken = ([x, z]: XZ) =>
+      comrades.some((o) => {
+        const [goalX, goalZ] = o.path.at(-1) ?? [o.x, o.z];
+        return hyp(goalX - x, goalZ - z) < ROOM_FOR_A_SQUAD;
+      });
+    const battlefield = fieldOf(G);
+    return places.find((place) => free(battlefield, u.k, ...place) && !isTaken(place)) ?? places[0];
+  }
+  function workOn(G: Match, u: Unit, crate: Crate) {
+    if (u.k !== 'inf') return false;
+    const cover = slotNear(G, u, crate.x, crate.z, C.crate.reach - 0.5, homeFace(u.s));
+    if (cover) return move(G, u, cover.x, cover.z);
+    return move(G, u, ...openPlaceBeside(G, u, crate), false);
   }
   function sendTruck(G: Match, s: Side, sector: number) {
     if (truckBlock(G, s, sector)) return false;
@@ -957,7 +1020,7 @@ const Sim = (() => {
     return true;
   }
   const crateIn = (G: Match, sector: number) => G.crates.find((crate) => crate.sector === sector);
-  const isSupplied = (G: Match, sector: number) => !!crateIn(G, sector);
+  const isSupplied = (G: Match, sector: number) => !!(crateIn(G, sector) ?? garrisonIn(G, sector));
   const isWanted = (G: Match, { s, sector }: Truck) =>
     sector >= 0 && G.sectors[sector].own === s && !isSupplied(G, sector);
   const truckRoute = (G: Match, from: XZ, to: XZ) => path(fieldOf(G), 'tank', ...from, ...to);
@@ -1009,7 +1072,7 @@ const Sim = (() => {
     const { s, sector } = truck;
     const { x, z } = fieldOf(G).sectors[sector].depots[s];
     if (D(truck, { x, z }) > UNLOADING_METRES) return;
-    G.crates.push({ id: G.ids++, sector, x, z, looted: 0, con: false });
+    G.crates.push({ id: G.ids++, sector, x, z, looted: 0, built: 0, con: false });
     truck.loaded = false;
     G.ev.push({ k: 'crate', s, i: sector, x, z });
   }
@@ -1032,26 +1095,82 @@ const Sim = (() => {
     if (truck.st === 'back' && !truck.path.length)
       Object.assign(truck, newTruck(G.map, s), { sector, px: truck.px, pz: truck.pz });
   }
-  const isBeside = (u: Unit, crate: Crate) =>
-    u.k !== 'tank' && u.st !== 'retreat' && D(u, crate) < C.crate.reach;
-  const canLoot = (u: Unit) => u.k === 'inf' && u.st === 'idle' && u.sup < C.pin;
+  const isBeside = (u: Unit, place: Pos, reach: number) =>
+    u.k !== 'tank' && u.st !== 'retreat' && D(u, place) < reach;
+  const canWork = (u: Unit) => u.k === 'inf' && u.st === 'idle' && u.sup < C.pin;
+  const workersAt = (G: Match, s: Side, place: Pos) =>
+    G.units.filter((u) => u.s === s && canWork(u) && isBeside(u, place, C.crate.reach));
   function tendCrate(G: Match, crate: Crate) {
-    const beside = G.units.filter((u) => isBeside(u, crate));
-    const { own } = G.sectors[crate.sector];
+    const { sector, x, z } = crate;
+    const { own } = G.sectors[sector];
+    const beside = G.units.filter((u) => isBeside(u, crate, C.crate.reach));
     const raiders = beside.filter(({ s }) => s !== own);
-    crate.con = raiders.length > 0 && raiders.length < beside.length;
+    const owners = beside.filter(({ s }) => s === own);
+    crate.con = raiders.length > 0 && owners.length > 0;
     if (crate.con) return;
     const share = C.dt / C.crate.lootSeconds;
-    crate.looted = raiders.some(canLoot) ? crate.looted + share : Math.max(0, crate.looted - share);
+    crate.looted = raiders.some(canWork) ? crate.looted + share : Math.max(0, crate.looted - share);
+    if (owners.some(canWork) && !garrisonIn(G, sector))
+      crate.built += C.dt / C.garrison.buildSeconds;
+    if (crate.built >= 1) {
+      G.garrisons.push(newGarrison(G, own, crate));
+      G.ev.push({ k: 'built', s: own, i: sector, x, z });
+    }
     if (crate.looted < 1) return;
     const [{ s }] = raiders;
     G.sd[s].sup = Math.min(C.mostSupplies, G.sd[s].sup + C.crate.lootSupplies);
-    G.ev.push({ k: 'looted', s, i: crate.sector, x: crate.x, z: crate.z });
+    G.ev.push({ k: 'looted', s, i: sector, x, z });
+  }
+  const newGarrison = (G: Match, s: Side, { sector, x, z }: Crate): Garrison => ({
+    k: 'garrison',
+    id: G.ids++,
+    s,
+    sector,
+    x,
+    z,
+    hp: C.garrison.hp,
+    razed: 0,
+    isLocked: false,
+    isDefended: false,
+  });
+  function lossOf(G: Match, { s, sector, hp, razed }: Garrison): GarrisonLoss | null {
+    if (G.sectors[sector].own !== s) return 'sector';
+    if (hp <= 0) return 'shells';
+    return razed >= 1 ? 'raid' : null;
+  }
+  function lockGarrison(G: Match, garrison: Garrison) {
+    const { s, sector: i, x, z } = garrison;
+    const isLocked = G.units.some(
+      (u) => u.s !== s && u.st !== 'retreat' && D(u, garrison) < C.garrison.lockMetres,
+    );
+    if (isLocked === garrison.isLocked) return;
+    garrison.isLocked = isLocked;
+    G.ev.push({ k: isLocked ? 'locked' : 'unlocked', s, i, x, z });
+  }
+  function razeGarrison(G: Match, garrison: Garrison) {
+    const beside = G.units.filter((u) => isBeside(u, garrison, C.garrison.reach));
+    const isRaided = beside.some((u) => u.s !== garrison.s && canWork(u));
+    garrison.isDefended = beside.some(({ s }) => s === garrison.s);
+    const share = C.dt / C.garrison.razeSeconds;
+    if (!isRaided) garrison.razed = Math.max(0, garrison.razed - share);
+    else if (!garrison.isDefended) garrison.razed += share;
+  }
+  function tendGarrison(G: Match, garrison: Garrison) {
+    razeGarrison(G, garrison);
+    const why = lossOf(G, garrison);
+    if (!why) {
+      lockGarrison(G, garrison);
+      return;
+    }
+    const { s, sector: i, x, z } = garrison;
+    G.garrisons = G.garrisons.filter((other) => other !== garrison);
+    G.ev.push({ k: 'garrisonLost', s, i, x, z, why });
   }
   function runSupply(G: Match) {
     for (const truck of G.trucks) runTruck(G, truck);
     for (const crate of G.crates) tendCrate(G, crate);
-    G.crates = G.crates.filter(({ looted }) => looted < 1);
+    G.crates = G.crates.filter((crate) => crate.looted < 1 && crate.built < 1);
+    for (const garrison of G.garrisons) tendGarrison(G, garrison);
   }
   function recordFront(G: Match) {
     const latest = G.front.at(-1)!;
@@ -1125,7 +1244,7 @@ const Sim = (() => {
     judge(G);
     if (!G.hold && !G.over) ai(G, 1, C.diff[G.diff]);
   }
-  const sightOf = (e: Target) => (e.k === 'truck' ? C.truck.see : U[e.k].see);
+  const sightOf = (e: Mover) => (e.k === 'truck' ? C.truck.see : U[e.k].see);
   function look(G: Match) {
     const { headquarters } = fieldOf(G);
     const eyes = targets(G);
@@ -1141,10 +1260,22 @@ const Sim = (() => {
     }
   }
 
-  function pick(G: Match, u: Unit) {
+  function garrisonInRange(G: Match, u: Unit) {
+    const inRange = G.garrisons.filter(
+      (garrison) =>
+        garrison.s !== u.s && garrison.hp > 0 && D(u, garrison) < U[u.k].rng && los(G, u, garrison),
+    );
+    return inRange.find(({ id }) => id === u.focus) ?? inRange[0] ?? null;
+  }
+  function pick(G: Match, u: Unit): Target | null {
+    const garrison = u.k === 'tank' ? garrisonInRange(G, u) : null;
+    if (garrison && garrison.id === u.focus) return garrison;
+    return pickMoving(G, u) ?? garrison;
+  }
+  function pickMoving(G: Match, u: Unit) {
     const S = U[u.k];
     const f = u.focus && target(G, u.focus);
-    let best: Target | null = null;
+    let best: Mover | null = null;
     let m = 1e9;
     for (const e of targets(G)) {
       if (e.s === u.s || !e.vis || e.hp <= 0) continue;
@@ -1184,6 +1315,11 @@ const Sim = (() => {
     u.rp = (u.rp || 0) - dt;
     return u.rp <= 0;
   };
+  const RAZING_METRES = 2.5;
+  function infantryReach({ k }: Target) {
+    if (k === 'garrison') return RAZING_METRES;
+    return k === 'inf' || k === 'truck' ? 13 : 8;
+  }
   function unit(G: Match, u: Unit, dt: number, tk: number) {
     const S = U[u.k];
     const battlefield = fieldOf(G);
@@ -1224,16 +1360,16 @@ const Sim = (() => {
     } else if (u.focus && repathDue(u, dt)) {
       u.rp = 0.6;
       const e = target(G, u.focus)!;
-      const infantryReach = e.k === 'inf' || e.k === 'truck' ? 13 : 8;
-      const near = u.k === 'inf' ? infantryReach : S.rng * 0.8;
-      const seen = e.vis && D(u, e) < near && los(G, u, e);
+      const near = u.k === 'inf' ? infantryReach(e) : S.rng * 0.8;
+      const isVisible = e.k === 'garrison' || e.vis;
+      const seen = isVisible && D(u, e) < near && los(G, u, e);
       if (seen) {
         if (u.st === 'move') {
           u.st = 'idle';
           u.path = [];
           u.goal = -1;
         }
-      } else if (!(u.k === 'mg' && u.set > 0 && e.vis && D(u, e) < S.rng && los(G, u, e))) {
+      } else if (!(u.k === 'mg' && u.set > 0 && isVisible && D(u, e) < S.rng && los(G, u, e))) {
         u.path = path(battlefield, u.k, u.x, u.z, e.x, e.z);
         u.st = 'move';
         u.cov = -1;
@@ -1405,7 +1541,7 @@ const Sim = (() => {
       const q = wrap(w - u.ta);
       u.ta = wrap(u.ta + clamp(q, -2.2 * dt, 2.2 * dt));
       if (!e || Math.abs(wrap(w - u.ta)) > 0.15) return;
-      if (u.cx <= 0 && e.k !== 'tank' && D(u, e) < 17) {
+      if (u.cx <= 0 && e.k !== 'tank' && e.k !== 'garrison' && D(u, e) < 17) {
         u.cx = 0.25;
         shot(G, u, e, 'mg');
         hurtTarget(G, e, 1.3, u, 3);
@@ -1417,6 +1553,9 @@ const Sim = (() => {
           const h = armor(e, u);
           hurt(G, e, C.shell.tank[h], u);
           G.ev.push({ k: 'boom', x: e.x, z: e.z, r: 1.6, hit: h });
+        } else if (e.k === 'garrison') {
+          e.hp -= C.shell.dmg;
+          blast(G, u.s, e.x, e.z, C.shell.r, C.shell.dmg, 28, 40, 0.7);
         } else {
           const miss = rnd(G) > (moving ? 0.5 : 0.78) ? 2 + rnd(G) * 2 : 0;
           const a = rnd(G) * 6.28;
@@ -1604,7 +1743,12 @@ const Sim = (() => {
     recallTruck,
     isOnTheRoad,
     crateIn,
+    garrisonIn,
     isSupplied,
+    buildBlock,
+    workOn,
+    workersAt,
+    canRaze,
     target,
     newGame,
     step,

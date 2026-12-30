@@ -29,6 +29,7 @@ Internet hanya dipakai untuk memuat font.
 | Mundur | Tombol **Mundur** | `R` |
 | Kirim atau alihkan truk | Ketuk sektormu di peta, lalu **Truk** | Klik sektornya, lalu **Truk**. Atau `T` untuk sektormu yang terdekat, lalu `T` lagi |
 | Tarik truk | Ketuk satu sektor di peta, lalu **Tarik** | `Y` |
+| Bangun garnisun | Pilih infanteri, lalu ketuk petinya. Atau ketuk sektornya di peta, lalu **Bangun** | Pilih infanteri, lalu klik kanan petinya. Atau `V` untuk infanteri terdekat |
 | Simpan grup | – | `Shift`+`1`–`8` atau `Ctrl`+`1`–`8` |
 | Pilih grup | – | `1`–`8`, tekan lagi untuk melihatnya |
 | Kamera | Geser, cubit | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll |
@@ -77,7 +78,9 @@ Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
 - **Tank:** pelat belakangnya paling tipis. Tank tidak bisa merebut titik.
 - **Mundur:** regu lari ke markas dan pulih di sana.
 - **Truk pasokan:** truk mengantar satu peti ke satu sektormu, lalu pulang. Selama petinya masih ada, truk menunggu di markas. Truk bukan regu, jadi tidak memakan tempat. Kalau hancur, penggantinya siap 45 detik kemudian. Kalau sektor tujuannya jatuh di tengah jalan, truk berbalik.
-- **Peti:** peti ikut pemilik sektornya. Infanteri yang berdiri di samping peti musuh menjarahnya dalam 6 detik dan mendapat 60 pasokan. Kalau kedua pihak ada di sana, tidak ada yang bisa menjarah.
+- **Peti:** peti ikut pemilik sektornya. Infanteri yang berdiri di samping peti musuh menjarahnya dalam 6 detik dan mendapat 60 pasokan. Kalau kedua pihak ada di sana, tidak ada yang bisa menjarah atau membangun.
+- **Garnisun:** infanteri yang berdiri di samping peti di sektormu membangun garnisun dalam 10 detik. Pekerjaan berhenti kalau mereka pergi, lalu lanjut saat ada yang kembali. Satu sektor hanya bisa punya satu garnisun, dan selama garnisunnya berdiri, truk menunggu di markas.
+- **Garnisun terkunci dan hancur:** garnisun terkunci selama ada musuh dalam jarak 15 meter. Garnisun hancur kalau infanteri musuh sendirian di sana selama 8 detik, kalau ditembak tank, atau kalau sektornya jatuh. Untuk saat ini garnisun belum mendatangkan regu.
 
 ## Kembangkan
 
@@ -114,6 +117,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/soldier.ts` | Pose tiap tentara: langkah, bidik, tiarap, lempar granat, jatuh |
 | `src/game/tank.ts` | Gerak tank: suspensi, track, roda, hentakan meriam, bangkai |
 | `src/game/supplyModels.ts` | Model truk dan peti untuk tiap tim |
+| `src/game/garrison.ts` | Garnisun, benderanya, dan puingnya |
 | `src/game/truck.ts` | Gerak truk, roda, peti, dan bangkainya |
 | `src/game/fx.ts` | Ledakan, asap, dan formasi regu |
 | `src/game/camera.ts` | Kamera dan bayangan |
@@ -145,7 +149,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
 - `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
-  Baris *my truck* dan *both trucks* mengirim truk ke sektor terdepan.
+  Baris *my truck* dan *both trucks* mengirim truk ke sektor terdepan. Baris *both build* juga menyuruh infanteri membangun garnisun dari petinya.
 
 ## Uji visual
 

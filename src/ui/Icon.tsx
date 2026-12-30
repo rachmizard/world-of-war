@@ -14,7 +14,9 @@ type Glyph =
   | 'i-snd'
   | 'i-mute'
   | 'i-check'
-  | 'i-house';
+  | 'i-house'
+  | 'i-lock'
+  | 'garrison-locked';
 function Icon({ k, className = 'size-[26px]' }: { k: MessageIcon | Glyph; className?: string }) {
   return (
     <svg className={`flex-none fill-current ${className}`} aria-hidden="true">

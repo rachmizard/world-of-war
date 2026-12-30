@@ -3,6 +3,7 @@ import { FRAME, open, run, snap } from './harness.ts';
 
 const VERSION_WITHOUT_FRONT_HISTORY = 5;
 const VERSION_WITHOUT_TRUCKS = 6;
+const VERSION_WITHOUT_GARRISONS = 7;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
@@ -151,7 +152,7 @@ test('a finished match leaves no save', async ({ page }) => {
   await expect(page.locator('#continue')).toHaveCount(0);
 });
 
-for (const v of [VERSION_WITHOUT_FRONT_HISTORY, VERSION_WITHOUT_TRUCKS])
+for (const v of [VERSION_WITHOUT_FRONT_HISTORY, VERSION_WITHOUT_TRUCKS, VERSION_WITHOUT_GARRISONS])
   test(`a save from version ${v} is dropped with a message`, async ({ page }) => {
     const errors = await startMatch(page);
     await page.click('#pause');

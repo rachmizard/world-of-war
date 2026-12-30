@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFG as C, Sim, type Kind, type Match, type Side } from '../../src/sim.ts';
+import { CFG as C } from '../../src/sim.ts';
 import {
   FRAME,
   depotOf,
@@ -12,6 +12,15 @@ import {
   snap,
   takeBluff,
 } from './harness.ts';
+import {
+  battleCentre,
+  messages,
+  place,
+  quietMatch,
+  sector,
+  start,
+  wordsOnBattlefield,
+} from './match.ts';
 
 const BEACH = 0;
 const SEA_WALL = 1;
@@ -19,55 +28,14 @@ const VILLAGE = 3;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
-function quietMatch() {
-  const G = Sim.newGame(5, 'easy', 1);
-  G.units = [];
-  return G;
-}
-function place(G: Match, side: Side, kind: Kind, x: number, z: number) {
-  Sim.spawn(G, side, kind);
-  const squad = G.units.at(-1)!;
-  Object.assign(squad, { x, z, px: x, pz: z });
-  return squad.id;
-}
-async function start(page: Page, G: Match, x = 0, z = 60, h = 40) {
-  const errors = await open(page, 'low', { G, cam: { x, z, h } });
-  await page.locator('#b1').click();
-  await run(page, 2);
-  return errors;
-}
-const sector = (page: Page, i: number) => page.locator(`[data-sector="${i}"]`);
 const send = (page: Page) => page.locator('#truck-send');
 const recall = (page: Page) => page.locator('#truck-recall');
-const messages = (page: Page) => page.locator('#msg');
 const truck = async (page: Page) => (await snap(page)).G.trucks[0];
-const battleCentre = (page: Page) =>
-  page.evaluate(() => {
-    const isWide = matchMedia('(min-width: 1200px)').matches;
-    const rail = document.getElementById('rail')!.getBoundingClientRect();
-    const dock = document.getElementById('dock')!.getBoundingClientRect();
-    const canvas = document.getElementById('ov') as HTMLCanvasElement;
-    return { x: rail.left / 2, y: (isWide ? dock.top : canvas.clientHeight) / 2 };
-  });
-const wordsOnBattlefield = (page: Page) =>
-  page.evaluate(async () => {
-    const words: string[] = [];
-    const P = CanvasRenderingContext2D.prototype;
-    const { fillText } = P;
-    P.fillText = function record(text, ...rest) {
-      words.push(text);
-      fillText.call(this, text, ...rest);
-    };
-    await window.rig.run(1, 47);
-    P.fillText = fillText;
-    return words;
-  });
-
 test('mouse sends, redirects and recalls the truck', async ({ page }) => {
   const errors = await start(page, quietMatch());
   await expect(page.locator('#supply')).toHaveCount(0);
   await sector(page, SEA_WALL).click();
-  await expect(send(page)).toContainText('Kirim ke sini');
+  await expect(send(page)).toContainText('Kirim');
   await send(page).click();
   await expect(messages(page)).toContainText('Truk menuju Tembok laut');
   await expect(page.locator('#supply')).toHaveCount(0);
@@ -76,7 +44,7 @@ test('mouse sends, redirects and recalls the truck', async ({ page }) => {
   expect(await truck(page)).toMatchObject({ st: 'out', sector: SEA_WALL, loaded: true });
 
   await sector(page, BEACH).click();
-  await expect(send(page)).toContainText('Alihkan ke sini');
+  await expect(send(page)).toContainText('Alihkan');
   await send(page).click();
   expect(await truck(page)).toMatchObject({ st: 'out', sector: BEACH });
 
@@ -111,7 +79,7 @@ test('a refusal gives the reason and the way out', async ({ page }) => {
   await start(page, quietMatch());
   await sector(page, VILLAGE).click();
   await expect(send(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(send(page)).toContainText('Bukan sektormu');
+  await expect(send(page)).toContainText('Rebut dulu');
   await send(page).click({ force: true });
   await expect(messages(page)).toContainText('Truk hanya melayani sektormu. Rebut dulu Tebing.');
   expect(await truck(page)).toMatchObject({ st: 'home', sector: -1 });
@@ -132,7 +100,7 @@ test('the truck delivers a crate, returns and waits while the crate stands', asy
   await expect(sector(page, BEACH)).toHaveAttribute('aria-label', /ada petimu, tujuan truk/);
   await sector(page, BEACH).click();
   await expect(send(page)).toContainText('Menunggu');
-  await expect(page.locator('#supply')).toContainText('Peti ada, truk menunggu');
+  await expect(page.locator('#supply')).toContainText('Peti siap jadi garnisun');
 });
 
 test('a truck lost to the enemy counts down and comes back', async ({ page }) => {
@@ -212,7 +180,7 @@ test('infantry loots an enemy crate by order, and not while it is contested', as
   await run(page, 4);
   expect(await wordsOnBattlefield(page)).toContain('Diperebutkan. Usir musuh dulu');
   await sector(page, VILLAGE).click();
-  await expect(page.locator('#supply')).toContainText('Peti sedang diperebutkan');
+  await expect(page.locator('#supply')).toContainText('Peti diperebutkan. Usir musuh');
 
   const cleared = (await snap(page)).G;
   cleared.units = cleared.units.filter(({ id }) => id !== enemy);
@@ -269,7 +237,7 @@ test('the supply orders fit a finger, cover nothing and leave the battle visible
         return { side: Math.min(w, h), isCut: key.scrollWidth > key.clientWidth };
       }),
     );
-    expect(keys, screen).toHaveLength(3);
+    expect(keys, screen).toHaveLength(4);
     for (const { side, isCut } of keys) {
       expect(side, screen).toBeGreaterThanOrEqual(SMALLEST_TOUCH_TARGET);
       expect(isCut, screen).toBe(false);

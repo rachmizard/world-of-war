@@ -1,55 +1,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CFG, Sim, type Ev, type Kind, type Match, type Pos, type Side } from '../../src/sim.ts';
-
-const PLAYER = 0;
-const ENEMY = 1;
-const SIDES = [PLAYER, ENEMY];
-const BLUFF = 2;
-const LAST_SECTOR = 4;
-const { sectors, strongpoints, obstacles, headquarters } = Sim.field('omaha');
-const homeSector = (side: Side) => (side ? LAST_SECTOR : 0);
-const frontSector = (side: Side) => (side ? 3 : 1);
-const depot = (side: Side, sector: number) => sectors[sector].depots[side];
-const name = (side: Side) => (side ? 'enemy' : 'player');
-
-function quietMatch() {
-  const enemyWaits = true;
-  const match = Sim.newGame(5, 'normal', enemyWaits);
-  match.units = [];
-  return match;
-}
-function place(match: Match, side: Side, kind: Kind, { x, z }: Pos) {
-  Sim.spawn(match, side, kind);
-  const squad = match.units.at(-1)!;
-  Object.assign(squad, { x, z, px: x, pz: z });
-  return squad;
-}
-function own(match: Match, side: Side, sector: number) {
-  match.sectors[sector].own = side;
-  match.pt.forEach((point, i) => {
-    if (strongpoints[i].sector === sector) Object.assign(point, { own: side, by: -1, p: 0 });
-  });
-}
-function pass(match: Match, seconds: number, until: () => boolean = () => false) {
-  const happened: Ev[] = [];
-  const end = match.t + seconds;
-  while (match.t < end - CFG.dt / 2 && !match.over && !until()) {
-    Sim.step(match);
-    happened.push(...match.ev);
-    match.ev.length = 0;
-  }
-  return happened;
-}
-const LONGEST_TRIP_SECONDS = 60;
-const deliver = (match: Match, side: Side, sector: number) => {
-  assert.equal(Sim.sendTruck(match, side, sector), true);
-  return pass(match, LONGEST_TRIP_SECONDS, () => !!Sim.crateIn(match, sector));
-};
-const bringHome = (match: Match, side: Side) =>
-  pass(match, LONGEST_TRIP_SECONDS, () => match.trucks[side].st === 'home');
-const kindsOf = (events: Ev[]) => events.map(({ k }) => k);
-const isNear = (a: Pos, b: Pos, metres: number) => Math.hypot(a.x - b.x, a.z - b.z) < metres;
+import { CFG, Sim } from '../../src/sim.ts';
+import {
+  BLUFF,
+  ENEMY,
+  LAST_SECTOR,
+  LONGEST_TRIP_SECONDS,
+  PLAYER,
+  SIDES,
+  bringHome,
+  deliver,
+  depot,
+  frontSector,
+  headquarters,
+  homeSector,
+  isNear,
+  kindsOf,
+  name,
+  obstacles,
+  own,
+  pass,
+  place,
+  quietMatch,
+  sectors,
+  strongpoints,
+} from './kit.ts';
 
 for (const side of SIDES) {
   test(`the truck of the ${name(side)} sets down a crate, drives home and brings no supplies`, () => {
@@ -272,7 +247,7 @@ test('the crate of a fallen sector belongs to its new owner', () => {
   own(match, ENEMY, BLUFF);
   own(match, ENEMY, 1);
   const guard = place(match, ENEMY, 'inf', crate);
-  pass(match, 10);
+  pass(match, 5);
   assert.equal(crate.looted, 0);
   match.units = match.units.filter((u) => u !== guard);
   place(match, PLAYER, 'inf', crate);

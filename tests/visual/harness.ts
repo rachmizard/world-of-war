@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { Sim, type Kind, type Match, type Side } from '../../src/sim.ts';
+import { CFG, Sim, type Garrison, type Kind, type Match, type Side } from '../../src/sim.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
 export interface Cam {
@@ -98,7 +98,24 @@ const nextToTheFront = (G: Match, side: Side) => {
 export function putCrate(G: Match, sector: number) {
   const { own } = G.sectors[sector];
   const [x, z] = depotOf(G, sector, own);
-  G.crates.push({ id: G.ids++, sector, x, z, looted: 0, con: false });
+  G.crates.push({ id: G.ids++, sector, x, z, looted: 0, built: 0, con: false });
+}
+export function putGarrison(G: Match, sector: number, change: Partial<Garrison> = {}) {
+  const { own: s } = G.sectors[sector];
+  const [x, z] = depotOf(G, sector, s);
+  G.garrisons.push({
+    k: 'garrison',
+    id: G.ids++,
+    s,
+    sector,
+    x,
+    z,
+    hp: CFG.garrison.hp,
+    razed: 0,
+    isLocked: false,
+    isDefended: false,
+    ...change,
+  });
 }
 export function depotOf(G: Match, sector: number, side: Side) {
   const { x, z } = Sim.field(G.map).sectors[sector].depots[side];

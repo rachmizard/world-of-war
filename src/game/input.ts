@@ -6,12 +6,14 @@ import { float, view, vis } from './fx.ts';
 import { truckViews } from './truck.ts';
 import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
 import type { GroundSpot } from './camera.ts';
-import { crateBadges, keyTargets, markers } from './overlay.ts';
+import { supplyBadges, keyTargets, markers } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
   aimGren,
   back,
+  buildGarrison,
+  buildNearestGarrison,
   hud,
   lastAlert,
   openNearestSupply,
@@ -39,6 +41,18 @@ function enemyTruckUnder(x: number, y: number) {
   const toPlate = truckView.sx === undefined ? Infinity : hyp(truckView.sx - x, truckView.sy! - y);
   return Math.min(toBody, toPlate) < REACH_PIXELS ? app.G.trucks[1] : null;
 }
+const BADGE_REACH_PIXELS = 20;
+function isOnBadge(id: number, x: number, y: number) {
+  const at = supplyBadges.get(id);
+  return !!at && hyp(at[0] - x, at[1] - y) < BADGE_REACH_PIXELS;
+}
+function enemyGarrisonUnder(x: number, y: number) {
+  const garrison = app.G.garrisons.find((o) => {
+    const [bodyX, bodyY] = scr(o.x, 1, o.z);
+    return o.s && (isOnBadge(o.id, x, y) || hyp(bodyX - x, bodyY - y) < BADGE_REACH_PIXELS);
+  });
+  return garrison ?? null;
+}
 function under(x: number, y: number): Target | null {
   let hit: Unit | null = null;
   let m = REACH_PIXELS;
@@ -55,22 +69,18 @@ function under(x: number, y: number): Target | null {
       hit = u;
     }
   }
-  return hit ?? enemyTruckUnder(x, y);
+  return hit ?? enemyTruckUnder(x, y) ?? enemyGarrisonUnder(x, y);
 }
-const BADGE_REACH_PIXELS = 20;
-const enemyCrateAt = (x: number, y: number) =>
-  app.G.crates.find(({ id, sector }) => {
-    const at = crateBadges.get(id);
-    if (!at || app.G.sectors[sector].own === 0) return false;
-    return hyp(at[0] - x, at[1] - y) < BADGE_REACH_PIXELS;
-  });
-const isMine = (hit: Target | null): hit is Unit => !!hit && hit.k !== 'truck' && !hit.s;
+const crateUnder = (x: number, y: number) => app.G.crates.find(({ id }) => isOnBadge(id, x, y));
+const isMine = (hit: Target | null): hit is Unit =>
+  !!hit && hit.k !== 'truck' && hit.k !== 'garrison' && !hit.s;
 function aimAt(x: number, y: number) {
   const i = markers.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
   if (i >= 0) return { p: field.strongpoints[i] as Pos, hit: null };
-  const crate = enemyCrateAt(x, y);
-  if (crate) return { p: crate as Pos, hit: null };
-  return { p: ground(x, y), hit: under(x, y) };
+  const hit = under(x, y);
+  const crate = crateUnder(x, y);
+  if (crate && !isMine(hit)) return { p: crate as Pos, hit: null };
+  return { p: ground(x, y), hit };
 }
 // A double click selects every squad of that kind
 function choose(u: Unit) {
@@ -298,9 +308,14 @@ function chooseSupplyByKey() {
   openNearestSupply();
   setTimeout(() => document.getElementById('truck-send')?.focus());
 }
+function buildByKey() {
+  if (app.supplySector >= 0) buildGarrison(app.supplySector);
+  else buildNearestGarrison();
+}
 const KEY: Record<string, () => void> = {
   t: chooseSupplyByKey,
   y: recallTruck,
+  v: buildByKey,
   e: aimGo,
   f: stop,
   g: aimGren,

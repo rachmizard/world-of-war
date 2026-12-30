@@ -2383,6 +2383,8 @@ const supplyKits = (t: Team) =>
     teamsOf(t).map((team, side) => ({
       truck: merge(supplyParts.truck(team, side, LOOK[team]), { ao: 0.7 }),
       crate: merge(supplyParts.crate(team, side, LOOK[team]), { ao: 0.4 }),
+      garrison: merge(supplyParts.garrison(team, side, LOOK[team]), { ao: 0.6 }),
+      flag: merge(supplyParts.flag(team, side)),
     })),
   );
 let worn = app.team;
@@ -2415,6 +2417,9 @@ const TRUCKS_AND_WRECKS = 4;
 const MOST_WHEELS = 6;
 const truckI = SUPPLY_KIT.map(({ truck }) => inst(truck, VT, TRUCKS_AND_WRECKS));
 const crateI = SUPPLY_KIT.map(({ crate }) => inst(crate, VS, field.sectors.length + 1));
+const MOST_GARRISONS_AND_RUBBLE = field.sectors.length * 2;
+const garrisonI = SUPPLY_KIT.map(({ garrison }) => inst(garrison, VS, MOST_GARRISONS_AND_RUBBLE));
+const garrisonFlagI = SUPPLY_KIT.map(({ flag }) => inst(flag, VS, field.sectors.length));
 const truckWheelI = inst(
   withSupplySeed(() => merge(supplyParts.wheel())),
   VS,
@@ -2430,7 +2435,9 @@ function dress(t: Team) {
     m.geometry.dispose();
     m.geometry = g;
   };
-  supplyKits(t).forEach(({ truck, crate }, side) => {
+  supplyKits(t).forEach(({ truck, crate, garrison, flag }, side) => {
+    swap(garrisonI[side], garrison);
+    swap(garrisonFlagI[side], flag);
     swap(truckI[side], truck);
     swap(crateI[side], crate);
   });
@@ -2548,6 +2555,8 @@ export {
   TRUCKS_AND_WRECKS,
   truckI,
   crateI,
+  garrisonI,
+  garrisonFlagI,
   truckWheelI,
   teamsOf,
   trackPath,
