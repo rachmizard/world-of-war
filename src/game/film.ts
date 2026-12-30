@@ -3,6 +3,7 @@ import type { Kind, Match, XZ } from '../sim.ts';
 import { calm, cam, cam3, clamp, field, lerp } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Screen, Team } from './state.ts';
+import { riseAt } from './world.ts';
 import { film, size, vh, vw } from './camera.ts';
 import type { Shot } from './camera.ts';
 
@@ -172,9 +173,10 @@ function direct(dt: number, now: number) {
   const sway = calm.matches ? 0 : 1;
   const swayX = (Math.sin(now / 3100) * 0.2 + parallax.x * 0.55) * sway;
   const swayY = (Math.sin(now / 4300) * 0.07 - parallax.y * 0.22) * sway;
+  const stageHeight = riseAt(southEdge);
   film.shot = {
-    eye: [eye[0] + swayX, eye[1] + swayY, eye[2]],
-    target,
+    eye: [eye[0] + swayX, stageHeight + eye[1] + swayY, eye[2]],
+    target: [target[0], stageHeight + target[1], target[2]],
     fov: fitFov(fov),
     shift: vw < vh ? [0, raised] : SUBJECT_BESIDE_PANEL,
     reach: SHADOW_REACH,
