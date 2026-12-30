@@ -15,7 +15,7 @@ import {
   waterMat,
 } from './materials.ts';
 import { inland } from './scenery/inland.ts';
-import { shore } from './scenery/shore.ts';
+import { DECK_HEIGHT, landingSite, shingleBankHeight, shore, shoreModel } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
 const { width, depth, halfWidth, halfDepth } = field;
@@ -93,7 +93,7 @@ function height(x: number, z: number) {
           ? -d * (1 - q * q) * (1 - 0.25 * q) + 0.14 * q * q * Math.min(1, r * 0.7)
           : 0.14 * Math.min(1, r * 0.7) * (1 - (q - 1) / 0.7);
   }
-  return h + hill(x, z);
+  return h + hill(x, z) + shingleBankHeight(z);
 }
 const HX = groundReach.x * 4 + 1;
 const HZ = groundReach.z * 4 + 1;
@@ -1069,7 +1069,7 @@ const M: Record<string, () => Part[]> = {
     return o;
   },
 };
-const sceneryKit = { P, at, box, cyl, rock, hAt, rr };
+const sceneryKit = { P, at, on, box, rbox, prof, cyl, rock, hAt, rr };
 const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000 };
 type SceneryKit = typeof sceneryKit;
 const burningBunkers = [
@@ -1080,11 +1080,12 @@ const ALLOBJ: Part[] = [];
 {
   const all = ALLOBJ;
   const G0 = (x: number, z: number) => hAt(x, z);
+  const modelAt = (kind: string, z: number) => shoreModel(sceneryKit, kind, z) ?? M[kind]();
   field.obstacles.forEach((o) =>
-    all.push(...at(M[o.k](), o.x, G0(o.x, o.z) - 0.03, o.z, o.z < 0 ? Math.PI : 0)),
+    all.push(...at(modelAt(o.k, o.z), o.x, G0(o.x, o.z) - 0.03, o.z, o.z < 0 ? Math.PI : 0)),
   );
   field.cover.forEach(([x, z, a, k]) => {
-    const m = M[k]();
+    const m = modelAt(k, z);
     const c = Math.cos(a);
     const s = Math.sin(a);
     m.forEach((p) => {
@@ -1170,8 +1171,8 @@ const ALLOBJ: Part[] = [];
       );
   for (const sd of [-1, 1])
     ship.push(...on(star(0.62), sd * 2.84, 1.6, 4.3, 0, (sd * Math.PI) / 2));
-  all.push(...at(ship, -9, -0.42, southHq.z + 4.4, 0.12));
-  // tents and crates
+  all.push(...at(ship, landingSite.craft.x, -0.42, landingSite.craft.z, 0.12));
+  const { pontoon } = landingSite;
   const tent = new T.BufferGeometry();
   const tv: number[] = [];
   {
@@ -1222,14 +1223,14 @@ const ALLOBJ: Part[] = [];
         P(cyl(0.05, 0.05, 2.6, 6), '#5a4128', 'wood', 0, 1.25, 2.72),
         P(cyl(0.05, 0.05, 2.6, 6), '#5a4128', 'wood', 0, 1.25, -2.72),
       ],
-      9,
-      G0(9, southHq.z - 0.6),
-      southHq.z - 0.6,
+      landingSite.tent.x,
+      G0(landingSite.tent.x, landingSite.tent.z),
+      landingSite.tent.z,
       0.3,
     ),
-    ...crate(4.2, G0(4.2, southHq.z + 1.6), southHq.z + 1.6, 1.1, 0.2),
-    ...crate(5.6, G0(5.6, southHq.z + 1.9), southHq.z + 1.9, 1, 0.6),
-    ...crate(4.8, G0(4.8, southHq.z + 1.7) + 0.86, southHq.z + 1.7, 0.85, 0.9),
+    ...crate(pontoon.x - 1.4, DECK_HEIGHT, pontoon.z - 1.9, 1.1, 0.2),
+    ...crate(pontoon.x, DECK_HEIGHT, pontoon.z - 1.6, 1, 0.6),
+    ...crate(pontoon.x - 0.8, DECK_HEIGHT + 0.86, pontoon.z - 1.8, 0.85, 0.9),
   );
   for (let i = 0; i < 4; i++)
     all.push(
@@ -1239,9 +1240,9 @@ const ALLOBJ: Part[] = [];
           P(new T.TorusGeometry(0.365, 0.025, 5, 16), '#444', 'steel', 0, 0.32, 0, 1.571, 0, 0),
           P(new T.TorusGeometry(0.365, 0.025, 5, 16), '#444', 'steel', 0, 0.64, 0, 1.571, 0, 0),
         ],
-        6.6 + (i % 2) * 0.8,
-        G0(7, southHq.z - 5),
-        southHq.z - 5.4 + (i > 1 ? 0.8 : 0),
+        pontoon.x + 1 + (i % 2) * 0.8,
+        DECK_HEIGHT,
+        pontoon.z + 0.6 + (i > 1 ? 0.8 : 0),
         i,
       ),
     );

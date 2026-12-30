@@ -1,39 +1,39 @@
 {
- "machine": "2 CPU, SwiftShader (no GPU), 640x360",
+ "machine": "4 CPU, SwiftShader (no GPU), 640x360",
  "low": {
   "quiet": {
    "drawCalls": 218,
-   "triangles": 827687,
-   "msPerFrame": 609
+   "triangles": 810043,
+   "msPerFrame": 1816
   },
   "firefight": {
    "drawCalls": 263,
-   "triangles": 959790,
-   "msPerFrame": 548
+   "triangles": 942146,
+   "msPerFrame": 1412
   }
  },
  "mid": {
   "quiet": {
    "drawCalls": 261,
-   "triangles": 1028466,
-   "msPerFrame": 853
+   "triangles": 1009810,
+   "msPerFrame": 1926
   },
   "firefight": {
    "drawCalls": 317,
-   "triangles": 1193524,
-   "msPerFrame": 772
+   "triangles": 1174868,
+   "msPerFrame": 3033
   }
  },
  "high": {
   "quiet": {
    "drawCalls": 299,
-   "triangles": 1894898,
-   "msPerFrame": 2414
+   "triangles": 1861890,
+   "msPerFrame": 11908
   },
   "firefight": {
    "drawCalls": 366,
-   "triangles": 2140787,
-   "msPerFrame": 2427
+   "triangles": 2107779,
+   "msPerFrame": 7000
   }
  }
 }
