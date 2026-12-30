@@ -405,28 +405,34 @@ function groundMat() {
   m.defines.RIM = '.02';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, UU);
-    s.vertexShader = `varying vec3 vWP;varying mat3 vNM;\n${s.vertexShader.replace(
+    s.vertexShader = `attribute vec4 land;varying vec4 vLand;varying vec3 vWP;varying mat3 vNM;\n${s.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;',
+      '#include <begin_vertex>\nvWP=position;vNM=normalMatrix;vLand=land;',
     )}`;
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>\n${
           FRAG0
-        }${PEBBLES}varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;`,
+        }${PEBBLES}varying vec4 vLand;varying mat3 vNM;uniform sampler2D uMask,uStamp;uniform float uTurn;`,
       )
       .replace(
         '#include <color_fragment>',
         `
       // p is the place in the scenery, which is turned around for Germany. Stamps stay in the world
       vec2 sp=vWP.xz,p=sp*uTurn;vec4 mk=texture2D(uMask,vec2((p.x+${glslFloat(groundReach.x)})/${glslFloat(2 * groundReach.x)},(${glslFloat(groundReach.z)}-p.y)/${glslFloat(2 * groundReach.z)}));vec4 st=vec4(0.);if(abs(sp.x)<${glslFloat(halfWidth)}&&abs(sp.y)<${glslFloat(halfDepth)})st=texture2D(uStamp,vec2((sp.x+${glslFloat(halfWidth)})/${glslFloat(width)},(${glslFloat(halfDepth)}-sp.y)/${glslFloat(depth)}));
-      vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
+      vec4 dg=texture(uDet,vec3(p*.42,0.)),dd=texture(uDet,vec3(p*.3,vLand.y>.5?3.:1.)),ds=texture(uDet,vec3(p*.2,2.)),d2=texture(uDet,vec3(p*.071+.3,1.));
       float n1=fb(p*.085),n2=fb(p*.37+9.),wd=vWP.y-(${WY.toFixed(2)});
       float sd=sst(${glslFloat(sandEdge - 2)},${glslFloat(sandEdge + 2)},p.y+(n2-.5)*4.+(ds.a-.5)*2.);
       float rd=sst(.34,.62,mk.r*(.72+.5*n2)+(dd.a-dg.a)*.24+sst(.66,.8,n1)*.35);
       vec3 gr=mix(vec3(.052,.088,.024),vec3(.125,.165,.048),n1);gr=mix(gr,vec3(.20,.19,.085),sst(.52,.8,n2)*.6);gr*=mix(.45,1.35,dg.a);
       vec3 di=mix(vec3(.150,.092,.045),vec3(.330,.225,.125),d2.a*.5+n2*.5)*mix(.5,1.3,dd.a);
+      float turf=sst(.3,.7,vLand.x+(n2-.5)*.5),paved=sst(.4,.6,vLand.y),wheat=sst(.3,.6,vLand.z+(n2-.5)*.3),furrows=sst(.3,.6,vLand.w+(n2-.5)*.3);
+      gr=mix(gr,mix(vec3(.105,.112,.040),vec3(.265,.215,.095),n1*.55+n2*.45)*mix(.55,1.3,dg.a),turf);
+      gr=mix(gr,vec3(.46,.315,.095)*(.82+.18*sin(p.x*4.2))*mix(.7,1.2,dg.a),wheat);
+      gr=mix(gr,vec3(.175,.108,.060)*(.68+.32*sin(p.x*5.2))*mix(.6,1.25,dg.a),furrows);
+      di=mix(di,vec3(.43,.335,.205)*mix(.55,1.25,dd.a),turf*.8);
+      di=mix(di,vec3(.235,.225,.21)*mix(.35,1.35,dd.a)*(.8+.4*n2),paved);
       vec3 sn=mix(vec3(.40,.33,.23),vec3(.54,.46,.33),n2)*mix(.75,1.12,ds.a);
       diffuseColor.rgb=mix(mix(gr,di,rd),sn,sd);vec4 dt=mix(mix(dg,dd,rd),ds,sd);
       float cr=sst(.15,.7,mk.g+(dd.a-.5)*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.056,.032)*mix(.6,1.5,dd.a),cr*.85);dt=mix(dt,dd,cr);

@@ -32,16 +32,15 @@ export interface BattleMap {
 
 const negate = (value: number) => (value === 0 ? 0 : -value);
 const mirrored = ({ x, z }: Pos): Pos => ({ x: negate(x), z: negate(z) });
-const NORTHERN_KIND: Record<string, string> = { house: 'oiltank', oiltank: 'house' };
-const withMirroredObstacles = (southernHalf: Obstacle[]) =>
-  southernHalf.flatMap((obstacle) => [
+const withMirroredObstacles = ({ obstacles, northernKind }: SectorLayout) =>
+  obstacles.flatMap((obstacle) => [
     obstacle,
-    { ...obstacle, ...mirrored(obstacle), k: NORTHERN_KIND[obstacle.k] ?? obstacle.k },
+    { ...obstacle, ...mirrored(obstacle), k: northernKind[obstacle.k] ?? obstacle.k },
   ]);
-const withMirroredCover = (southernHalf: Cover[]) =>
-  southernHalf.flatMap((cover): Cover[] => {
-    const [x, z, wallAngle, kind] = cover;
-    return [cover, [negate(x), negate(z), wallAngle, kind]];
+const withMirroredCover = ({ cover, northernKind }: SectorLayout) =>
+  cover.flatMap((southern): Cover[] => {
+    const [x, z, wallAngle, kind] = southern;
+    return [southern, [negate(x), negate(z), wallAngle, northernKind[kind] ?? kind]];
   });
 
 const withMirroredSectors = (southernSectors: Sector[], middle: Sector) => [
@@ -60,6 +59,7 @@ interface SectorLayout {
   sector: Sector;
   obstacles: Obstacle[];
   cover: Cover[];
+  northernKind: Record<string, string>;
 }
 const beachAndInlandRoad: SectorLayout = {
   sector: {
@@ -85,6 +85,7 @@ const beachAndInlandRoad: SectorLayout = {
     [23, 69, 0, 'wall'],
     [-6, 68, 0, 'wall'],
   ],
+  northernKind: { rock: 'haystack', wall: 'hedgebank' },
 };
 const seaWallAndVillage: SectorLayout = {
   sector: {
@@ -113,6 +114,7 @@ const seaWallAndVillage: SectorLayout = {
     [-3, 23, 0, 'sandbags'],
     [9, 26, 0, 'sandbags'],
   ],
+  northernKind: { oiltank: 'house' },
 };
 const bluff: SectorLayout = {
   sector: {
@@ -125,24 +127,25 @@ const bluff: SectorLayout = {
     ],
   },
   obstacles: [
-    { k: 'house', x: -10.5, z: 14, w: 2.6, d: 2.2 },
-    { k: 'house', x: 11, z: 17, w: 2.4, d: 2.6 },
+    { k: 'casemate', x: -10.5, z: 14, w: 2.6, d: 2.2 },
+    { k: 'casemate', x: 11, z: 17, w: 2.4, d: 2.6 },
     { k: 'rock', x: -23.5, z: 13, w: 2.2, d: 1.8 },
     { k: 'rock', x: 24, z: 9, w: 1.8, d: 2.2 },
-    { k: 'derrick', x: -8.8, z: 3.4, w: 2.3, d: 2.3 },
+    { k: 'lookout', x: -8.8, z: 3.4, w: 2.3, d: 2.3 },
   ],
   cover: [
     [-18, 3.9, 0, 'sandbags'],
     [0, 3.9, 0, 'sandbags'],
     [18, 3.9, 0, 'sandbags'],
     [-12.6, -1.5, 1.571, 'sandbags'],
-    [-24.5, 4, 1.571, 'wall'],
-    [4.5, 11.5, 0, 'wall'],
-    [-3.5, 14, 0, 'wall'],
-    [-18, 17, 0, 'wall'],
-    [18, 14, 0, 'wall'],
-    [11.8, 6.5, 0.6, 'wall'],
+    [-24.5, 4, 1.571, 'trench'],
+    [4.5, 11.5, 0, 'trench'],
+    [-3.5, 14, 0, 'trench'],
+    [-18, 17, 0, 'trench'],
+    [18, 14, 0, 'trench'],
+    [11.8, 6.5, 0.6, 'trench'],
   ],
+  northernKind: {},
 };
 const southernLayouts = [beachAndInlandRoad, seaWallAndVillage, bluff];
 
@@ -155,8 +158,8 @@ const omaha: BattleMap = {
   ],
   sectors: withMirroredSectors([beachAndInlandRoad.sector, seaWallAndVillage.sector], bluff.sector),
   sectorNames: ['Pantai', 'Tembok laut', 'Tebing', 'Desa Vierville', 'Jalan pedalaman'],
-  obstacles: withMirroredObstacles(southernLayouts.flatMap(({ obstacles }) => obstacles)),
-  cover: withMirroredCover(southernLayouts.flatMap(({ cover }) => cover)),
+  obstacles: southernLayouts.flatMap(withMirroredObstacles),
+  cover: southernLayouts.flatMap(withMirroredCover),
   roads: [
     {
       relativeWidth: 1,

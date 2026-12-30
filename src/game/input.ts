@@ -3,7 +3,8 @@ import { C, cam, clamp, field, hyp } from './core.ts';
 import { app, ui } from './state.ts';
 import { tone, wake } from './audio.ts';
 import { float, view, vis } from './fx.ts';
-import { ground, look, ov, scr, vh, vw } from './camera.ts';
+import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
+import type { GroundSpot } from './camera.ts';
 import { keyTargets, markers } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
@@ -144,7 +145,7 @@ document.documentElement.addEventListener('pointerleave', still);
   const Q = new Map<number, [number, number]>();
   let mv = 0;
   let d0 = 0;
-  let g0: Pos | null = null;
+  let g0: GroundSpot | null = null;
   let btn = -1;
   let x0 = 0;
   let y0 = 0; // btn: mouse button held down, pressed at x0, y0
@@ -152,7 +153,7 @@ document.documentElement.addEventListener('pointerleave', still);
     if (!g0) return;
     app.shake = 0;
     look();
-    const q = ground(x, y);
+    const q = atHeight(x, y, g0.y);
     if (q) {
       cam.x += g0.x - q.x;
       cam.z += g0.z - q.z;
