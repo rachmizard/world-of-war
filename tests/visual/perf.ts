@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { FRAME, LAUNCH, facingArmies, open, run, runUndrawn, state } from './harness.ts';
 import type { Tier } from './harness.ts';
 
-const MATCH_SEED = 49;
+const QUIET_MATCH_SEED = 49;
+const FIREFIGHT_MATCH_SEED = 6;
 const CAMERA = { x: 0, z: 6, h: 34 };
 const QUIET_SECOND = 4;
-const FIREFIGHT_SECOND = 248;
+const FIREFIGHT_SECOND = 142;
 const SCENES = {
-  quiet: state(MATCH_SEED, QUIET_SECOND),
-  firefight: state(MATCH_SEED, FIREFIGHT_SECOND),
+  quiet: state(QUIET_MATCH_SEED, QUIET_SECOND),
+  firefight: state(FIREFIGHT_MATCH_SEED, FIREFIGHT_SECOND),
   sixSquadsPerSide: facingArmies(6),
   eightSquadsPerSide: facingArmies(8),
 };

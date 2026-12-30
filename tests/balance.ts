@@ -1,66 +1,160 @@
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { CFG as C, Sim, type Bot, type Diff } from '../src/sim.ts';
 
 const SAMPLE_EVERY_STEPS = 20;
+const SEED_STEP = 7919;
+const CORES = 2;
+const MATCHES_FOR_A_TARGET = 8;
 
-function play(seed: number, diff: Diff, me: Bot | null) {
+interface Row {
+  name: string;
+  diff: Diff;
+  player: Bot | null;
+  timesMatches?: number;
+  isEven?: boolean;
+}
+const novice = { think: 4, skill: 0.2 };
+const average = { think: 2, skill: 0.6 };
+const expert = { think: 1.1, skill: 1 };
+const ROWS: Row[] = [
+  { name: 'idle vs easy', diff: 'easy', player: null },
+  { name: 'novice (4s) vs easy', diff: 'easy', player: novice },
+  {
+    name: 'novice (4s) vs normal',
+    diff: 'normal',
+    player: novice,
+    timesMatches: MATCHES_FOR_A_TARGET,
+  },
+  { name: 'novice (4s) vs hard', diff: 'hard', player: novice },
+  { name: 'average (2s) vs normal', diff: 'normal', player: average },
+  { name: 'average (2s) vs hard', diff: 'hard', player: average },
+  { name: 'expert (1s) vs normal', diff: 'normal', player: expert },
+  { name: 'expert (1s) vs hard', diff: 'hard', player: expert },
+  {
+    name: 'same bot, same income',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+  },
+];
+
+function play(seed: number, diff: Diff, player: Bot | null) {
   const G = Sim.newGame(seed, diff, 0);
   const { halfWidth, halfDepth } = Sim.field(G.map);
-  const st = { prone: 0, nan: 0, frontMoves: 0 };
-  let n = 0;
+  let prone = 0;
+  let broken = 0;
+  let frontMoves = 0;
+  let retaken = 0;
+  let steps = 0;
+  const lostBy = G.sectors.map(() => new Set<number>());
   while (!G.over) {
-    if (me) Sim.ai(G, 0, me);
+    const ownersBefore = G.sectors.map(({ own }) => own);
+    if (player) Sim.ai(G, 0, player);
     Sim.step(G);
-    st.frontMoves += G.ev.filter(({ k }) => k === 'sector').length;
+    for (const event of G.ev)
+      if (event.k === 'sector') {
+        frontMoves++;
+        if (lostBy[event.i].has(event.s)) retaken++;
+        lostBy[event.i].add(ownersBefore[event.i]);
+      }
     G.ev.length = 0;
-    if (++n % SAMPLE_EVERY_STEPS === 0)
+    if (++steps % SAMPLE_EVERY_STEPS === 0)
       for (const u of G.units) {
-        if (u.sup > C.prone) st.prone++;
-        if (!Number.isFinite(u.x + u.z + u.hp + u.a)) st.nan++;
-        if (Math.abs(u.x) > halfWidth || Math.abs(u.z) > halfDepth) st.nan++;
+        if (u.sup > C.prone) prone++;
+        if (!Number.isFinite(u.x + u.z + u.hp + u.a)) broken++;
+        if (Math.abs(u.x) > halfWidth || Math.abs(u.z) > halfDepth) broken++;
       }
   }
-  return { G, st };
-}
-export { play };
-if (import.meta.main) {
-  const perRow = +process.argv[2] || 40;
-  const evenMatches = perRow * 8;
-  const row = (name: string, diff: Diff, me: Bot | null, N = perRow) => {
-    const matches = Array.from({ length: N }, (_, i) => play((i + 1) * 7919, diff, me));
-    const share = (counts: (match: (typeof matches)[number]) => boolean) =>
-      `${((100 * matches.filter(counts).length) / N).toFixed(0)}%`;
-    const mean = (value: (match: (typeof matches)[number]) => number) =>
-      matches.reduce((sum, match) => sum + value(match), 0) / N;
-    const minutes = matches.map(({ G }) => G.t / 60).sort((a, b) => a - b);
-    console.log(
-      name.padEnd(24),
-      'wins',
-      share(({ G }) => G.over!.win === 0),
-      'draws',
-      share(({ G }) => G.over!.win === null),
-      'to the clock',
-      share(({ G }) => !G.left),
-      'minutes p10/50/90',
-      [0.1, 0.5, 0.9].map((q) => minutes[(N * q) | 0].toFixed(1)).join('/'),
-      'front moves',
-      mean(({ st }) => st.frontMoves).toFixed(1),
-      'kill/lost',
-      mean(({ G }) => G.sd[0].kill).toFixed(1),
-      mean(({ G }) => G.sd[0].lost).toFixed(1),
-      'prone',
-      mean(({ st }) => st.prone).toFixed(0),
-      'broken',
-      matches.reduce((sum, { st }) => sum + st.nan, 0),
-    );
+  return {
+    winner: G.over.win,
+    minutes: G.t / 60,
+    ranOut: !G.left,
+    kill: G.sd[0].kill,
+    lost: G.sd[0].lost,
+    prone,
+    broken,
+    frontMoves,
+    retaken,
   };
-  row('idle vs easy', 'easy', null);
-  row('novice (4s) vs easy', 'easy', { think: 4, skill: 0.2 });
-  row('novice (4s) vs normal', 'normal', { think: 4, skill: 0.2 });
-  row('average (2s) vs normal', 'normal', { think: 2, skill: 0.6 });
-  row('expert (1s) vs normal', 'normal', { think: 1.1, skill: 1 });
-  row('expert (1s) vs hard', 'hard', { think: 1.1, skill: 1 });
-  row('average (2s) vs hard', 'hard', { think: 2, skill: 0.6 });
-  const evenBot = { think: 2, skill: 0.6 };
-  Object.assign(C.diff.normal, evenBot, { inc: 1 });
-  row('same bot, same income', 'normal', evenBot, evenMatches);
 }
+type Result = ReturnType<typeof play>;
+interface Job {
+  row: number;
+  seed: number;
+}
+
+function playJobs(jobs: Job[]) {
+  const normal = { ...C.diff.normal };
+  return jobs.map(({ row, seed }) => {
+    const { diff, player, isEven } = ROWS[row];
+    Object.assign(C.diff.normal, normal, isEven && { ...player, inc: 1 });
+    return { row, result: play(seed, diff, player) };
+  });
+}
+
+function report(name: string, matches: Result[]) {
+  const count = matches.length;
+  const share = (counts: (match: Result) => boolean) =>
+    `${((100 * matches.filter(counts).length) / count).toFixed(0)}%`;
+  const mean = (value: (match: Result) => number) =>
+    matches.reduce((sum, match) => sum + value(match), 0) / count;
+  const minutes = matches.map((match) => match.minutes).sort((a, b) => a - b);
+  console.log(
+    name.padEnd(23),
+    'matches',
+    String(count).padStart(3),
+    'wins',
+    share(({ winner }) => winner === 0),
+    'draws',
+    share(({ winner }) => winner === null),
+    'to the clock',
+    share(({ ranOut }) => ranOut),
+    'minutes p10/50/90',
+    [0.1, 0.5, 0.9].map((q) => minutes[(count * q) | 0].toFixed(1)).join('/'),
+    'front moves',
+    mean(({ frontMoves }) => frontMoves).toFixed(1),
+    'retaken',
+    mean(({ retaken }) => retaken).toFixed(1),
+    'kill/lost',
+    mean(({ kill }) => kill).toFixed(1),
+    mean(({ lost }) => lost).toFixed(1),
+    'prone',
+    mean(({ prone }) => prone).toFixed(0),
+    'broken',
+    matches.reduce((sum, { broken }) => sum + broken, 0),
+  );
+}
+
+async function main() {
+  const matchesPerRow = Number(process.argv[2]) || 24;
+  const firstSeed = Number(process.argv[3]) || 0;
+  const jobs = ROWS.flatMap(({ timesMatches = 1 }, row) =>
+    Array.from({ length: matchesPerRow * timesMatches }, (_, i) => ({
+      row,
+      seed: firstSeed + (i + 1) * SEED_STEP,
+    })),
+  );
+  const shares = await Promise.all(
+    Array.from(
+      { length: CORES },
+      (_, core) =>
+        new Promise<ReturnType<typeof playJobs>>((resolve, reject) => {
+          const share = jobs.filter((_job, i) => i % CORES === core);
+          const worker = new Worker(new URL(import.meta.url), { workerData: share });
+          worker.once('message', resolve);
+          worker.once('error', reject);
+        }),
+    ),
+  );
+  const played = shares.flat();
+  ROWS.forEach(({ name }, row) =>
+    report(
+      name,
+      played.filter((match) => match.row === row).map(({ result }) => result),
+    ),
+  );
+}
+
+if (isMainThread) await main();
+else parentPort!.postMessage(playJobs(workerData));

@@ -1,8 +1,9 @@
-idle vs easy             wins 0% draws 0% to the clock 0% minutes p10/50/90 3.1/3.3/3.8 front moves 3.0 kill/lost 0.0 0.2 prone 7 broken 0
-novice (4s) vs easy      wins 100% draws 0% to the clock 17% minutes p10/50/90 4.0/6.3/20.0 front moves 2.9 kill/lost 9.5 1.8 prone 156 broken 0
-novice (4s) vs normal    wins 83% draws 0% to the clock 13% minutes p10/50/90 6.3/8.5/20.0 front moves 3.4 kill/lost 10.2 8.0 prone 185 broken 0
-average (2s) vs normal   wins 96% draws 0% to the clock 29% minutes p10/50/90 4.9/8.9/20.0 front moves 2.5 kill/lost 14.3 3.0 prone 201 broken 0
-expert (1s) vs normal    wins 100% draws 0% to the clock 21% minutes p10/50/90 4.0/6.2/20.0 front moves 2.6 kill/lost 12.0 1.3 prone 145 broken 0
-expert (1s) vs hard      wins 79% draws 0% to the clock 13% minutes p10/50/90 6.4/11.0/20.0 front moves 3.4 kill/lost 13.2 9.0 prone 167 broken 0
-average (2s) vs hard     wins 17% draws 0% to the clock 8% minutes p10/50/90 7.3/11.5/19.7 front moves 4.3 kill/lost 7.1 18.7 prone 205 broken 0
-same bot, same income    wins 53% draws 0% to the clock 16% minutes p10/50/90 6.5/9.7/20.0 front moves 3.7 kill/lost 12.7 12.7 prone 205 broken 0
+idle vs easy            matches  24 wins 0% draws 0% to the clock 0% minutes p10/50/90 3.1/3.1/3.2 front moves 3.0 retaken 0.0 kill/lost 0.0 0.0 prone 2 broken 0
+novice (4s) vs easy     matches  24 wins 100% draws 0% to the clock 0% minutes p10/50/90 5.7/7.3/9.3 front moves 3.3 retaken 0.1 kill/lost 7.8 1.1 prone 85 broken 0
+novice (4s) vs normal   matches 192 wins 65% draws 0% to the clock 4% minutes p10/50/90 7.7/10.5/16.1 front moves 3.5 retaken 0.1 kill/lost 7.8 9.7 prone 141 broken 0
+novice (4s) vs hard     matches  24 wins 0% draws 0% to the clock 0% minutes p10/50/90 6.3/7.8/10.3 front moves 3.7 retaken 0.2 kill/lost 0.4 14.3 prone 93 broken 0
+average (2s) vs normal  matches  24 wins 100% draws 0% to the clock 4% minutes p10/50/90 6.2/8.7/12.9 front moves 3.3 retaken 0.0 kill/lost 10.5 2.3 prone 90 broken 0
+average (2s) vs hard    matches  24 wins 21% draws 0% to the clock 13% minutes p10/50/90 8.3/12.1/20.0 front moves 3.4 retaken 0.1 kill/lost 4.8 11.3 prone 106 broken 0
+expert (1s) vs normal   matches  24 wins 100% draws 0% to the clock 0% minutes p10/50/90 5.3/7.1/9.3 front moves 3.4 retaken 0.1 kill/lost 9.5 0.7 prone 70 broken 0
+expert (1s) vs hard     matches  24 wins 63% draws 0% to the clock 13% minutes p10/50/90 7.0/13.4/20.0 front moves 3.8 retaken 0.4 kill/lost 9.1 5.9 prone 85 broken 0
+same bot, same income   matches 192 wins 48% draws 0% to the clock 8% minutes p10/50/90 8.2/11.7/19.1 front moves 3.6 retaken 0.2 kill/lost 8.8 8.8 prone 112 broken 0
