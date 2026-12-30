@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { open, resume } from '../game/menu.ts';
+import { back, open, resume } from '../game/menu.ts';
 import { ui } from '../game/state.ts';
 import { Credits } from './menu/Credits.tsx';
 import { Home } from './menu/Home.tsx';
 import { Manual } from './menu/Manual.tsx';
+import { Operation } from './menu/Operation.tsx';
 import { HEADING, Pause } from './menu/Pause.tsx';
 import { Result } from './menu/Result.tsx';
 import { Settings } from './menu/Settings.tsx';
@@ -20,7 +21,7 @@ const SCRIM = {
   lost: 'bg-[linear-gradient(90deg,#1f0d08f7,#1f0d08e3_45%,#1f0d0899)]',
 };
 const COLUMN =
-  'relative flex min-h-full w-full max-w-[520px] flex-col justify-end px-5 py-6 row:ml-[clamp(0px,5vw,96px)] row:justify-center short:ml-[max(0px,env(safe-area-inset-left))] short:py-3';
+  'relative flex min-h-full w-full max-w-[520px] flex-col justify-end px-5 py-6 row:ml-[clamp(0px,5vw,96px)] row:justify-center short:ml-[max(0px,env(safe-area-inset-left))] short:py-1.5';
 
 const controls = (menu: HTMLElement) => [
   ...menu.querySelectorAll<HTMLElement>('button:not(:disabled), input'),
@@ -43,6 +44,7 @@ function Screens(): ReactNode {
   const screen = useStore(ui, (state) => state.screen);
   const end = useStore(ui, (state) => state.end);
   if (mode === 'over' && end) return <Result end={end} />;
+  if (screen === 'operation') return <Operation />;
   if (screen === 'setup') return <Setup />;
   if (screen === 'settings') return <Settings />;
   if (screen === 'manual') return <Manual />;
@@ -91,7 +93,7 @@ function Menu() {
         event.preventDefault();
         stepFocus(menu.current!, key === 'ArrowDown' ? 1 : -1);
       } else if (key === 'Escape' && !event.repeat) {
-        if (screen !== 'root') open('root');
+        if (screen !== 'root') back();
         else if (mode === 'pause') resume();
       }
     };

@@ -2,6 +2,7 @@ import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
 import { cam, field, ren } from './core.ts';
 import { app, store, ui } from './state.ts';
+import type { BattleMode } from './operations.ts';
 import type { Outcome, Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
 import { fogPaint, setTeam, tankG } from './world.ts';
@@ -47,12 +48,20 @@ function setGuided(guided: boolean) {
   ui.setState({ guided });
   store.set('guided', guided);
 }
-function open(screen: Screen) {
+const nudge = () => tone([660], 0.018);
+function pickBattleMode(battleMode: BattleMode) {
+  ui.setState({ battleMode });
+  store.set('battleMode', battleMode);
+  nudge();
+}
+function show(screen: Screen, notes: number[]) {
   wake();
-  tone(screen === 'root' ? [523, 392] : [392, 523], 0.04);
+  tone(notes, 0.04);
   ui.setState({ screen });
 }
-const nudge = () => tone([660], 0.018);
+const open = (screen: Screen) => show(screen, screen === 'root' ? [523, 392] : [392, 523]);
+const SCREEN_BEFORE: Partial<Record<Screen, Screen>> = { setup: 'operation' };
+const back = () => show(SCREEN_BEFORE[ui.getState().screen] ?? 'root', [523, 392]);
 ren.domElement.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
   store.set('gfx', 'low');
@@ -159,6 +168,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 export {
+  back,
   begin,
   clearMatch,
   demo,
@@ -167,6 +177,7 @@ export {
   nudge,
   open,
   pause,
+  pickBattleMode,
   pickTeam,
   play,
   resume,

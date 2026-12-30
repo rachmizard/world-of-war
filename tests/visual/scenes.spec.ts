@@ -102,7 +102,7 @@ for (const team of ['america', 'germany'] as const)
 const MENU_STATIONS: [string, string[]][] = [
   ['title', []],
   ['root', ['#b1']],
-  ['setup', ['#b1', '#b1']],
+  ['setup', ['#b1', '#b1', '#b1']],
   ['aside', ['#b1', '#b2']],
 ];
 const SECONDS_UNTIL_CAMERA_ARRIVES = 3;
@@ -121,7 +121,8 @@ for (const team of ['america', 'germany'] as const)
 const MENU_SCREENS: [string, string[]][] = [
   ['title', []],
   ['main', ['#b1']],
-  ['setup', ['#b1', '#b1']],
+  ['operation', ['#b1', '#b1']],
+  ['setup', ['#b1', '#b1', '#b1']],
   ['manual', ['#b1', '#b2']],
   ['settings', ['#b1', '#b3']],
   ['credits', ['#b1', '#b4']],
@@ -142,7 +143,7 @@ test.describe('UI', () => {
   test('guide', async ({ page }) => {
     await open(page, 'low');
     await page.evaluate(() => window.rig.seed(77));
-    for (let i = 0; i < 3; i++) await page.click('#b1');
+    for (let i = 0; i < 4; i++) await page.click('#b1');
     await run(page, 4);
     await shot(page, 'ui-guide');
   });
@@ -220,6 +221,8 @@ test.describe('phone held sideways', () => {
     await page.tap('#b1');
     await shot(page, 'sideways-menu');
     await page.tap('#b1');
+    await shot(page, 'sideways-operation');
+    await page.tap('#b1');
     await shot(page, 'sideways-setup');
   });
 });
@@ -238,6 +241,8 @@ test.describe('phone', () => {
     await page.addStyleTag({ content: ONLYUI });
     await page.tap('#b1');
     await shot(page, 'phone-menu');
+    await page.tap('#b1');
+    await shot(page, 'phone-operation');
     await page.tap('#b1');
     await shot(page, 'phone-setup');
   });
