@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import type { Diff, FrontMark, Kind, Match, Pos, TruckState } from '../sim.ts';
+import type { BuildBlock, Diff, FrontMark, Kind, Match, Pos, TruckState } from '../sim.ts';
 import { FIRST_BATTLE_MODE, isBattleMode } from './operations.ts';
 import type { BattleMode } from './operations.ts';
 
@@ -50,7 +50,7 @@ interface Queued {
   left: number;
   prog: number;
 }
-type MessageIcon = Kind | 'truck' | 'crate';
+type MessageIcon = Kind | 'truck' | 'crate' | 'garrison';
 interface Msg {
   id: number;
   t: string;
@@ -76,9 +76,17 @@ interface TruckView {
   isWaiting: boolean;
   replacedIn: number;
 }
+interface GarrisonView {
+  isLocked: boolean;
+  isRaided: boolean;
+}
 interface SectorView {
   own: number;
   hasCrate: boolean;
+  built: number;
+  hasBuilder: boolean;
+  garrison: GarrisonView | null;
+  buildBlock: BuildBlock['why'] | null;
   isCrateContested: boolean;
   takeFirst: number;
   touchesFront: boolean;
@@ -248,6 +256,7 @@ export type {
   Card,
   Danger,
   End,
+  GarrisonView,
   HudView,
   MessageIcon,
   Mode,

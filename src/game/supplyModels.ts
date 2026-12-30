@@ -20,6 +20,9 @@ const AXLES: Record<Team, number[]> = {
   germany: [1.62, -1.35],
 };
 const BED = { height: 1.16, middle: -1.25 };
+const SANDBAG = '#a3946c';
+const FLAG_POLE = { height: 4.7, x: 1.5, z: 1.35 };
+const FLAG_WIDTH = 1.6;
 const QUARTER_TURN = Math.PI / 2;
 
 const supplyModels = ({ P, at, on, box, cyl, rbox, prof, star, cross }: ModelKit) => {
@@ -132,7 +135,43 @@ const supplyModels = ({ P, at, on, box, cyl, rbox, prof, star, cross }: ModelKit
     ...[0.3, 0.6].map((x) => P(rbox(0.2, 0.52, 0.42, 0.05), paint.t2, 'paint', x, 0.36, -0.36)),
     P(box(1.6, 0.09, 0.72), SC[side], 'paint', 0, 0.84, 0.33),
   ];
-  return { truck, wheel, crate };
+  const garrison = (team: Team, side: number, paint: Paint): Part[] => [
+    ...[0, 1, 2].flatMap((course) => {
+      const y = 0.14 + course * 0.26;
+      const shift = course % 2 ? 0.07 : -0.07;
+      return [
+        P(rbox(3.3, 0.27, 0.42, 0.1), SANDBAG, 'canvas', shift, y, -1.2),
+        ...[-1, 1].map((flank) =>
+          P(rbox(0.42, 0.27, 2.3, 0.1), SANDBAG, 'canvas', flank * 1.5, y, shift - 0.05),
+        ),
+      ];
+    }),
+    ...[-1, 1].flatMap((flank) => [
+      P(box(0.1, 1.75, 0.1), DARK_PLANK, 'wood', flank * 1.32, 0.87, 0.95),
+      P(rbox(1.82, 0.07, 2.7, 0.03), CANVAS, 'canvas', flank * 0.82, 1.92, 0, 0, 0, flank * -0.42),
+      P(box(0.34, 0.09, 2.74), SC[side], 'paint', flank * 1.34, 1.72, 0, 0, 0, flank * -0.42),
+      ...on(badge(team, 0.62), flank * 0.7, 2.03, 0, -QUARTER_TURN, 0, flank * -0.42),
+    ]),
+    P(box(0.12, 0.12, 2.8), DARK_PLANK, 'wood', 0, 2.24, 0),
+    ...at(box3(team, paint, [0.8, 0.5, 0.5], true), 0.55, 0, 0.1, 0.2),
+    P(rbox(0.5, 0.42, 0.3, 0.04), paint.t2, 'paint', -0.5, 0.7, -0.75),
+    P(cyl(0.012, 0.012, 1.5, 5), DARK, 'steel', -0.68, 1.6, -0.8),
+    P(
+      cyl(0.05, 0.065, FLAG_POLE.height, 8),
+      LAMP,
+      'paint',
+      FLAG_POLE.x,
+      FLAG_POLE.height / 2,
+      FLAG_POLE.z,
+    ),
+  ];
+  const flag = (team: Team, side: number): Part[] => [
+    P(box(FLAG_WIDTH, 0.95, 0.04), SC[side], 'canvas', FLAG_WIDTH / 2 + 0.05, 0, 0),
+    ...[0, Math.PI].flatMap((turn) =>
+      at(on(badge(team, 0.5), 0, 0, 0.035), FLAG_WIDTH / 2 + 0.05, 0, 0, turn),
+    ),
+  ];
+  return { truck, wheel, crate, garrison, flag };
 };
 
-export { AXLES, BED, TRACK_HALF_WIDTH, WHEEL_RADIUS, supplyModels };
+export { AXLES, BED, FLAG_POLE, TRACK_HALF_WIDTH, WHEEL_RADIUS, supplyModels };

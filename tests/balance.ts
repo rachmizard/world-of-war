@@ -13,6 +13,7 @@ interface Row {
   timesMatches?: number;
   isEven?: boolean;
   trucksOf?: Side[];
+  buildersOf?: Side[];
 }
 const novice = { think: 4, skill: 0.2 };
 const average = { think: 2, skill: 0.6 };
@@ -54,6 +55,15 @@ const ROWS: Row[] = [
     isEven: true,
     trucksOf: [0, 1],
   },
+  {
+    name: 'same bot, both build',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    trucksOf: [0, 1],
+    buildersOf: [0, 1],
+  },
 ];
 function sendTruckToTheFront(G: Match, side: Side) {
   const owners = G.sectors.map(({ own }) => own);
@@ -61,7 +71,19 @@ function sendTruckToTheFront(G: Match, side: Side) {
   if (front >= 0) Sim.sendTruck(G, side, front);
 }
 
-function play(seed: number, { diff, player, trucksOf = [] }: Row) {
+const STEPS_BETWEEN_BUILD_ORDERS = 20;
+const SECONDS_LEFT_TO_BUILD = 14;
+function sendBuilder(G: Match, side: Side) {
+  const crate = G.crates.find(({ sector }) => !Sim.buildBlock(G, side, sector));
+  if (!crate) return;
+  const [builder] = G.units
+    .filter((u) => u.s === side && u.k === 'inf' && u.st !== 'retreat')
+    .sort((a, b) => Sim.D(a, crate) - Sim.D(b, crate));
+  if (!builder || Sim.D(builder, crate) < C.crate.reach) return;
+  if (Sim.workOn(G, builder, crate)) builder.think = G.t + SECONDS_LEFT_TO_BUILD;
+}
+
+function play(seed: number, { diff, player, trucksOf = [], buildersOf = [] }: Row) {
   const G = Sim.newGame(seed, diff, 0);
   const { halfWidth, halfDepth } = Sim.field(G.map);
   let prone = 0;
@@ -72,16 +94,22 @@ function play(seed: number, { diff, player, trucksOf = [] }: Row) {
   const crates = [0, 0];
   const trucksLost = [0, 0];
   const looted = [0, 0];
+  const garrisonsBuilt = [0, 0];
+  const garrisonsLost = [0, 0];
   const lostBy = G.sectors.map(() => new Set<number>());
   while (!G.over) {
     const ownersBefore = G.sectors.map(({ own }) => own);
     if (player) Sim.ai(G, 0, player);
     for (const side of trucksOf) sendTruckToTheFront(G, side);
+    if (steps % STEPS_BETWEEN_BUILD_ORDERS === 0)
+      for (const side of buildersOf) sendBuilder(G, side);
     Sim.step(G);
     for (const event of G.ev) {
       if (event.k === 'crate') crates[event.s]++;
       if (event.k === 'truckLost') trucksLost[event.s]++;
       if (event.k === 'looted') looted[event.s]++;
+      if (event.k === 'built') garrisonsBuilt[event.s]++;
+      if (event.k === 'garrisonLost') garrisonsLost[event.s]++;
       if (event.k === 'sector') {
         frontMoves++;
         if (lostBy[event.i].has(event.s)) retaken++;
@@ -109,6 +137,8 @@ function play(seed: number, { diff, player, trucksOf = [] }: Row) {
     crates,
     trucksLost,
     looted,
+    garrisonsBuilt,
+    garrisonsLost,
   };
 }
 type Result = ReturnType<typeof play>;
@@ -162,6 +192,10 @@ function report(name: string, matches: Result[]) {
     ofBothSides(({ trucksLost }) => trucksLost),
     'looted',
     ofBothSides(({ looted }) => looted),
+    'garrisons built',
+    ofBothSides(({ garrisonsBuilt }) => garrisonsBuilt),
+    'lost',
+    ofBothSides(({ garrisonsLost }) => garrisonsLost),
     'broken',
     matches.reduce((sum, { broken }) => sum + broken, 0),
   );

@@ -28,6 +28,8 @@ const MARK = [
 ];
 const TRUCK_SHAPE =
   'M1 5h13v11H1zM15 9h4l4 4v3h-8zM6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM18 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6z';
+const GARRISON_SHAPE = 'M11 1h10l-3 3 3 3h-8v2l10 12H1L11 9zM12 13l-4.500 8h9z';
+const LOCKED_GARRISON_SHAPE = 'M12 7l11 14H1zM12 13l-4.500 8h9z';
 const FREE = '#4a4e3c';
 const mark = (own: number) => (own < 0 ? 2 : own);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,6 +113,8 @@ export {
   KS,
   MARK,
   TRUCK_SHAPE,
+  GARRISON_SHAPE,
+  LOCKED_GARRISON_SHAPE,
   FREE,
   mark,
   calm,

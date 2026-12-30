@@ -25,6 +25,11 @@
    "drawCalls": 285,
    "triangles": 637307,
    "msPerFrame": 492
+  },
+  "eightSquadsWithGarrisons": {
+   "drawCalls": 291,
+   "triangles": 642627,
+   "msPerFrame": 634
   }
  },
  "mid": {
@@ -52,6 +57,11 @@
    "drawCalls": 312,
    "triangles": 750927,
    "msPerFrame": 642
+  },
+  "eightSquadsWithGarrisons": {
+   "drawCalls": 319,
+   "triangles": 757577,
+   "msPerFrame": 1078
   }
  },
  "high": {
@@ -79,6 +89,11 @@
    "drawCalls": 336,
    "triangles": 1314955,
    "msPerFrame": 2112
+  },
+  "eightSquadsWithGarrisons": {
+   "drawCalls": 345,
+   "triangles": 1322935,
+   "msPerFrame": 2122
   }
  }
 }

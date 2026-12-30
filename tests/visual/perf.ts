@@ -8,6 +8,7 @@ import {
   facingArmies,
   open,
   putCrate,
+  putGarrison,
   putTruckOnTheRoad,
   run,
   runUndrawn,
@@ -29,12 +30,21 @@ function eightSquadsWithSupply() {
   putTruckOnTheRoad(G, 1, -18, -8);
   return G;
 }
+function eightSquadsWithGarrisons() {
+  const G = eightSquadsWithSupply();
+  G.crates = [];
+  putGarrison(G, 1);
+  putGarrison(G, 2);
+  putGarrison(G, 3);
+  return G;
+}
 const SCENES = {
   quiet: state(QUIET_MATCH_SEED, QUIET_SECOND),
   firefight: state(FIREFIGHT_MATCH_SEED, FIREFIGHT_SECOND),
   sixSquadsPerSide: facingArmies(6),
   eightSquadsPerSide: facingArmies(8),
   eightSquadsWithSupply: eightSquadsWithSupply(),
+  eightSquadsWithGarrisons: eightSquadsWithGarrisons(),
 };
 const TIERS: Tier[] = ['low', 'mid', 'high'];
 const SECONDS_UNTIL_SMOKE_BUILDS_UP = (60 * FRAME) / 1000;
