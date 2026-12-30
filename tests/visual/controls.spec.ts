@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFG as C, Sim, type Match, type Unit } from '../../src/sim.ts';
 import { FIRST_MAP } from '../../src/maps.ts';
-import { open, run, snap, state, type Snap } from './harness.ts';
+import { facingArmies, open, run, snap, state, type Snap } from './harness.ts';
 
 const G0 = state(7919, 4);
 const mine = (d: Snap) => d.G.units.filter((u) => !u.s);
@@ -117,7 +117,6 @@ test('keyboard orders', async ({ page }) => {
     expect(u.path).toEqual([]);
     expect(u.st).toBe('idle');
   }
-  // Z, X, C send the selection to A, B, C, also as an attack-move
   await key('1');
   for (const [k, x] of [
     ['z', -18],
@@ -212,6 +211,35 @@ test('groups and numbers', async ({ page }) => {
   // A second press moves the camera there
   await key('5');
   expect((await snap(page)).cam.x).toBeCloseTo(-9, 0);
+});
+test('number keys 1 to 8 select eight squads and eight groups', async ({ page }) => {
+  const G = facingArmies(8);
+  G.sd[0].sup = 600;
+  const ids = G.units.filter((u) => !u.s).map((u) => u.id);
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 1);
+  const picked = () =>
+    page
+      .locator('#cards [aria-pressed=true]')
+      .evaluateAll((cards) => cards.map((card) => +(card as HTMLElement).dataset.u!));
+  for (const kind of ['inf', 'mg', 'tank']) {
+    const button = page.locator(`#buy [data-k=${kind}]`);
+    await expect(button).toBeDisabled();
+    await expect(button).toContainText('Regu penuh');
+  }
+  for (const [i, id] of ids.entries()) {
+    await page.keyboard.press(`${i + 1}`);
+    expect(await picked()).toEqual([id]);
+  }
+  for (const [i, id] of ids.entries()) {
+    await page.click(`#cards [data-u="${id}"]`);
+    await page.keyboard.press(`Shift+Digit${8 - i}`);
+    await page.keyboard.press(`${8 - i}`);
+    expect(await picked()).toEqual([id]);
+  }
+  await page.keyboard.press('9');
+  expect(await picked()).toHaveLength(1);
 });
 test('a lost squad leaves its number free', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 1);
@@ -394,7 +422,7 @@ test('menu, guide and settings', async ({ page }) => {
   // Each guide step advances once its order is given
   await page.click('#cards [data-u]');
   await run(page, 2);
-  await expect(page.locator('#guide')).toContainText('titik A');
+  await expect(page.locator('#guide')).toContainText('titik yang ditunjuk panah');
   await page.click('#skip');
   await expect(page.locator('#guide')).toBeHidden();
   expect((await snap(page)).G.hold).toBe(0);
@@ -441,6 +469,7 @@ test('menu, guide and settings', async ({ page }) => {
   await expect(page.locator('#dock')).toBeVisible();
   expect(err).toEqual([]);
 });
+const FROM_KEY_CAP_TO_MARKER = 14;
 test('answers to orders', async ({ page }) => {
   // Words over the battlefield are drawn on the canvas, so collect them there
   const G = structuredClone(G0);
@@ -454,7 +483,7 @@ test('answers to orders', async ({ page }) => {
       return s;
     });
   await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
-  await expect(page.locator('#mb')).toContainText('sampai poin merah habis');
+  await expect(page.locator('#mb')).toContainText('Rebut kelima sektor');
   await page.evaluate(() => {
     const w = window as unknown as { said: string[] };
     const P = CanvasRenderingContext2D.prototype;
@@ -483,8 +512,7 @@ test('answers to orders', async ({ page }) => {
   expect(await said()).toContain('Sedang mundur');
   expect((await snap(page)).G.units.find((v) => v.id === u.id)!.want).toBeNull();
 });
-test('letters are targets', async ({ page }) => {
-  // A tap on the letter means the point, although the ground behind the letter is far beyond it
+test('markers are targets', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 1);
   G.units = [];
   Sim.spawn(G, 0, 'inf');
@@ -502,12 +530,16 @@ test('letters are targets', async ({ page }) => {
   await page.click('#b1');
   await run(page, 3);
   await page.keyboard.press('1');
-  for (const p of Sim.field(G.map).points) {
+  const bluff = Sim.field(G.map).strongpoints.filter(({ sector }) => Sim.isOpen(G, sector));
+  expect(bluff).toHaveLength(3);
+  for (const [i, p] of bluff.entries()) {
     const [x, y] = await page.evaluate(
       (n) => (window as unknown as { at: Record<string, number[]> }).at[n],
-      p.n,
+      'ZXC'[i],
     );
-    await page.mouse.click(x, y - 6, { button: 'right' });
+    await page.mouse.click(x - FROM_KEY_CAP_TO_MARKER, y + FROM_KEY_CAP_TO_MARKER, {
+      button: 'right',
+    });
     const e = mine(await snap(page))[0].path.at(-1)!;
     expect(Math.hypot(e[0] - p.x, e[1] - p.z)).toBeLessThan(C.capR);
   }
@@ -516,15 +548,15 @@ test('a point behind the camera stays off the screen, and the guide arrow points
   page,
 }) => {
   const G = Sim.newGame(5, 'easy', 1);
-  const guideStepToPointA = 1;
-  await open(page, 'low', { G, cam: { x: 0, z: -84, h: 20 }, step: guideStepToPointA });
+  const guideStepToFirstPoint = 1;
+  await open(page, 'low', { G, cam: { x: 0, z: -84, h: 20 }, step: guideStepToFirstPoint });
   await page.evaluate(() => {
-    const w = window as unknown as { letters: string[]; turns: number[] };
+    const w = window as unknown as { keyCaps: string[]; turns: number[] };
     const P = CanvasRenderingContext2D.prototype;
     const { fillText, rotate } = P;
-    Object.assign(w, { letters: [], turns: [] });
+    Object.assign(w, { keyCaps: [], turns: [] });
     P.fillText = function recordText(t, x, y, ...rest) {
-      if (y >= 0 && y <= this.canvas.clientHeight) w.letters.push(t);
+      if (y >= 0 && y <= this.canvas.clientHeight) w.keyCaps.push(t);
       fillText.call(this, t, x, y, ...rest);
     };
     P.rotate = function recordTurn(angle) {
@@ -534,11 +566,11 @@ test('a point behind the camera stays off the screen, and the guide arrow points
   });
   await page.click('#b1');
   await run(page, 2);
-  const { letters, turns } = await page.evaluate(() => {
-    const w = window as unknown as { letters: string[]; turns: number[] };
-    return { letters: w.letters, turns: w.turns };
+  const { keyCaps, turns } = await page.evaluate(() => {
+    const w = window as unknown as { keyCaps: string[]; turns: number[] };
+    return { keyCaps: w.keyCaps, turns: w.turns };
   });
-  expect(letters.filter((t) => 'ABC'.includes(t))).toEqual([]);
+  expect(keyCaps.filter((t) => 'ZXC'.includes(t))).toEqual([]);
   expect(turns.length).toBeGreaterThan(0);
   for (const turn of turns) expect(Math.sin(turn)).toBeGreaterThan(0.5);
 });
@@ -563,7 +595,7 @@ test('refusals and tips', async ({ page }) => {
   await open(page, 'low', {
     G,
     cam: { x: 0, z: 10, h: 40 },
-    tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last'],
+    tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'ending'],
   });
   await page.evaluate(() => {
     const w = window as unknown as { said: string[] };
@@ -603,8 +635,9 @@ test('refusals and tips', async ({ page }) => {
 });
 test('result ignores early taps', async ({ page }) => {
   const G = structuredClone(G0);
-  G.tick = [120, 0.01];
-  G.pt.forEach((p) => Object.assign(p, { own: 0, by: -1, p: 0 }));
+  G.sectors.forEach((sector) => {
+    sector.own = 0;
+  });
   await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
   await page.click('#b1');
   await run(page, 4);
@@ -621,14 +654,17 @@ test('result ignores early taps', async ({ page }) => {
 test('messages and queue', async ({ page }) => {
   const G = structuredClone(G0);
   Object.assign(G.sd[0], { sup: 400, q: [] });
-  G.pt[0] = { own: -1, by: 0, p: 0.999 };
+  const [firstOfBluff] = Sim.field(G.map).strongpoints.flatMap(({ sector }, i) =>
+    sector === 2 ? [i] : [],
+  );
+  G.pt[firstOfBluff] = { own: -1, by: 0, p: 0.999 };
   G.units
     .filter((u) => !u.s)
     .forEach((u) => Object.assign(u, { x: -18, z: 2, px: -18, pz: 2, path: [], st: 'idle' }));
   await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
   await page.click('#b1');
   await run(page, 4);
-  await expect(page.locator('#msg')).toContainText('Kamu merebut titik A');
+  await expect(page.locator('#msg')).toContainText('Kamu merebut titik di Tebing');
   // A squad being built takes a free place, and a click on it pays it back
   const sup = async () => (await snap(page)).G.sd[0].sup;
   const wait = page.locator('#cards [data-q]');
@@ -647,7 +683,7 @@ test('messages and queue', async ({ page }) => {
     parseFloat(await wait.locator('i').evaluate((e: HTMLElement) => e.style.height)),
   ).toBeGreaterThan(20);
   await fast(17);
-  await expect(page.locator('#msg')).not.toContainText('Kamu merebut titik A');
+  await expect(page.locator('#msg')).not.toContainText('Kamu merebut titik di Tebing');
 });
 test('shop and orders share a place', async ({ page }) => {
   await start(page);
@@ -677,8 +713,7 @@ test('shop and orders share a place', async ({ page }) => {
   await expect(page.locator('#go')).toBeVisible();
   await expect(page.locator('#more')).toBeHidden();
 });
-test('points and danger', async ({ page }) => {
-  // Two red points against one blue, few points left, and a squad under fire at the far left
+test('front line, clock and danger', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 0);
   G.units = [];
   G.t = 100;
@@ -687,21 +722,58 @@ test('points and danger', async ({ page }) => {
   const [a, b] = G.units;
   Object.assign(a, { x: -26, px: -26, z: 6, pz: 6 });
   Object.assign(b, { x: -26, px: -26, z: -4, pz: -4 });
-  G.tick = [58, 171];
-  G.pt.forEach((p, i) => {
-    p.own = +(i > 0);
-  });
+  G.left = 119;
+  G.sectors[2].own = 1;
   await open(page, 'low', { G, cam: { x: 20, z: 6, h: 30 }, tips: [] });
   await page.click('#b1');
   await run(page, 20);
-  await expect(page.locator('#score')).toContainText('Poin menipis');
-  await expect(page.locator('#score')).toContainText('0,3');
-  await expect(page.locator('#msg [data-bad]')).toContainText('Rebut titik lagi');
+  await expect(page.locator('#clock')).toHaveText('1:59');
+  const cells = page.locator('#sectors li');
+  await expect(cells).toHaveCount(5);
+  await expect(cells.nth(0)).toHaveAttribute('aria-label', 'Pantai, milikmu');
+  await expect(cells.nth(1)).toHaveAttribute(
+    'aria-label',
+    'Tembok laut, milikmu, garis depan, 2 dari 2 titik milikmu',
+  );
+  await expect(cells.nth(2)).toHaveAttribute('aria-label', /^Tebing, dikuasai musuh, garis depan/);
+  await expect(page.locator('#msg [data-bad]')).toContainText('Kamu kalah sektor');
   await expect(page.locator('#alert')).toContainText('Regu 1 diserang');
   await page.click('#alert');
   await run(page, 4);
   expect((await snap(page)).cam.x).toBeLessThan(-20);
   await expect(page.locator('#alert')).toHaveCount(0);
+});
+test('a locked strongpoint says why, and a fallen sector is announced', async ({ page }) => {
+  const G = Sim.newGame(5, 'easy', 1);
+  const { strongpoints } = Sim.field(G.map);
+  const indexes = (sector: number) =>
+    strongpoints.flatMap((place, i) => (place.sector === sector ? [i] : []));
+  const [village] = indexes(3);
+  const [left, middle, right] = indexes(2);
+  G.units = [];
+  Sim.spawn(G, 0, 'inf');
+  const { x, z } = strongpoints[right];
+  Object.assign(G.units[0], { x, z, px: x, pz: z });
+  for (const i of [left, middle]) G.pt[i].own = 0;
+  G.pt[right] = { own: -1, by: 0, p: 0.9 };
+  await open(page, 'low', { G, cam: { x: 0, z: strongpoints[village].z, h: 40 } });
+  await page.click('#b1');
+  await run(page, 2);
+  await page.keyboard.press('1');
+  const mini = page.locator('#mini');
+  await expect(mini).toBeVisible();
+  const { width, height } = await page
+    .locator('#ov')
+    .evaluate((e: HTMLCanvasElement) => ({ width: e.clientWidth, height: e.clientHeight }));
+  await clickMinimap(page, strongpoints[village].x, strongpoints[village].z);
+  await run(page, 2);
+  await page.mouse.click(width / 2, height / 2, { button: 'right' });
+  await expect(page.locator('#msg')).toContainText('Desa Vierville belum bisa direbut');
+  await expect(page.locator('#msg')).toContainText('Rebut dulu Tebing');
+  await page.keyboard.press('f');
+  await page.evaluate(() => window.rig.run(20, 100));
+  await expect(page.locator('#msg')).toContainText('Kamu merebut Tebing');
+  await expect(page.locator('#sectors li').nth(3)).toContainText('buka');
 });
 test('window resize', async ({ page }) => {
   await start(page);
@@ -836,6 +908,44 @@ test('America is the default team', async ({ page }) => {
   await start(page);
   expect((await snap(page)).team).toBe('america');
   expect(await sand(page)).toEqual([false, true]);
+});
+
+const SCREENS_WITH_EIGHT_SQUADS = [
+  [390, 700],
+  [360, 640],
+  [568, 320],
+  [640, 360],
+  [667, 375],
+  [750, 340],
+  [844, 390],
+  [1024, 768],
+  [1200, 700],
+  [1280, 720],
+];
+const SMALLEST_TOUCH_TARGET = 43;
+const BATTLE_SHARE = 0.6;
+test('eight cards fit a finger on every screen, and the battle stays visible', async ({ page }) => {
+  await open(page, 'low', { G: facingArmies(8), cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  for (const [width, height] of SCREENS_WITH_EIGHT_SQUADS) {
+    await page.setViewportSize({ width, height });
+    await run(page, 1);
+    const cards = await page.locator('#cards [data-u]').evaluateAll((all) =>
+      all.map((card) => {
+        const { width: w, height: h, right } = card.getBoundingClientRect();
+        return { w, h, right, cut: card.scrollWidth > card.clientWidth + 1 };
+      }),
+    );
+    const screen = `${width} x ${height}`;
+    expect(cards, screen).toHaveLength(8);
+    for (const { w, h, right, cut } of cards) {
+      expect(Math.min(w, h), screen).toBeGreaterThanOrEqual(SMALLEST_TOUCH_TARGET);
+      expect(right, screen).toBeLessThanOrEqual(width);
+      expect(cut, screen).toBe(false);
+    }
+    const battle = await page.locator('#ov').evaluate((e) => e.clientHeight);
+    expect(battle / height, screen).toBeGreaterThan(BATTLE_SHARE);
+  }
 });
 
 test.describe('phone held sideways', () => {

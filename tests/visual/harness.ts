@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { Sim, type Match } from '../../src/sim.ts';
+import { Sim, type Kind, type Match } from '../../src/sim.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
 export interface Cam {
@@ -71,6 +71,24 @@ export function state(seed: number, t: number) {
     G.ev.length = 0;
   }
   if (G.over) throw new Error(`match ${seed} ended before second ${t}`);
+  return G;
+}
+const ARMY: Kind[] = ['inf', 'mg', 'inf', 'tank', 'inf', 'mg', 'inf', 'tank'];
+const SQUADS_PER_RANK = 4;
+const METRES_BETWEEN_SQUADS = 10;
+const METRES_BETWEEN_RANKS = 8;
+const METRES_TO_FRONT_RANK = 8;
+export function facingArmies(squadsPerSide: number) {
+  const G = Sim.newGame(5, 'normal', true);
+  G.units = [];
+  for (const side of [0, 1])
+    ARMY.slice(0, squadsPerSide).forEach((kind, i) => {
+      const x = ((i % SQUADS_PER_RANK) - (SQUADS_PER_RANK - 1) / 2) * METRES_BETWEEN_SQUADS;
+      const rank = Math.floor(i / SQUADS_PER_RANK);
+      const z = (METRES_TO_FRONT_RANK + rank * METRES_BETWEEN_RANKS) * (side ? -1 : 1);
+      Sim.spawn(G, side, kind);
+      Object.assign(G.units.at(-1)!, { x, z, px: x, pz: z });
+    });
   return G;
 }
 // What must happen in the browser once the player stays idle until second t
@@ -259,7 +277,7 @@ export async function open(page: Page, gfx: Graphics, hot: Scene | null = MAIN_M
     gfx,
     hot: hot && {
       step: -1,
-      tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'low', 'last', 'pin'],
+      tips: ['mg', 'back', 'tank', 'gren', 'go', 'buyt', 'hold', 'ending', 'pin'],
       diff: 'normal',
       ...hot,
     },

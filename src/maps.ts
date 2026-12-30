@@ -8,9 +8,6 @@ export interface Obstacle extends Pos {
   d: number;
 }
 export type Cover = [x: number, z: number, wallAngle: number, kind: string];
-export interface MapPoint extends Pos {
-  n: string;
-}
 export interface Sector {
   south: number;
   north: number;
@@ -27,7 +24,7 @@ export interface BattleMap {
   depth: number;
   headquarters: [south: Pos, north: Pos];
   sectors: Sector[];
-  points: MapPoint[];
+  sectorNames: string[];
   obstacles: Obstacle[];
   cover: Cover[];
   roads: Road[];
@@ -157,7 +154,7 @@ const omaha: BattleMap = {
     { x: 0, z: -83 },
   ],
   sectors: withMirroredSectors([beachAndInlandRoad.sector, seaWallAndVillage.sector], bluff.sector),
-  points: bluff.sector.strongpoints.map((strongpoint, i) => ({ n: 'ABC'[i], ...strongpoint })),
+  sectorNames: ['Pantai', 'Tembok laut', 'Tebing', 'Desa Vierville', 'Jalan pedalaman'],
   obstacles: withMirroredObstacles(southernLayouts.flatMap(({ obstacles }) => obstacles)),
   cover: withMirroredCover(southernLayouts.flatMap(({ cover }) => cover)),
   roads: [

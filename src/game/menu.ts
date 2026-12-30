@@ -2,7 +2,7 @@ import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
 import { cam, field, ren } from './core.ts';
 import { app, store, ui } from './state.ts';
-import type { Screen, Team, Tier } from './state.ts';
+import type { Outcome, Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
 import { fogPaint, setTeam, tankG } from './world.ts';
 import { tone, wake } from './audio.ts';
@@ -121,6 +121,11 @@ function pickTeam(team: Team) {
   app.G = stageScene();
   tone([392, 523], 0.04);
 }
+const TUNE: Record<Outcome, number[]> = {
+  win: [392, 523, 659, 784],
+  loss: [392, 330, 262],
+  draw: [392, 392, 440],
+};
 function finish() {
   hud();
   const {
@@ -128,12 +133,15 @@ function finish() {
     diff,
     sd: [s],
   } = app.G;
-  const win = over!.win === 0;
+  const outcomes: Outcome[] = ['win', 'loss'];
+  const outcome = over!.win === null ? 'draw' : outcomes[over!.win];
   ui.setState({
     mode: 'over',
     screen: 'root',
     end: {
-      win,
+      outcome,
+      timeUp: !app.G.left,
+      held: [Sim.held(app.G, 0), Sim.held(app.G, 1)],
       diff,
       t: over!.t,
       kill: s.kill,
@@ -143,7 +151,7 @@ function finish() {
       behind: app.behind,
     },
   });
-  tone(win ? [392, 523, 659, 784] : [392, 330, 262]);
+  tone(TUNE[outcome]);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && app.mode === 'play') pause();

@@ -1,7 +1,19 @@
 import * as T from 'three';
 import type { Side } from '../sim.ts';
 import { TAU, clamp, hyp, lerp, wrap } from './core.ts';
-import { LIMB, MEN, aimView, foot, hAt, isInView, manI, mgI, rifleI, triI } from './world.ts';
+import {
+  LIMB,
+  MEN,
+  MOST_SQUADS,
+  aimView,
+  foot,
+  hAt,
+  isInView,
+  manI,
+  mgI,
+  rifleI,
+  triI,
+} from './world.ts';
 
 // --- soldier rig ---
 // Every soldier is posed from code each frame: feet and hands get targets, two-bone IK finds the knees and elbows.
@@ -647,10 +659,10 @@ const blend = (a: T.Matrix4, b: T.Matrix4, t: number) => {
   return W.compose(pa.lerp(pb, t), qa.slerp(qb, t), sa3.lerp(sb3, t));
 };
 const gun = (from: T.Matrix4, to: T.Matrix4, t: number) => {
-  if (nm < 12) mgI.setMatrixAt(nm++, blend(from, to, t));
+  if (nm < MOST_SQUADS) mgI.setMatrixAt(nm++, blend(from, to, t));
 };
 const tripod = (from: T.Matrix4, to: T.Matrix4, t: number) => {
-  if (nt < 12) triI.setMatrixAt(nt++, blend(from, to, t));
+  if (nt < MOST_SQUADS) triI.setMatrixAt(nt++, blend(from, to, t));
 };
 
 const muster = () => {

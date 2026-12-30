@@ -31,8 +31,12 @@ export interface Slot extends Pos {
   nz: number;
   a: number;
 }
+export interface Strongpoint extends Pos {
+  sector: number;
+}
 export interface Battlefield extends BattleMap {
   id: string;
+  strongpoints: Strongpoint[];
   halfWidth: number;
   halfDepth: number;
   slots: Slot[];
@@ -96,6 +100,8 @@ export type Ev =
   | { k: 'gone'; id: number; s: Side; u: Kind; x: number; z: number; a: number }
   | { k: 'spawn'; s: Side; u: Kind }
   | { k: 'cap'; s: Side; i: number }
+  | { k: 'sector'; s: Side; i: number }
+  | { k: 'open'; i: number }
   | { k: 'throw'; s: Side };
 export interface Point {
   own: number;
@@ -103,6 +109,12 @@ export interface Point {
   p: number;
   con?: boolean;
 }
+export interface SectorState {
+  own: number;
+  opensAt: number;
+}
+export type CaptureBlock =
+  { why: 'behindFront'; takeFirst: number } | { why: 'notYetOpen'; secondsLeft: number };
 export interface SideState {
   sup: number;
   q: { k: Kind; t: number }[];
@@ -112,7 +124,7 @@ export interface SideState {
   ai: number;
 }
 export interface Match {
-  v: 4;
+  v: 5;
   map: string;
   rng: number;
   t: number;
@@ -122,21 +134,22 @@ export interface Match {
   units: Unit[];
   proj: Proj[];
   ev: Ev[];
-  over: { win: Side; t: number } | null;
-  tick: number[];
+  over: { win: Side | null; t: number } | null;
+  left: number;
   pt: Point[];
+  sectors: SectorState[];
   sd: SideState[];
 }
 interface Config {
   dt: number;
-  tickets: number;
-  bleed: number;
+  matchSeconds: number;
+  sectorPauseSeconds: number;
   capTime: number;
   capR: number;
   popMax: number;
   start: number;
   income: number;
-  perPoint: number;
+  perSector: number;
   U: Record<Kind, UnitCfg>;
   gren: { rng: number; fly: number; r: number; dmg: number; cd: number };
   at: { rng: number; cd: number; dmg: number[] };
@@ -149,14 +162,14 @@ interface Config {
 // ===== DATA: all balance numbers =====
 const CFG: Config = {
   dt: 0.05,
-  tickets: 300,
-  bleed: 0.3,
-  capTime: 7,
+  matchSeconds: 1200,
+  sectorPauseSeconds: 45,
+  capTime: 12,
   capR: 6,
-  popMax: 6,
+  popMax: 8,
   start: 150,
   income: 3.2,
-  perPoint: 0.5,
+  perSector: 0.3,
   U: {
     inf: {
       n: 'Infanteri',
@@ -253,6 +266,9 @@ const Sim = (() => {
     return {
       ...map,
       id,
+      strongpoints: map.sectors.flatMap(({ strongpoints }, sector) =>
+        strongpoints.map((strongpoint) => ({ ...strongpoint, sector })),
+      ),
       halfWidth: map.width / 2,
       halfDepth: map.depth / 2,
       slots: slotsOf(map),
@@ -432,10 +448,33 @@ const Sim = (() => {
     return true;
   }
 
+  const NOBODY = -1;
+  function firstOwner(map: string, sector: number) {
+    const middle = (field(map).sectors.length - 1) / 2;
+    if (sector === middle) return NOBODY;
+    return sector < middle ? 0 : 1;
+  }
+  const forward = (s: Side) => (s ? -1 : 1);
+  const held = (G: Match, s: Side) => G.sectors.filter(({ own }) => own === s).length;
+  const canAdvanceInto = (G: Match, s: Side, sector: number) =>
+    G.sectors[sector].own !== s && G.sectors[sector - forward(s)]?.own === s;
+  const touchesFront = (G: Match, sector: number) =>
+    canAdvanceInto(G, 0, sector) || canAdvanceInto(G, 1, sector);
+  const isOpen = (G: Match, sector: number) =>
+    touchesFront(G, sector) && G.t >= G.sectors[sector].opensAt;
+  function captureBlock(G: Match, s: Side, strongpoint: number): CaptureBlock | null {
+    const { sector } = fieldOf(G).strongpoints[strongpoint];
+    if (G.sectors[sector].own === s || isOpen(G, sector)) return null;
+    if (touchesFront(G, sector))
+      return { why: 'notYetOpen', secondsLeft: G.sectors[sector].opensAt - G.t };
+    const takeFirst = G.sectors.findIndex((_, i) => canAdvanceInto(G, s, i));
+    return { why: 'behindFront', takeFirst };
+  }
+
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 4,
+      v: 5,
       map,
       rng: seed | 0,
       t: 0,
@@ -446,8 +485,13 @@ const Sim = (() => {
       proj: [],
       ev: [],
       over: null,
-      tick: [C.tickets, C.tickets],
-      pt: field(map).points.map(() => ({ own: -1, by: -1, p: 0 })),
+      left: C.matchSeconds,
+      pt: field(map).strongpoints.map(({ sector }) => ({
+        own: firstOwner(map, sector),
+        by: -1,
+        p: 0,
+      })),
+      sectors: field(map).sectors.map((_, i) => ({ own: firstOwner(map, i), opensAt: 0 })),
       sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0 })),
     };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
@@ -662,20 +706,82 @@ const Sim = (() => {
     G.ev.push({ k: 'shot', s, w: 'mg', x: b.x, z: b.z, X: e.x, Z: e.z, h: 4 });
   }
 
+  function contest(G: Match, i: number) {
+    const place = fieldOf(G).strongpoints[i];
+    if (!isOpen(G, place.sector)) return;
+    const p = G.pt[i];
+    const share = C.dt / C.capTime;
+    const [south, north] = [0, 1].map((s) =>
+      G.units.some(
+        (u) => u.s === s && u.k !== 'tank' && u.st !== 'retreat' && D(u, place) < C.capR,
+      ),
+    );
+    p.con = south && north;
+    if (south === north) {
+      if (!south) p.p = Math.max(0, p.p - 0.3 * share);
+      return;
+    }
+    const s = south ? 0 : 1;
+    if (p.own === s) {
+      p.p = Math.max(0, p.p - share);
+      return;
+    }
+    if (p.by !== s) {
+      p.p -= 2 * share;
+      if (p.p <= 0) {
+        p.p = 0;
+        p.by = s;
+      }
+    } else p.p += share;
+    if (p.p < 1) return;
+    Object.assign(p, { own: s, by: NOBODY, p: 0 });
+    G.sd[s].cap++;
+    G.ev.push({ k: 'cap', s, i });
+  }
+  function moveFront(G: Match) {
+    const { strongpoints } = fieldOf(G);
+    G.sectors.forEach((sector, i) => {
+      const inside = G.pt.filter((_, j) => strongpoints[j].sector === i);
+      if (!isOpen(G, i)) {
+        for (const p of inside) Object.assign(p, { own: sector.own, by: NOBODY, p: 0, con: false });
+        return;
+      }
+      const [{ own: s }] = inside;
+      if (s === NOBODY || s === sector.own || inside.some(({ own }) => own !== s)) return;
+      sector.own = s;
+      const next = G.sectors[i + forward(s)];
+      if (next && next.own !== s) next.opensAt = G.t + C.sectorPauseSeconds;
+      G.ev.push({ k: 'sector', s, i });
+    });
+  }
+  function runClock(G: Match) {
+    const left = G.left - C.dt;
+    const isRoundingRest = left < C.dt / 2;
+    G.left = isRoundingRest ? 0 : left;
+  }
+  function judge(G: Match) {
+    const [south, north] = [held(G, 0), held(G, 1)];
+    const leader = south > north ? 0 : 1;
+    if (Math.max(south, north) === G.sectors.length) G.over = { win: leader, t: G.t };
+    else if (!G.left) G.over = { win: south === north ? null : leader, t: G.t };
+  }
+
   // --- one simulation step ---
   function step(G: Match) {
     if (G.over) return;
     const { dt } = C;
-    const { points } = fieldOf(G);
+    const wasOpen = G.sectors.map((_, i) => isOpen(G, i));
     G.t += dt;
+    G.sectors.forEach((_, i) => {
+      if (!wasOpen[i] && isOpen(G, i)) G.ev.push({ k: 'open', i });
+    });
     const tk = Math.round(G.t / dt);
     for (const s of [0, 1]) {
       const sd = G.sd[s];
-      const n = G.pt.filter((p) => p.own === s).length;
       if (!(s && G.hold))
         sd.sup = Math.min(
           600,
-          sd.sup + (C.income + n * C.perPoint) * (s ? C.diff[G.diff].inc : 1) * dt,
+          sd.sup + (C.income + held(G, s) * C.perSector) * (s ? C.diff[G.diff].inc : 1) * dt,
         );
       const [q] = sd.q;
       if (q) q.t -= dt;
@@ -707,44 +813,11 @@ const Sim = (() => {
     G.proj = G.proj.filter((p) => p.t > 0);
     G.units = G.units.filter((u) => u.hp > 0);
     if (tk % 5 === 0) for (const s of [0, 1]) shootFromHeadquarters(G, s);
-    G.pt.forEach((p, i) => {
-      const c = points[i];
-      const on = [0, 1].map((s) =>
-        G.units.some((u) => u.s === s && u.k !== 'tank' && u.st !== 'retreat' && D(u, c) < C.capR),
-      );
-      p.con = on[0] && on[1];
-      if (on[0] !== on[1]) {
-        const s = on[0] ? 0 : 1;
-        if (p.own === s) p.p = Math.max(0, p.p - dt / C.capTime);
-        else {
-          if (p.by !== s) {
-            p.p -= (2 * dt) / C.capTime;
-            if (p.p <= 0) {
-              p.p = 0;
-              p.by = s;
-            }
-          } else p.p += dt / C.capTime;
-          if (p.p >= 1) {
-            p.own = s;
-            p.p = 0;
-            p.by = -1;
-            G.sd[s].cap++;
-            G.ev.push({ k: 'cap', s, i });
-          }
-        }
-      } else if (!on[0]) p.p = Math.max(0, p.p - (0.3 * dt) / C.capTime);
-    });
-    if (!G.hold) {
-      const d = G.pt.filter((p) => p.own === 0).length - G.pt.filter((p) => p.own === 1).length;
-      if (d) {
-        const l = d > 0 ? 1 : 0;
-        G.tick[l] = Math.max(0, G.tick[l] - Math.abs(d) * C.bleed * dt);
-        if (!G.tick[l]) {
-          G.over = { win: 1 - l, t: G.t };
-        }
-      }
-      ai(G, 1, C.diff[G.diff]);
-    }
+    G.pt.forEach((_, i) => contest(G, i));
+    moveFront(G);
+    if (!G.hold) runClock(G);
+    judge(G);
+    if (!G.hold && !G.over) ai(G, 1, C.diff[G.diff]);
   }
   function look(G: Match) {
     const { headquarters } = fieldOf(G);
@@ -1039,7 +1112,7 @@ const Sim = (() => {
 
   // --- AI: used by the enemy, and by both sides in automated tests ---
   function ai(G: Match, s: Side, o: Bot) {
-    const { halfWidth, headquarters, points } = fieldOf(G);
+    const { halfWidth, headquarters, strongpoints } = fieldOf(G);
     const sd = G.sd[s];
     const mine = G.units.filter((u) => u.s === s);
     const foe = G.units.filter((u) => u.s !== s && u.vis);
@@ -1138,13 +1211,16 @@ const Sim = (() => {
       let best = -1;
       let w = -1e9;
       G.pt.forEach((p, i) => {
-        const c = points[i];
+        const c = strongpoints[i];
+        const isPreparing = p.own === s && touchesFront(G, c.sector);
+        if (!isOpen(G, c.sector) && !isPreparing) return;
         const al = mine.filter((q) => q !== u && q.pt === i).length;
         const en = foe.filter((e) => D(e, c) < 14).length;
-        const holdValue = u.k === 'mg' ? 2 : -1;
+        const isBeingLost = p.own === s && p.by === 1 - s && p.p > 0;
         const v =
-          (p.own === s ? holdValue : 4) +
-          (p.own === 1 - s ? 1.5 : 0) -
+          (p.own === s ? 2 : 4) +
+          (p.own === 1 - s ? 1.5 : 0) +
+          (isBeingLost ? 5 : 0) -
           al * 2.6 +
           (u.k === 'inf' ? -en * 0.4 : en * 1.2) -
           D(u, c) * 0.09 +
@@ -1155,7 +1231,8 @@ const Sim = (() => {
           best = i;
         }
       });
-      const c = points[best];
+      if (best < 0) continue;
+      const c = strongpoints[best];
       if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue;
       u.pt = best;
       const standOff = u.k === 'tank' ? 8 : 4;
@@ -1164,6 +1241,10 @@ const Sim = (() => {
   }
   return {
     field,
+    held,
+    isOpen,
+    touchesFront,
+    captureBlock,
     newGame,
     step,
     buy,

@@ -4,6 +4,8 @@ import { discardMatch } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import { MenuItem, MenuList } from './kit.tsx';
 
+const GOAL =
+  'Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis.';
 const HEADING =
   'font-stencil text-[clamp(60px,17vw,96px)]/[.95] [text-shadow:0_3px_18px_#000a] short:text-[52px]/[.95]';
 
@@ -46,7 +48,7 @@ function Pause() {
         id="mb"
         className="mt-2 mb-6 max-w-[340px] text-lg/[1.35] short:mb-2 short:max-w-none short:text-base"
       >
-        Kuasai lebih banyak titik daripada musuh sampai poin merah habis.
+        {GOAL}
       </p>
       <MenuList key="pause" first="b1">
         <MenuItem id="b1" go={resume}>
@@ -66,4 +68,4 @@ function Pause() {
   );
 }
 
-export { HEADING, Pause };
+export { GOAL, HEADING, Pause };

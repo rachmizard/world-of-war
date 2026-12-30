@@ -60,12 +60,22 @@ interface Danger {
   edge: 'l' | 'r' | 't' | 'b';
   at: number;
 }
-// gren: null when no infantry is selected, 0 ready, otherwise seconds to wait. able: selected squads that take orders. keys: number keys that select this squad. prog: 0-1. loss: points each side loses per second
+// gren: null when no infantry is selected, 0 ready, otherwise seconds to wait. able: selected squads that take orders. keys: number keys that select this squad. prog: 0-1
+interface StrongpointView {
+  own: number;
+  by: number;
+  p: number;
+}
+interface SectorView {
+  own: number;
+  touchesFront: boolean;
+  opensIn: number;
+  strongpoints: StrongpointView[];
+}
 interface HudView {
-  tick: number[];
-  loss: number[];
-  low: boolean;
-  pt: { own: number; by: number; p: number }[];
+  secondsLeft: number;
+  isEnding: boolean;
+  sectors: SectorView[];
   sup: number;
   inc: number;
   cards: (Card | Queued | null)[];
@@ -77,8 +87,11 @@ interface HudView {
   gren: number | null;
   danger: Danger | null;
 }
+type Outcome = 'win' | 'loss' | 'draw';
 interface End {
-  win: boolean;
+  outcome: Outcome;
+  timeUp: boolean;
+  held: [mine: number, enemy: number];
   diff: Diff;
   t: number;
   kill: number;
@@ -210,4 +223,20 @@ for (const k of LIVE)
   });
 
 export { app, store, ui };
-export type { Card, Danger, End, HudView, Mode, Msg, Queued, Screen, Stat, Team, Tier, Txt };
+export type {
+  Card,
+  Danger,
+  End,
+  HudView,
+  Mode,
+  Msg,
+  Outcome,
+  Queued,
+  Screen,
+  SectorView,
+  Stat,
+  StrongpointView,
+  Team,
+  Tier,
+  Txt,
+};
