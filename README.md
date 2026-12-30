@@ -44,6 +44,7 @@ Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu h
 - Sektor jatuh kalau semua titiknya dipegang satu pihak. Sektor berikutnya terbuka 45 detik kemudian, dan sektor yang hilang bisa direbut lagi.
 - Titik di sektor yang tidak lagi di garis depan kembali ke pemilik sektornya.
 - Tiap sektor menambah pasokan.
+- Musuh membagi regunya ke beberapa titik, menjaga sektornya, dan merebut kembali sektor yang hilang. Regu musuh yang terluka mundur dulu ke markas.
 - Match berlangsung paling lama 20 menit. Kalau jumlah sektor sama saat waktu habis, hasilnya seri.
 
 Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, pilih **Lanjutkan** di menu utama. Match dibuka dalam keadaan jeda. Untuk membuangnya, jeda match, pilih **Keluar ke menu**, lalu **Hapus dan keluar**. Memulai match baru juga menghapus simpanan yang lama.
@@ -131,7 +132,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 ## Uji keseimbangan
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
-- `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan.
+- `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
 
 ## Uji visual
 

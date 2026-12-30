@@ -5,7 +5,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 | Perintah | Yang diperiksa | Lama |
 |---|---|---|
 | `bun run baseline:sim` | `CFG`, data peta, dan state sim sama persis di 12 match | 3 detik |
-| `bun run test:sim` | Aturan sim: peta kedua, aturan Territory di Omaha, dan batas 8 regu | 3 detik |
+| `bun run test:sim` | Aturan sim: peta kedua, aturan Territory di Omaha, batas 8 regu, dan perilaku musuh | 3 detik |
 | `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 12 menit |
 | `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
 | `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame, saat tenang, saat perang, dan dengan 6 dan 8 regu per pihak di layar | 2 menit |
@@ -20,6 +20,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 ## Catatan
 
 - Butuh Node.js 22.18 atau lebih baru selain Bun. Pembulatan angka di Bun sedikit beda dari Chrome, jadi sim yang harus sama persis dijalankan dengan Node.
+- Node dan Chrome membulatkan `sin`, `cos`, dan `atan2` sedikit berbeda pada sebagian angka. Kalau adegan gagal di `browser sim = Node sim` dengan beda hanya di digit terakhir, pilih detik atau seed lain untuk `state()` di `scenes.spec.ts`.
 - Gambar dibuat tanpa GPU (SwiftShader), jadi `msPerFrame` jauh lebih lambat dari HP atau laptop asli. Bandingkan hanya di mesin yang sama.
 - `settle()` di `harness.ts` menunggu beberapa frame browser tanpa frame game. HUD bawah dipasang dulu, lalu ukuran kanvas berubah, dan perubahan setelah frame game terakhir akan mengosongkan kanvas.
 - `GAME_URL` mengarahkan uji ke build lain. `MAX_DIFF` mengatur bagian piksel yang boleh beda (bawaan 0,001), `THRESHOLD` mengatur beda warna yang diabaikan (bawaan 0,01). Bawaan ini menangkap perubahan cahaya matahari 3%.

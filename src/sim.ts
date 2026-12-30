@@ -140,6 +140,32 @@ export interface Match {
   sectors: SectorState[];
   sd: SideState[];
 }
+interface BotPriorities {
+  footRetreatHealth: number;
+  tankRetreatHealth: number;
+  enemyNearMetres: number;
+  enemyInSightMetres: number;
+  attack: number;
+  regainStrongpoint: number;
+  nobodyAttacks: number;
+  undoEnemyGain: number;
+  guard: number;
+  underThreat: number;
+  lastStrongpoint: number;
+  quietInOurSector: number;
+  quietAndGuarded: number;
+  quietInEnemySector: number;
+  machineGunOnGuard: number;
+  sameTarget: number;
+  perMetre: number;
+  chance: number;
+  attackers: number;
+  mostGuards: number;
+  crowd: number;
+  overcrowd: number;
+  infantryPerEnemy: number;
+  tankPerEnemy: number;
+}
 interface Config {
   dt: number;
   matchSeconds: number;
@@ -157,6 +183,7 @@ interface Config {
   prone: number;
   pin: number;
   diff: Record<Diff, Bot & { n: string; inc: number }>;
+  bot: BotPriorities;
 }
 
 // ===== DATA: all balance numbers =====
@@ -206,8 +233,34 @@ const CFG: Config = {
   pin: 90,
   diff: {
     easy: { n: 'Mudah', inc: 0.48, think: 5.2, skill: 0.1 },
-    normal: { n: 'Normal', inc: 0.62, think: 2.8, skill: 0.4 },
+    normal: { n: 'Normal', inc: 0.79, think: 2.8, skill: 0.4 },
     hard: { n: 'Sulit', inc: 0.96, think: 1.35, skill: 0.8 },
+  },
+  bot: {
+    footRetreatHealth: 0.75,
+    tankRetreatHealth: 0.4,
+    enemyNearMetres: 14,
+    enemyInSightMetres: 36,
+    attack: 3,
+    regainStrongpoint: 7,
+    nobodyAttacks: 2,
+    undoEnemyGain: 3,
+    guard: 7,
+    underThreat: 4,
+    lastStrongpoint: 6,
+    quietInOurSector: -2,
+    quietAndGuarded: -6,
+    quietInEnemySector: -8,
+    machineGunOnGuard: 3,
+    sameTarget: 3,
+    perMetre: -0.08,
+    chance: 1.2,
+    attackers: 2,
+    mostGuards: 3,
+    crowd: -2,
+    overcrowd: -4,
+    infantryPerEnemy: -0.4,
+    tankPerEnemy: 1.2,
   },
 };
 
@@ -1110,6 +1163,45 @@ const Sim = (() => {
     }
   }
 
+  function strongpointPriority(G: Match, u: Unit, i: number, mine: Unit[], foe: Unit[]) {
+    const B = C.bot;
+    const { strongpoints } = fieldOf(G);
+    const place = strongpoints[i];
+    const point = G.pt[i];
+    const isOurs = point.own === u.s;
+    const isOurSector = G.sectors[place.sector].own === u.s;
+    const enemy = 1 - u.s;
+    const isEnemyGain =
+      !isOurSector && point.own === enemy && firstOwner(G.map, place.sector) !== enemy;
+    const enemiesNear = foe.filter((e) => D(e, place) < B.enemyNearMetres).length;
+    const isThreatened = isOurs && (enemiesNear > 0 || (point.by === enemy && point.p > 0));
+    const isQuiet = isOurs && !foe.some((e) => D(e, place) < B.enemyInSightMetres);
+    const comrades = mine.filter(
+      (o) => o !== u && o.pt === i && o.st !== 'retreat' && (o.k === 'tank') === (u.k === 'tank'),
+    ).length;
+    const oursInSector = G.pt.filter(
+      ({ own }, j) => own === u.s && strongpoints[j].sector === place.sector,
+    ).length;
+
+    let priority = isOurSector ? B.regainStrongpoint : B.attack;
+    if (!isOurs && !comrades) priority += B.nobodyAttacks;
+    if (isEnemyGain) priority += B.undoEnemyGain;
+    if (isOurs) priority = B.guard;
+    if (isThreatened) priority += B.underThreat;
+    if (isThreatened && isOurSector && oursInSector === 1) priority += B.lastStrongpoint;
+    if (isQuiet && !isOurSector) priority += B.quietInEnemySector;
+    if (isQuiet && isOurSector) priority += comrades ? B.quietAndGuarded : B.quietInOurSector;
+
+    const enough = isOurSector ? clamp(enemiesNear, 1, B.mostGuards) : B.attackers;
+    priority += comrades * (comrades < enough ? B.crowd : B.overcrowd);
+
+    if (u.k === 'inf') priority += enemiesNear * B.infantryPerEnemy;
+    if (u.k === 'tank') priority += enemiesNear * B.tankPerEnemy;
+    if (u.k === 'mg' && isOurSector) priority += B.machineGunOnGuard;
+    if (u.pt === i) priority += B.sameTarget;
+    return priority + D(u, place) * B.perMetre + rnd(G) * B.chance;
+  }
+
   // --- AI: used by the enemy, and by both sides in automated tests ---
   function ai(G: Match, s: Side, o: Bot) {
     const { halfWidth, headquarters, strongpoints } = fieldOf(G);
@@ -1141,7 +1233,7 @@ const Sim = (() => {
       const hot = G.t - u.hit < 3;
       if (
         hot &&
-        h < (u.k === 'tank' ? 0.3 : 0.36) &&
+        h < (u.k === 'tank' ? C.bot.tankRetreatHealth : C.bot.footRetreatHealth) &&
         D(u, b) > 14 &&
         rnd(G) < 0.45 + o.skill * 0.5
       ) {
@@ -1210,22 +1302,11 @@ const Sim = (() => {
       if (u.k === 'mg' && u.set > 0 && u.tgt) continue;
       let best = -1;
       let w = -1e9;
-      G.pt.forEach((p, i) => {
-        const c = strongpoints[i];
-        const isPreparing = p.own === s && touchesFront(G, c.sector);
-        if (!isOpen(G, c.sector) && !isPreparing) return;
-        const al = mine.filter((q) => q !== u && q.pt === i).length;
-        const en = foe.filter((e) => D(e, c) < 14).length;
-        const isBeingLost = p.own === s && p.by === 1 - s && p.p > 0;
-        const v =
-          (p.own === s ? 2 : 4) +
-          (p.own === 1 - s ? 1.5 : 0) +
-          (isBeingLost ? 5 : 0) -
-          al * 2.6 +
-          (u.k === 'inf' ? -en * 0.4 : en * 1.2) -
-          D(u, c) * 0.09 +
-          (u.pt === i ? 1.6 : 0) +
-          rnd(G) * 1.2;
+      G.pt.forEach(({ own }, i) => {
+        const { sector } = strongpoints[i];
+        const isPreparing = own === s && touchesFront(G, sector);
+        if (!isOpen(G, sector) && !isPreparing) return;
+        const v = strongpointPriority(G, u, i, mine, foe);
         if (v > w) {
           w = v;
           best = i;
