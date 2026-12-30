@@ -1,8 +1,9 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AUTO, SC, TAU, U, cam3, clamp, field, hyp, lerp, reseed, rr } from './core.ts';
 import { app, store } from './state.ts';
 import type { Team } from './state.ts';
-import type { Road } from '../maps.ts';
+import type { Obstacle, Road } from '../maps.ts';
 import {
   QS,
   UU,
@@ -14,7 +15,18 @@ import {
   uber,
   waterMat,
 } from './materials.ts';
-import { inland } from './scenery/inland.ts';
+import { inland, inlandModels } from './scenery/inland.ts';
+import {
+  bluff,
+  bluffRise,
+  cropAt,
+  isInVillage,
+  isOnBluff,
+  landAt,
+  roadWidthOnBluff,
+  trenches,
+  withTrenches,
+} from './scenery/inlandGround.ts';
 import { shore } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
@@ -67,16 +79,19 @@ const CR: [x: number, z: number, r: number, d: number][] = [];
     }
   }
 }
+const LEVELLED_FOR_HOUSES = 0.45;
 function hill(x: number, z: number) {
   const e = Math.max(Math.abs(x) - (halfWidth + 1), 0);
   const f = Math.max(-z - (halfDepth + 2), 0);
   const v =
     (e * 0.2 + e * e * 0.006 + f * 0.16 + f * f * 0.005) *
     (0.55 + 0.9 * nf(x * 0.06, z * 0.06)) *
-    (1 - smooth(sandEdge - 11, sandEdge + 13, z));
+    (1 - smooth(sandEdge - 11, sandEdge + 13, z)) *
+    (isInVillage(z) ? LEVELLED_FOR_HOUSES : 1);
   return 11 * (1 - Math.exp(-v / 11));
 }
 const waterline = halfDepth - 11;
+const DRY_ABOVE_WATER = 0.15;
 function height(x: number, z: number) {
   let h =
     (nf(x * 0.13 + 3, z * 0.13) - 0.5) *
@@ -93,7 +108,8 @@ function height(x: number, z: number) {
           ? -d * (1 - q * q) * (1 - 0.25 * q) + 0.14 * q * q * Math.min(1, r * 0.7)
           : 0.14 * Math.min(1, r * 0.7) * (1 - (q - 1) / 0.7);
   }
-  return h + hill(x, z);
+  h += hill(x, z) + bluffRise(z);
+  return withTrenches(x, z, h, WY + DRY_ABOVE_WATER);
 }
 const HX = groundReach.x * 4 + 1;
 const HZ = groundReach.z * 4 + 1;
@@ -113,6 +129,7 @@ function hAt(x: number, z: number) {
   const k = i + j * HX;
   return lerp(lerp(HG[k], HG[k + 1], f), lerp(HG[k + HX], HG[k + HX + 1], f), g);
 }
+const riseAt = (z: number) => bluffRise(z * UU.uTurn.value);
 const foot = (x: number, z: number) => Math.max(hAt(x, z), WY - 0.3); // foot height: shallow water only reaches the calf
 
 // ground mix map: R road, G crater, B baked contact shadow
@@ -141,13 +158,40 @@ let roadAt: (x: number, z: number) => number;
       g.quadraticCurveTo(X(controlX), Z(controlZ), X(x), Z(z));
     g.stroke();
   };
+  const NARROWING_STEP = 2;
+  const inBand = (south: number, north: number, paint: () => void) => {
+    g.save();
+    g.beginPath();
+    g.rect(0, Z(north), W, Z(south) - Z(north));
+    g.clip();
+    paint();
+    g.restore();
+  };
   for (const [w, c] of [
     [5.6, '#380000'],
     [4.4, '#480000'],
     [3.2, '#500000'],
     [2, '#300000'],
   ] as [number, string][])
-    for (const path of field.roads) road(w * path.relativeWidth, c, path);
+    for (const path of field.roads) {
+      inBand(halfDepth, bluff.south, () => road(w * path.relativeWidth, c, path));
+      inBand(bluff.north, -halfDepth, () => road(w * path.relativeWidth, c, path));
+      for (let z = bluff.south; z > bluff.north; z -= NARROWING_STEP)
+        inBand(z, z - NARROWING_STEP, () =>
+          road(w * path.relativeWidth * roadWidthOnBluff(z - NARROWING_STEP / 2), c, path),
+        );
+    }
+  for (const [w, c] of [
+    [4, '#580000'],
+    [1.7, '#00b800'],
+  ] as [number, string][])
+    for (const line of trenches) {
+      g.strokeStyle = c;
+      g.lineWidth = w * PIXELS_PER_METRE;
+      g.beginPath();
+      line.forEach(([x, z]) => g.lineTo(X(x), Z(z)));
+      g.stroke();
+    }
   const blob = (x: number, z: number, rx: number, rz: number, a: number, c: string) => {
     g.save();
     g.translate(X(x), Z(z));
@@ -183,7 +227,9 @@ let roadAt: (x: number, z: number) => number;
   UU.uMask.value = t;
 }
 // ground mesh is dense on the battlefield and sparse outside. Water uses the same mesh so the edges fit
-let groundM: T.Mesh;
+const groundM = new T.Group();
+const groundSurface = new T.BufferGeometry();
+const GROUND_STRIP_METRES = 20;
 let waterM: T.Mesh;
 const view = new T.Frustum();
 const viewProjection = new T.Matrix4();
@@ -199,6 +245,11 @@ function isInView(x: number, y: number, z: number, reachMetres: number) {
   const heightInMirror = 2 * WY - y;
   surroundings.center.y = heightInMirror;
   return view.intersectsSphere(surroundings);
+}
+function cullGround() {
+  aimView();
+  for (const strip of groundM.children as T.Mesh[])
+    strip.visible = view.intersectsBox(strip.geometry.boundingBox!);
 }
 const WATER_PATCH_METRES = 4;
 const waterPatches: T.Box3[] = [];
@@ -227,7 +278,7 @@ function eachWaterPatchInView(visit: (patch: T.Box3) => void) {
   const nx = xs.length;
   const nz = zs.length;
   const pos = new Float32Array(nx * nz * 3);
-  const idx: number[] = [];
+  const land = new Float32Array(nx * nz * 4);
   const wp: number[] = [];
   const wd: number[] = [];
   const wi: number[] = [];
@@ -238,6 +289,7 @@ function eachWaterPatchInView(visit: (patch: T.Box3) => void) {
       pos[k] = xs[i];
       pos[k + 1] = height(xs[i], zs[j]);
       pos[k + 2] = zs[j];
+      land.set(landAt(xs[i], zs[j]), (i + j * nx) * 4);
     }
   const wv = (v: number) => {
     if (!wm.has(v)) {
@@ -247,7 +299,14 @@ function eachWaterPatchInView(visit: (patch: T.Box3) => void) {
     }
     return wm.get(v)!;
   };
-  for (let j = 0; j < nz - 1; j++)
+  const strips: number[][] = [];
+  const idx: number[] = [];
+  let stripStart = -Infinity;
+  for (let j = 0; j < nz - 1; j++) {
+    if (zs[j] - stripStart >= GROUND_STRIP_METRES) {
+      stripStart = zs[j];
+      strips.push([]);
+    }
     for (let i = 0; i < nx - 1; i++) {
       const a = i + j * nx;
       const b = a + 1;
@@ -258,16 +317,29 @@ function eachWaterPatchInView(visit: (patch: T.Box3) => void) {
         [b, c, d],
       ]) {
         idx.push(...t);
+        strips.at(-1)!.push(...t);
         if (t.some((v) => pos[v * 3 + 1] < WY)) wi.push(...t.map(wv));
       }
     }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  groundM = new T.Mesh(g, groundMat());
-  groundM.receiveShadow = true;
-  groundM.frustumCulled = false;
+  }
+  groundSurface.setAttribute('position', new T.BufferAttribute(pos, 3));
+  groundSurface.setIndex(idx);
+  groundSurface.computeVertexNormals();
+  groundSurface.setAttribute('land', new T.BufferAttribute(land, 4));
+  const material = groundMat();
+  const vertexAt = new T.Vector3();
+  for (const strip of strips) {
+    const g = new T.BufferGeometry();
+    for (const [name, attribute] of Object.entries(groundSurface.attributes))
+      g.setAttribute(name, attribute);
+    g.setIndex(strip);
+    g.boundingBox = new T.Box3();
+    for (const vertex of strip) g.boundingBox.expandByPoint(vertexAt.fromArray(pos, vertex * 3));
+    const mesh = new T.Mesh(g, material);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    groundM.add(mesh);
+  }
   const patchByCell = new Map<string, T.Box3>();
   const corner = new T.Vector3();
   for (let i = 0; i < wi.length; i += 3) {
@@ -595,7 +667,17 @@ const cross = (s: number) => [
 
 // --- buildings and cover ---
 // The keys are the sim's obstacle and cover kinds (CFG in sim.ts). What players see: house is a stone farmhouse, oiltank a concrete bunker, derrick a ruined church tower, wreck a burnt-out truck
-const M: Record<string, () => Part[]> = {
+const sackGeometry = (() => {
+  const g = ball(0.5, HD ? 9 : 7, HD ? 6 : 4);
+  const p = g.attributes.position;
+  const squared = (v: number) => (Math.sign(v) * (Math.abs(v) * 2) ** 0.72) / 2;
+  for (let i = 0; i < p.count; i++)
+    p.setXYZ(i, squared(p.getX(i)), squared(p.getY(i)), squared(p.getZ(i)));
+  g.computeVertexNormals();
+  return smoothN(g);
+})();
+const sack = () => sackGeometry;
+const M: Record<string, (halfWidth: number, halfDepth: number) => Part[]> = {
   house: () => {
     const st = ['#b4a98f', '#a2977f', '#c0b59a'];
     const wood = '#5a3f27';
@@ -997,19 +1079,7 @@ const M: Record<string, () => Part[]> = {
   sandbags: () => {
     const o: Part[] = [];
     const cs = ['#a8936a', '#96825b', '#b39e74', '#8d7a56'];
-    const g = ball(0.5, HD ? 9 : 7, HD ? 6 : 4);
-    {
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i);
-        const y = p.getY(i);
-        const z = p.getZ(i);
-        const k = (v: number) => (Math.sign(v) * (Math.abs(v) * 2) ** 0.72) / 2;
-        p.setXYZ(i, k(x), k(y), k(z));
-      }
-      g.computeVertexNormals();
-      smoothN(g);
-    }
+    const g = sack();
     for (let r = 0; r < 4; r++)
       for (let i = 0; i < 6 - (r === 3 ? 2 : r % 2); i++)
         for (const s of r < 2 ? [-0.24, 0.26] : [0])
@@ -1069,22 +1139,36 @@ const M: Record<string, () => Part[]> = {
     return o;
   },
 };
-const sceneryKit = { P, at, box, cyl, rock, hAt, rr };
-const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000 };
+const sceneryKit = { P, at, box, cyl, rock, prof, rbox, lathe, sack, hAt, rr };
+Object.assign(M, inlandModels(sceneryKit));
+const SCATTER_SEED = { shore: 1000, inland: 2000, plants: 3000, army: 4000 };
 type SceneryKit = typeof sceneryKit;
 const burningBunkers = [
   { sceneryX: 13, sceneryZ: northHq.z - 4, size: 1.2 },
   { sceneryX: -14, sceneryZ: northHq.z - 5, size: 1.1 },
 ];
+const SMALLEST_SHADOW_RADIUS = 0.35;
+const castsVisibleShadow = ({ geo, m }: Part) => {
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  return geo.boundingSphere!.radius * m.getMaxScaleOnAxis() > SMALLEST_SHADOW_RADIUS;
+};
+const countCorners = (parts: Part[]) =>
+  parts.reduce((sum, { geo }) => sum + (geo.index ?? geo.attributes.position).count, 0);
+const FACES_THE_SEA = ['casemate', 'lookout', 'haystack'];
+function facing({ k, z, w, d }: Obstacle) {
+  if (FACES_THE_SEA.includes(k)) return 0;
+  if (k === 'rock' && d > w) return Math.PI / 2;
+  return z < 0 ? Math.PI : 0;
+}
 const ALLOBJ: Part[] = [];
 {
   const all = ALLOBJ;
   const G0 = (x: number, z: number) => hAt(x, z);
   field.obstacles.forEach((o) =>
-    all.push(...at(M[o.k](), o.x, G0(o.x, o.z) - 0.03, o.z, o.z < 0 ? Math.PI : 0)),
+    all.push(...at(M[o.k](o.w, o.d), o.x, G0(o.x, o.z) - 0.03, o.z, facing(o))),
   );
   field.cover.forEach(([x, z, a, k]) => {
-    const m = M[k]();
+    const m = M[k](0, 0);
     const c = Math.cos(a);
     const s = Math.sin(a);
     m.forEach((p) => {
@@ -1283,13 +1367,13 @@ const ALLOBJ: Part[] = [];
         northHq.z - 0.6 + rr() * 0.4,
       ),
     );
-  const k7 = M.sandbags();
-  const k8 = M.sandbags();
+  const k7 = M.sandbags(0, 0);
+  const k8 = M.sandbags(0, 0);
   all.push(
     ...at(k7, -7.6, G0(-7.6, northHq.z + 1), northHq.z + 1),
     ...at(k8, 7.6, G0(7.6, northHq.z + 1), northHq.z + 1),
     ...burningBunkers.flatMap(({ sceneryX, sceneryZ, size }) =>
-      at(M.oiltank(), sceneryX, G0(sceneryX, sceneryZ), sceneryZ, Math.PI, size),
+      at(M.oiltank(0, 0), sceneryX, G0(sceneryX, sceneryZ), sceneryZ, Math.PI, size),
     ),
   );
   for (let i = 0; i < 46 * scenerySets; i++) {
@@ -1325,7 +1409,12 @@ const ALLOBJ: Part[] = [];
     else zone.set(k, [p]);
   }
   for (const ps of zone.values()) {
-    const m = new T.Mesh(merge(ps, { ao: 0.9, gy: hAt }), VM);
+    const casters = ps.filter(castsVisibleShadow);
+    const others = ps.filter((part) => !castsVisibleShadow(part));
+    const geometry = merge([...casters, ...others], { ao: 0.9, gy: hAt });
+    const m = new T.Mesh(geometry, VM);
+    m.onBeforeShadow = () => geometry.setDrawRange(0, countCorners(casters));
+    m.onAfterShadow = () => geometry.setDrawRange(0, Infinity);
     m.castShadow = true;
     m.receiveShadow = true;
     propG.add(m);
@@ -1357,14 +1446,38 @@ const nrm = (v: number[]) => {
   const l = Math.hypot(...v) || 1;
   return v.map((t) => t / l);
 };
+type DrawRange = [start: number, count: number];
+interface DetailedPlant {
+  geometry: T.BufferGeometry;
+  near: DrawRange;
+  far: DrawRange;
+  shadow: DrawRange;
+}
+const inOneVersion = (geometry: T.BufferGeometry): DetailedPlant => {
+  const all: DrawRange = [0, geometry.index!.count];
+  return { geometry, near: all, far: all, shadow: all };
+};
+const NEAR_PLANTS_WITHIN = 24;
+const cameraOnField = new T.Vector3();
 let grassI: T.Group;
 reseed(SCATTER_SEED.plants);
 {
   // bushes and leafy trees
-  const clump = (leaves: number, r: number, seed: number, low = 0.1) => {
+  interface Foliage {
+    share: number;
+    size: number;
+  }
+  const NEAR: Foliage = HD ? { share: 1, size: 1 } : { share: 0.55, size: 1.35 };
+  const FAR: Foliage = HD ? { share: 0.42, size: 1.5 } : { share: 0.28, size: 1.85 };
+  const clump = (
+    leaves: number,
+    r: number,
+    seed: number,
+    { share, size: big }: Foliage,
+    low = 0.1,
+  ) => {
     const f = leafGeo();
-    const big = HD ? 1 : 1.35;
-    const n = HD ? leaves : (leaves * 0.55) | 0;
+    const n = (leaves * share) | 0;
     for (let i = 0; i < n; i++) {
       const a = nh(i, seed) * TAU;
       const e = low + (1 - low) * nh(i, seed + 1);
@@ -1389,60 +1502,112 @@ reseed(SCATTER_SEED.plants);
     }
     return f.done();
   };
-  const bushG = merge([
-    P(clump(70, 1, 11), '#51702f', 'leaf', 0, 0.05, 0, 0, 0, 0, 1.15, 0.85, 1.15),
-    P(clump(30, 0.7, 17), '#64843a', 'leaf', 0.7, 0.05, 0.35),
-  ]);
-  const treeG = merge([
-    limb([0, -0.3, 0], [0.25, 4.2, 0], 0.24, '#5b4b3a', 'trunk', 7),
-    limb([0.25, 3.4, 0], [1.6, 5.6, 0.5], 0.12, '#5b4b3a', 'trunk', 6),
-    limb([0.25, 3.6, 0], [-1.3, 5.4, -0.6], 0.12, '#5b4b3a', 'trunk', 6),
-    P(clump(90, 2.1, 21, -0.25), '#41622a', 'leaf', 0.3, 6, 0),
-    P(clump(70, 1.7, 25, -0.2), '#4b6d2e', 'leaf', 1.9, 5.3, 0.7),
-    P(clump(70, 1.7, 29, -0.2), '#3c5a27', 'leaf', -1.6, 5.1, -0.8),
-    P(clump(50, 1.4, 33, -0.2), '#557632', 'leaf', 0.2, 5.2, 1.7),
-  ]);
-  // apple trees in the orchards, and the hedgerows that divide the fields. Both stay outside the battlefield: the sim knows no cover there
-  const appleG = merge([
-    limb([0, -0.3, 0], [0.1, 1.5, 0], 0.2, '#5b4a38', 'trunk', 7),
-    limb([0.1, 1.3, 0], [0.85, 2.4, 0.35], 0.09, '#5b4a38', 'trunk', 5),
-    limb([0.1, 1.35, 0], [-0.75, 2.3, -0.3], 0.09, '#5b4a38', 'trunk', 5),
-    P(clump(80, 1.5, 41, -0.35), '#4f7a30', 'leaf', 0, 2.75, 0),
-    P(clump(45, 1.1, 43, -0.3), '#5f8a38', 'leaf', 0.8, 2.45, 0.55),
-    P(clump(45, 1.1, 47, -0.3), '#456e2c', 'leaf', -0.75, 2.55, -0.5),
-    ...Array.from({ length: 16 }, (_, i) => {
-      const a = nh(i, 51) * TAU;
-      const y = nh(i, 52) * 1.3 - 0.45;
-      const k = Math.sqrt(Math.max(0, 1 - (y * y) / 1.8)) * 1.7;
-      return P(
-        new T.IcosahedronGeometry(0.11, 0),
-        i % 4 ? '#b5362a' : '#c9a132',
-        'wood',
-        Math.cos(a) * k,
-        2.75 + y,
-        Math.sin(a) * k,
-      );
-    }),
-  ]);
-  const hedgeG = merge([
-    P(rock(1, 4, 1), '#4a3b26', 'soil', 0, 0.05, 0, 0, 0, 0, 1, 0.55, 2.3),
-    ...[-1.25, 0, 1.25].map((z, i) =>
-      P(
-        clump(55, 1, 61 + i, -0.1),
-        ['#3d5f27', '#486b2b', '#355422'][i],
-        'leaf',
-        i === 1 ? 0.1 : -0.08,
-        0.45 + (i === 1 ? 0.25 : 0),
-        z,
-        0,
-        0,
-        0,
-        1.15,
-        1.2,
-        1.05,
+  const SHADOW_SHARE_OF_CLUMP = 0.9;
+  const shadowOf = (r: number, x: number, y: number, z: number, tallness = 1, depthShare = 1) =>
+    P(
+      new T.IcosahedronGeometry(r * SHADOW_SHARE_OF_CLUMP, 0),
+      '#000000',
+      'leaf',
+      x,
+      y,
+      z,
+      0,
+      0,
+      0,
+      1,
+      tallness,
+      depthShare,
+    );
+  const stem = (from: P3, to: P3, r: number, foliage: Foliage, sides: number) =>
+    limb(from, to, r, '#5b4a39', 'trunk', foliage === NEAR ? sides : 5);
+  const detailed = (model: (foliage: Foliage) => Part[], shadow: Part[]): DetailedPlant => {
+    const versions = [merge(model(NEAR)), merge(model(FAR)), merge(shadow)];
+    const [near, far, shade] = versions.map((version) => version.index!.count);
+    return {
+      geometry: mergeGeometries(versions),
+      near: [0, near],
+      far: [near, far],
+      shadow: [near + far, shade],
+    };
+  };
+  const bushG = detailed(
+    (foliage) => [
+      P(clump(70, 1, 11, foliage), '#51702f', 'leaf', 0, 0.05, 0, 0, 0, 0, 1.15, 0.85, 1.15),
+      P(clump(30, 0.7, 17, foliage), '#64843a', 'leaf', 0.7, 0.05, 0.35),
+    ],
+    [shadowOf(1.1, 0.15, 0.25, 0.1, 0.8)],
+  );
+  const treeG = detailed(
+    (foliage) => [
+      stem([0, -0.3, 0], [0.25, 4.2, 0], 0.24, foliage, 7),
+      stem([0.25, 3.4, 0], [1.6, 5.6, 0.5], 0.12, foliage, 6),
+      stem([0.25, 3.6, 0], [-1.3, 5.4, -0.6], 0.12, foliage, 6),
+      P(clump(90, 2.1, 21, foliage, -0.25), '#41622a', 'leaf', 0.3, 6, 0),
+      P(clump(70, 1.7, 25, foliage, -0.2), '#4b6d2e', 'leaf', 1.9, 5.3, 0.7),
+      P(clump(70, 1.7, 29, foliage, -0.2), '#3c5a27', 'leaf', -1.6, 5.1, -0.8),
+      P(clump(50, 1.4, 33, foliage, -0.2), '#557632', 'leaf', 0.2, 5.2, 1.7),
+    ],
+    [
+      stem([0, -0.3, 0], [0.25, 4.2, 0], 0.24, FAR, 5),
+      shadowOf(2.1, 0.3, 6.2, 0),
+      shadowOf(1.7, 1.9, 5.5, 0.7),
+      shadowOf(1.7, -1.6, 5.3, -0.8),
+      shadowOf(1.4, 0.2, 5.4, 1.7),
+    ],
+  );
+  const APPLES_NEAR = 16;
+  const APPLES_FAR = 6;
+  const appleG = detailed(
+    (foliage) => [
+      stem([0, -0.3, 0], [0.1, 1.5, 0], 0.2, foliage, 7),
+      stem([0.1, 1.3, 0], [0.85, 2.4, 0.35], 0.09, foliage, 5),
+      stem([0.1, 1.35, 0], [-0.75, 2.3, -0.3], 0.09, foliage, 5),
+      P(clump(80, 1.5, 41, foliage, -0.35), '#4f7a30', 'leaf', 0, 2.75, 0),
+      P(clump(45, 1.1, 43, foliage, -0.3), '#5f8a38', 'leaf', 0.8, 2.45, 0.55),
+      P(clump(45, 1.1, 47, foliage, -0.3), '#456e2c', 'leaf', -0.75, 2.55, -0.5),
+      ...Array.from({ length: foliage === NEAR ? APPLES_NEAR : APPLES_FAR }, (_, i) => {
+        const a = nh(i, 51) * TAU;
+        const y = nh(i, 52) * 1.3 - 0.45;
+        const k = Math.sqrt(Math.max(0, 1 - (y * y) / 1.8)) * 1.7;
+        return P(
+          new T.OctahedronGeometry(0.13, 0),
+          i % 4 ? '#b5362a' : '#c9a132',
+          'wood',
+          Math.cos(a) * k,
+          2.75 + y,
+          Math.sin(a) * k,
+        );
+      }),
+    ],
+    [
+      stem([0, -0.3, 0], [0.1, 1.5, 0], 0.2, FAR, 5),
+      shadowOf(1.6, 0, 2.8, 0),
+      shadowOf(1.1, 0.8, 2.5, 0.55),
+      shadowOf(1.1, -0.75, 2.6, -0.5),
+    ],
+  );
+  const hedgeG = detailed(
+    (foliage) => [
+      P(rock(1, 4, foliage === NEAR ? 1 : 0), '#4a3b26', 'soil', 0, 0.05, 0, 0, 0, 0, 1, 0.55, 2.3),
+      ...[-1.25, 0, 1.25].map((z, i) =>
+        P(
+          clump(55, 1, 61 + i, foliage, -0.1),
+          ['#3d5f27', '#486b2b', '#355422'][i],
+          'leaf',
+          i === 1 ? 0.1 : -0.08,
+          0.45 + (i === 1 ? 0.25 : 0),
+          z,
+          0,
+          0,
+          0,
+          1.15,
+          1.2,
+          1.05,
+        ),
       ),
-    ),
-  ]);
+    ],
+    [shadowOf(1.2, 0, 0.6, 0, 1, 2)],
+  );
   const bush: P2[] = [];
   const tree: P2[] = [];
   const apple: P2[] = [];
@@ -1456,35 +1621,36 @@ reseed(SCATTER_SEED.plants);
   const outOfViewWhenTurned = -halfDepth - 14;
   const treesBeyondTheNorthernEdge = 31;
   const treesBesideTheField = 61 * thinnedScenerySets;
-  for (let i = 0; i < treesBeyondTheNorthernEdge + treesBesideTheField; i++) {
-    const n = i < treesBeyondTheNorthernEdge;
-    const s = rr() < 0.5 ? -1 : 1;
-    tree.push(
-      n
-        ? [(rr() - 0.5) * (width + 30), outOfViewWhenTurned - rr() * 18]
-        : [s * (halfWidth + 3 + rr() * 26), -halfDepth - 18 + rr() * (sandEdge + halfDepth + 13)],
-    );
+  const isOpenGround = (z: number) => isOnBluff(z) || isInVillage(z);
+  for (let i = 0; i < treesBeyondTheNorthernEdge; i++)
+    tree.push([(rr() - 0.5) * (width + 30), outOfViewWhenTurned - rr() * 18]);
+  for (let i = 0; i < treesBesideTheField; i++) {
+    const x = (rr() < 0.5 ? -1 : 1) * (halfWidth + 3 + rr() * 26);
+    const z = -halfDepth - 18 + rr() * (sandEdge + halfDepth + 13);
+    if (!isOpenGround(z)) tree.push([x, z]);
   }
   for (let i = 0; i < 110 * thinnedScenerySets; i++) {
     const x = (rr() - 0.5) * (width - 6);
     const z = 12 - halfDepth + rr() * (sandEdge + halfDepth - 11);
-    if (near(x, z, 3)) bush.push([x, z]);
+    if (near(x, z, 3) && !isInVillage(z) && !cropAt(x, z)) bush.push([x, z]);
   }
-  for (let i = 0; i < 170 * thinnedScenerySets; i++)
-    bush.push([
-      (rr() < 0.5 ? -1 : 1) * (halfWidth - 3.2 + rr() * 16),
-      -halfDepth - 14 + rr() * (sandEdge + halfDepth + 17),
-    ]);
+  for (let i = 0; i < 170 * thinnedScenerySets; i++) {
+    const x = (rr() < 0.5 ? -1 : 1) * (halfWidth - 3.2 + rr() * 16);
+    const z = -halfDepth - 14 + rr() * (sandEdge + halfDepth + 17);
+    if (!isInVillage(z)) bush.push([x, z]);
+  }
   const hedgerowsLeavingTheField: number[] = [];
-  for (let z = 14 - halfDepth; z < sandEdge - 11; z += 20) hedgerowsLeavingTheField.push(z);
+  for (let z = 14 - halfDepth; z < sandEdge - 11; z += 20)
+    if (!isOpenGround(z)) hedgerowsLeavingTheField.push(z);
   for (const s of [-1, 1]) {
-    for (let z = -halfDepth; z < sandEdge - 5; z += 3.5) hedge.push([s * (halfWidth + 0.4), z, 0]);
+    for (let z = -halfDepth; z < sandEdge - 5; z += 3.5)
+      if (!isOpenGround(z)) hedge.push([s * (halfWidth + 0.4), z, 0]);
     for (const z of hedgerowsLeavingTheField)
       for (let x = halfWidth + 3.5; x < halfWidth + 22; x += 3.5)
         hedge.push([s * x, z, Math.PI / 2]);
     for (let x = halfWidth + 4; x < halfWidth + 20; x += 5)
       for (let z = 3 - halfDepth; z < sandEdge - 8; z += 5)
-        if (hedgerowsLeavingTheField.every((c) => Math.abs(c - z) > 2.4))
+        if (!isOpenGround(z) && hedgerowsLeavingTheField.every((c) => Math.abs(c - z) > 2.4))
           apple.push([s * (x + rr() * 1.4), z + rr() * 1.4]);
   }
   for (let x = 2 - halfWidth; x <= halfWidth - 2; x += 3.5)
@@ -1503,7 +1669,7 @@ reseed(SCATTER_SEED.plants);
   }
   // the bounds get a margin because leaves sway in the wind
   const veg = (
-    geo: T.BufferGeometry,
+    { geometry: geo, near: nearRange, far: farRange, shadow: shadowRange }: DetailedPlant,
     list: Plant[],
     cell: number,
     sh: boolean,
@@ -1531,6 +1697,14 @@ reseed(SCATTER_SEED.plants);
       m.computeBoundingSphere();
       m.boundingSphere!.radius += 1.5;
       m.userData.n = l.length;
+      m.onBeforeRender = (_renderer, _scene, camera) => {
+        const isClose =
+          camera === cam3 &&
+          m.boundingSphere!.distanceToPoint(m.worldToLocal(cameraOnField.copy(camera.position))) <
+            NEAR_PLANTS_WITHIN;
+        gg.setDrawRange(...(isClose ? nearRange : farRange));
+      };
+      m.onBeforeShadow = () => gg.setDrawRange(...shadowRange);
       m.castShadow = sh;
       m.receiveShadow = true;
       parent.add(m);
@@ -1584,6 +1758,15 @@ reseed(SCATTER_SEED.plants);
       [0.5, 0.5, 1.35],
     );
   }
+  const RIPE_WHEAT: P3 = [3.1, 1.75, 0.95];
+  const DRY_TURF: P3 = [1.75, 1.2, 1.05];
+  const grassTint = (x: number, z: number, brightness: number, dryness: number): P3 => {
+    const dried: P3 = [1 + dryness * 0.55, 1, 0.95 - dryness * 0.3];
+    let land: P3 = [1, 1, 1];
+    if (isOnBluff(z)) land = DRY_TURF;
+    if (cropAt(x, z) === 'wheat') land = RIPE_WHEAT;
+    return dried.map((share, i) => share * land[i] * brightness) as P3;
+  };
   const N = Math.round((HD ? QS.high.grass : QS.mid.grass * 1.6) * scenerySets);
   const gl: Plant[] = [];
   for (let t = 0; gl.length < N && t < N * 5; t++) {
@@ -1591,6 +1774,7 @@ reseed(SCATTER_SEED.plants);
     const z = -halfDepth - 8 + rr() * (sandEdge + halfDepth + 11);
     if (
       roadAt(x, z) > 0.22 ||
+      cropAt(x, z) === 'plough' ||
       rr() > 0.25 + 1.1 * nf(x * 0.2, z * 0.2) ||
       z > sandEdge - 2 + nh(x, 1) * 5 ||
       CR.some((c) => hyp(c[0] - x, c[1] - z) < c[2] * 1.1) ||
@@ -1605,12 +1789,13 @@ reseed(SCATTER_SEED.plants);
       z,
       a: rr() * 6.3,
       s: (HD ? 0.8 : 0.95) + rr() * 0.9,
-      c: [v * (1 + d * 0.55), v, v * (0.95 - d * 0.3)],
+      c: grassTint(x, z, v, d),
     });
   }
   grassI = new T.Group();
-  veg(merge([P(gb.done(), '#76883a', 'grass')]), gl, 13, false, grassI);
+  veg(inOneVersion(merge([P(gb.done(), '#76883a', 'grass')])), gl, 13, false, grassI);
 }
+reseed(SCATTER_SEED.army);
 // point flags: waving cloth
 const flags = field.points.map((p) => {
   const g = new T.Group();
@@ -2270,7 +2455,12 @@ function turn(f: number) {
   if (UU.uTurn.value === f) return;
   UU.uTurn.value = f;
   // The ground and water shaders take the vertex position as the world position, so their geometry turns, not the object
-  groundM.geometry.rotateY(Math.PI);
+  groundSurface.rotateY(Math.PI);
+  for (const strip of groundM.children as T.Mesh[]) {
+    const { min, max } = strip.geometry.boundingBox!;
+    [min.x, max.x] = [-max.x, -min.x];
+    [min.z, max.z] = [-max.z, -min.z];
+  }
   waterM.geometry.rotateY(Math.PI);
   for (const g of [propG, plantG, grassI]) g.rotation.y = f > 0 ? 0 : Math.PI;
   flags.forEach((cl, i) => {
@@ -2296,6 +2486,7 @@ export {
   grassI,
   waterM,
   aimView,
+  cullGround,
   isInView,
   waterPatches,
   eachWaterPatchInView,
@@ -2303,6 +2494,7 @@ export {
   fogT,
   hAt,
   foot,
+  riseAt,
   WRECK,
   LIMB,
   MEN,
@@ -2324,4 +2516,4 @@ export {
   flags,
   fogPaint,
 };
-export type { SceneryKit };
+export type { Part, SceneryKit };

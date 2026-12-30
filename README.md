@@ -90,6 +90,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/world.ts` | Medan, bangunan, tanaman, tentara, tank, dan tampilan tiap tim |
 | `src/game/scenery/shore.ts` | Pemandangan pantai dan tembok laut |
 | `src/game/scenery/inland.ts` | Pemandangan tebing, desa, dan jalan pedalaman |
+| `src/game/scenery/inlandGround.ts` | Bentuk dan pemakaian tanah di sana: lereng, parit, jalan batu, dan ladang |
 | `src/game/pipeline.ts` | Tingkat grafis dan pasca-render |
 | `src/game/audio.ts` | Suara: efek, suasana, dan musik |
 | `src/audio/` | Rekaman suara CC0. Daftar sumbernya di [README](src/audio/README.md) |
