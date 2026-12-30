@@ -320,7 +320,10 @@ const HEAD: Partial<Record<Stat, string>> = {
   back: 'shadow-[inset_0_0_0_1.5px_var(--color-print)]',
 };
 const HEADER =
-  'flex h-[18px] w-full items-center justify-center text-[12.5px]/none font-semibold whitespace-nowrap ';
+  'flex h-4 w-full items-center justify-center text-[12.5px]/none font-semibold whitespace-nowrap wide:h-[18px] wide:max-[899px]:text-[11px]/none ';
+const ROOM_FOR_TICK_BY_TOUCH =
+  'max-[359px]:hidden short:max-row:hidden wide:max-[999px]:hidden full:max-[1439px]:hidden';
+const ROOM_FOR_TICK_BY_MOUSE = 'hidden min-[1440px]:block';
 // Hold a card (or Shift+click) to add the squad to the selection or take it out
 function Squad({ c, n }: { c: Card; n: number }) {
   const touch = useStore(ui, (s) => s.touch);
@@ -346,7 +349,7 @@ function Squad({ c, n }: { c: Card; n: number }) {
       aria-pressed={c.on}
       aria-label={`${U[c.k].n} ${n}, ${STAT[c.st].toLowerCase()}, kekuatan ${Math.ceil(c.hp * 100)}%`}
       aria-keyshortcuts={c.keys}
-      className="group relative grid min-h-0 grid-rows-[18px_1fr_auto] justify-items-center overflow-hidden rounded-[2px] border-0 bg-paper p-0 text-print hover:brightness-105 aria-pressed:z-10 aria-pressed:focus-visible:outline-print aria-pressed:focus-visible:-outline-offset-4 aria-pressed:bg-go aria-pressed:shadow-[0_0_0_1.5px_var(--color-board),0_0_0_4px_var(--color-go)]"
+      className="group relative grid min-h-0 grid-rows-[auto_1fr_auto] justify-items-center overflow-hidden rounded-[2px] border-0 bg-paper p-0 text-print hover:brightness-105 aria-pressed:z-10 aria-pressed:focus-visible:outline-print aria-pressed:focus-visible:-outline-offset-4 aria-pressed:bg-go aria-pressed:shadow-[0_0_0_1.5px_var(--color-board),0_0_0_4px_var(--color-go)]"
       onPointerDown={down}
       onPointerUp={drop}
       onPointerCancel={drop}
@@ -358,33 +361,38 @@ function Squad({ c, n }: { c: Card; n: number }) {
     >
       <span className={HEADER + (HEAD[c.st] ?? 'bg-print/15')}>{STAT[c.st]}</span>
       <span className="flex w-full items-center justify-center gap-1 px-0.5">
-        {touch || !keys.includes(`${n}`) ? (
-          <b className="text-[15px]/none font-bold">{n}</b>
-        ) : (
-          <Cap k={`${n}`} className="border-print/50" />
-        )}
+        <span className="grid justify-items-center gap-px">
+          {touch || !keys.includes(`${n}`) ? (
+            <b className="text-[15px]/none font-bold">{n}</b>
+          ) : (
+            <Cap k={`${n}`} className="border-print/50" />
+          )}
+          {more && (
+            <Cap
+              k={more}
+              className="border-print/50 text-[12px]/none! whitespace-nowrap max-full:hidden"
+            />
+          )}
+        </span>
         <Icon
           k={c.k}
-          className={`size-[23px] text-mine group-aria-pressed:text-go-ink ${
-            more ? 'full:size-5' : 'full:size-7'
+          className={`size-5 flex-none text-mine group-aria-pressed:text-go-ink wide:size-[23px] ${
+            more ? 'full:size-5' : 'full:size-6'
           }`}
         />
-        {more && (
-          <Cap k={more} className="hidden whitespace-nowrap border-print/50 full:inline-block" />
-        )}
       </span>
       {c.on && (
         <svg
           viewBox="0 0 14 11"
-          className={`absolute top-[22px] right-1 w-3 fill-none stroke-go-ink stroke-[2.5] ${
-            touch ? 'max-[359px]:hidden row:max-[799px]:hidden' : 'hidden full:block'
+          className={`absolute top-5 right-1 w-3 wide:top-[22px] fill-none stroke-go-ink stroke-[2.5] ${
+            touch ? ROOM_FOR_TICK_BY_TOUCH : ROOM_FOR_TICK_BY_MOUSE
           }`}
           aria-hidden="true"
         >
           <path d="M1 5l4 4 8-8" />
         </svg>
       )}
-      <span className="mx-[5px] mb-[5px] block h-1.5 w-[calc(100%-10px)] bg-print/10 outline outline-print/55">
+      <span className="mx-[5px] mb-[3px] block h-1.5 wide:mb-[5px] w-[calc(100%-10px)] bg-print/10 outline outline-print/55">
         <i
           className={`block h-full ${c.hp > 0.35 ? 'bg-[#2f6b2a]' : 'bg-bad'}`}
           style={{ width: pct(c.hp) }}
@@ -399,13 +407,13 @@ function Wait({ c }: { c: Queued }) {
       type="button"
       data-q={c.q}
       aria-label={`Batalkan ${U[c.k].n}, tiba ${c.left} detik lagi`}
-      className="relative grid min-h-0 grid-rows-[18px_1fr] overflow-hidden rounded-[2px] border-[1.5px] border-mute bg-board p-0 text-ink hover:brightness-115"
+      className="relative grid min-h-0 grid-rows-[auto_1fr] overflow-hidden rounded-[2px] border-[1.5px] border-mute bg-board p-0 text-ink hover:brightness-115"
       onClick={() => cancel(c.q, c.k)}
     >
       <i className="absolute inset-x-0 bottom-0 bg-paper/25" style={{ height: pct(c.prog) }} />
       <span className={`relative ${HEADER}`}>{c.left} detik</span>
       <span className="relative grid place-items-center text-mute">
-        <Icon k={c.k} className="size-[23px] full:size-7" />
+        <Icon k={c.k} className="size-5 wide:size-[23px] full:size-7" />
       </span>
       <Icon k="i-x" className="absolute top-5 right-[3px] size-3" />
     </button>
@@ -428,13 +436,13 @@ function Buy({ b, sup }: { b: HudView['buy'][number]; sup: number }) {
     <button
       type="button"
       data-k={b.k}
-      className={`grid flex-1 content-center justify-items-center px-1 py-0.5 text-[13px]/[1.1] full:grid-cols-[auto_1fr] full:justify-items-start full:gap-x-2 full:px-2 full:text-left full:text-sm/[1.1] ${
+      className={`grid flex-1 content-center justify-items-center px-1 py-0.5 text-[13px]/[1.1] row:max-[899px]:px-0 full:grid-cols-[auto_1fr] full:justify-items-start full:gap-x-1.5 full:px-1.5 full:text-left full:text-sm/[1.1] ${
         PRESS
       }${OFF}${b.pulse ? ' animate-beckon motion-reduce:shadow-[0_0_0_4px_var(--color-go)]' : ''}`}
       disabled={!!b.why}
       onClick={() => buy(b.k)}
     >
-      <Icon k={b.k} className="hidden size-[22px] full:row-[1/3] full:block" />
+      <Icon k={b.k} className="hidden size-5 full:row-[1/3] full:block" />
       <span>{U[b.k].n}</span>
       <small className={`text-[12.5px] font-medium full:text-[13px] ${b.why ? '' : 'text-mute'}`}>
         {buyNote(b, sup)}
@@ -523,7 +531,7 @@ function Dock({ h }: { h: HudView }) {
           id="cards"
           role="group"
           aria-label="Regu"
-          className="grid h-[62px] basis-full grid-cols-6 gap-[5px] row:h-[58px] row:basis-[49%] full:order-2 full:h-16 full:flex-1 full:basis-0"
+          className="grid h-[101px] basis-full grid-cols-4 grid-rows-2 gap-[5px] short:max-row:h-12 short:max-row:grid-cols-8 short:max-row:grid-rows-1 row:h-[97px] row:basis-[49%] wide:h-[58px] wide:basis-[52%] wide:grid-cols-8 wide:grid-rows-1 wide:gap-1 full:order-2 full:h-16 full:flex-1 full:basis-0 full:gap-[5px]"
         >
           {h.cards.map((c, i) => {
             if (!c) return <div key={`free${i}`} className="rounded-[2px] border border-edge/50" />;
@@ -537,7 +545,7 @@ function Dock({ h }: { h: HudView }) {
           aria-label="Beli regu"
           className={`${
             orders ? 'hidden' : 'flex'
-          } h-[52px] min-w-0 flex-1 gap-[5px] row:h-[58px] full:order-1 full:flex full:h-16 full:w-[430px] full:flex-none`}
+          } h-[52px] min-w-0 flex-1 gap-[5px] row:h-[97px] wide:h-[58px] full:order-1 full:flex full:h-16 full:w-[400px] full:flex-none`}
         >
           <div
             id="res"
@@ -559,7 +567,7 @@ function Dock({ h }: { h: HudView }) {
           aria-label="Perintah"
           className={`${
             orders ? 'flex-1' : 'w-[58px] flex-none'
-          } flex h-[52px] min-w-0 gap-[5px] row:h-[58px] row:gap-1 full:order-3 full:h-16 full:w-[318px] full:flex-none full:gap-[5px]`}
+          } flex h-[52px] min-w-0 gap-[5px] row:h-[97px] row:gap-1 wide:h-[58px] full:order-3 full:h-16 full:w-[300px] full:flex-none full:gap-[5px]`}
         >
           {sel ? (
             <>

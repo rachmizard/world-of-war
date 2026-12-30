@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFG as C, Sim, type Match, type Unit } from '../../src/sim.ts';
 import { FIRST_MAP } from '../../src/maps.ts';
-import { open, run, snap, state, type Snap } from './harness.ts';
+import { facingArmies, open, run, snap, state, type Snap } from './harness.ts';
 
 const G0 = state(7919, 4);
 const mine = (d: Snap) => d.G.units.filter((u) => !u.s);
@@ -211,6 +211,35 @@ test('groups and numbers', async ({ page }) => {
   // A second press moves the camera there
   await key('5');
   expect((await snap(page)).cam.x).toBeCloseTo(-9, 0);
+});
+test('number keys 1 to 8 select eight squads and eight groups', async ({ page }) => {
+  const G = facingArmies(8);
+  G.sd[0].sup = 600;
+  const ids = G.units.filter((u) => !u.s).map((u) => u.id);
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 1);
+  const picked = () =>
+    page
+      .locator('#cards [aria-pressed=true]')
+      .evaluateAll((cards) => cards.map((card) => +(card as HTMLElement).dataset.u!));
+  for (const kind of ['inf', 'mg', 'tank']) {
+    const button = page.locator(`#buy [data-k=${kind}]`);
+    await expect(button).toBeDisabled();
+    await expect(button).toContainText('Regu penuh');
+  }
+  for (const [i, id] of ids.entries()) {
+    await page.keyboard.press(`${i + 1}`);
+    expect(await picked()).toEqual([id]);
+  }
+  for (const [i, id] of ids.entries()) {
+    await page.click(`#cards [data-u="${id}"]`);
+    await page.keyboard.press(`Shift+Digit${8 - i}`);
+    await page.keyboard.press(`${8 - i}`);
+    expect(await picked()).toEqual([id]);
+  }
+  await page.keyboard.press('9');
+  expect(await picked()).toHaveLength(1);
 });
 test('a lost squad leaves its number free', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 1);
@@ -879,6 +908,44 @@ test('America is the default team', async ({ page }) => {
   await start(page);
   expect((await snap(page)).team).toBe('america');
   expect(await sand(page)).toEqual([false, true]);
+});
+
+const SCREENS_WITH_EIGHT_SQUADS = [
+  [390, 700],
+  [360, 640],
+  [568, 320],
+  [640, 360],
+  [667, 375],
+  [750, 340],
+  [844, 390],
+  [1024, 768],
+  [1200, 700],
+  [1280, 720],
+];
+const SMALLEST_TOUCH_TARGET = 43;
+const BATTLE_SHARE = 0.6;
+test('eight cards fit a finger on every screen, and the battle stays visible', async ({ page }) => {
+  await open(page, 'low', { G: facingArmies(8), cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  for (const [width, height] of SCREENS_WITH_EIGHT_SQUADS) {
+    await page.setViewportSize({ width, height });
+    await run(page, 1);
+    const cards = await page.locator('#cards [data-u]').evaluateAll((all) =>
+      all.map((card) => {
+        const { width: w, height: h, right } = card.getBoundingClientRect();
+        return { w, h, right, cut: card.scrollWidth > card.clientWidth + 1 };
+      }),
+    );
+    const screen = `${width} x ${height}`;
+    expect(cards, screen).toHaveLength(8);
+    for (const { w, h, right, cut } of cards) {
+      expect(Math.min(w, h), screen).toBeGreaterThanOrEqual(SMALLEST_TOUCH_TARGET);
+      expect(right, screen).toBeLessThanOrEqual(width);
+      expect(cut, screen).toBe(false);
+    }
+    const battle = await page.locator('#ov').evaluate((e) => e.clientHeight);
+    expect(battle / height, screen).toBeGreaterThan(BATTLE_SHARE);
+  }
 });
 
 test.describe('phone held sideways', () => {

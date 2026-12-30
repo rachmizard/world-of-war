@@ -166,7 +166,7 @@ const CFG: Config = {
   sectorPauseSeconds: 45,
   capTime: 12,
   capR: 6,
-  popMax: 6,
+  popMax: 8,
   start: 150,
   income: 3.2,
   perSector: 0.3,

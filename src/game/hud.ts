@@ -14,7 +14,7 @@ import { status, wayOut } from './overlay.ts';
 const picked = () => mine().filter((u) => app.sel.has(u.id));
 const throws = (u: Unit) => u.k === 'inf' && u.st !== 'retreat'; // can be told to throw a grenade
 const able = () => picked().filter((u) => u.st !== 'retreat');
-const KEYS = [1, 2, 3, 4, 5, 6];
+const KEYS = Array.from({ length: C.popMax }, (_, i) => i + 1);
 const group = (n: number) => (app.groups[n] ?? []).filter((id) => Sim.get(app.G, id)); // an empty group counts as not saved
 // A squad keeps its card, and so its number key, until it is lost
 function seat(a: Unit[]) {

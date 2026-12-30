@@ -4,7 +4,18 @@ import type { Kind, Pos, Proj, Side, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
-import { burningBunkers, debI, flags, foot, hAt, isInView, nadeI, tankG, traI } from './world.ts';
+import {
+  MOST_CORPSES,
+  burningBunkers,
+  debI,
+  flags,
+  foot,
+  hAt,
+  isInView,
+  nadeI,
+  tankG,
+  traI,
+} from './world.ts';
 import {
   decay,
   dismiss,
@@ -399,7 +410,7 @@ function events() {
           ),
         );
       }
-      while (corpses.length > 44) corpses.shift();
+      while (corpses.length > MOST_CORPSES) corpses.shift();
       fallen(e.x, e.z);
     } else if (e.k === 'gone' && e.u === 'tank') {
       const v = view.get(e.id);

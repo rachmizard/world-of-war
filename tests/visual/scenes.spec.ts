@@ -1,7 +1,7 @@
 // Baseline screenshots. Update with `bun run baseline:visual --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
 import type { Match } from '../../src/sim.ts';
-import { advance, open, run, snap, state, type Scene, type Tier } from './harness.ts';
+import { advance, facingArmies, open, run, snap, state, type Scene, type Tier } from './harness.ts';
 
 // Three grenades explode in the first frames: fire, smoke, debris, flash and scorch marks
 const boom = (G: Match) => {
@@ -19,6 +19,7 @@ const SCENE = {
   explosion: { G: boom(state(74, 144)), cam: { x: 1, z: 7, h: 26 } },
   beach: { G: state(74, 144), cam: { x: 4, z: 84, h: 24 } },
 };
+const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const shot = async (page: Page, name: string) =>
   expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot(`${name}.png`);
 // No HUD or icons, so the 3D scene fills the image
@@ -147,11 +148,22 @@ test.describe('UI', () => {
     await shot(page, 'ui-draw');
   });
 });
+test.describe('laptop', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+  test('eight squads', async ({ page }) => {
+    await play(page, 'low', EIGHT_SQUADS);
+    await shot(page, 'laptop-eight-squads');
+  });
+});
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('sideways match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
     await shot(page, 'sideways-match');
+  });
+  test('sideways eight squads', async ({ page }) => {
+    await play(page, 'low', EIGHT_SQUADS);
+    await shot(page, 'sideways-eight-squads');
   });
   test('sideways menu', async ({ page }) => {
     await open(page, 'low');
@@ -167,6 +179,10 @@ test.describe('phone', () => {
   test('match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
     await shot(page, 'phone-match');
+  });
+  test('eight squads', async ({ page }) => {
+    await play(page, 'low', EIGHT_SQUADS);
+    await shot(page, 'phone-eight-squads');
   });
   test('menu', async ({ page }) => {
     await open(page, 'low');

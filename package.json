@@ -15,7 +15,7 @@
     "preview:cf": "bun run build && wrangler preview",
     "duel": "bun tests/duel.ts",
     "balance": "bun tests/balance.ts 24",
-    "test:sim": "node --test tests/sim/maps.test.ts tests/sim/territory.test.ts",
+    "test:sim": "node --test tests/sim/maps.test.ts tests/sim/squads.test.ts tests/sim/territory.test.ts",
     "baseline:sim": "node tests/baseline/sim.ts",
     "baseline:visual": "playwright test -c tests/visual/playwright.config.ts",
     "baseline:perf": "node tests/visual/perf.ts"
