@@ -76,8 +76,6 @@ function clearMatch() {
     groups: [],
     box: null,
     alert: null,
-    ahead: 0,
-    behind: 0,
     tipEnd: 0,
     stepT: 0,
   });
@@ -148,8 +146,7 @@ function finish() {
       kill: s.kill,
       lost: s.lost,
       cap: s.cap,
-      ahead: app.ahead,
-      behind: app.behind,
+      front: app.G.front,
     },
   });
   tone(TUNE[outcome]);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FRAME, open, run, snap } from './harness.ts';
 
-const VERSION_WITH_POINTS_A_B_C = 4;
+const VERSION_WITHOUT_FRONT_HISTORY = 5;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
@@ -105,6 +105,31 @@ test('a new match replaces the saved one after a warning', async ({ page }) => {
   expect((await snap(page)).G.t).toBeLessThan(0.5);
 });
 
+test('the history of the front line survives a reload', async ({ page }) => {
+  await startMatch(page);
+  await page.click('#pause');
+  await run(page, 2);
+  const lostSectors = [0, 1, 1, 1, 1].map((own) => ({ own, opensAt: 0 }));
+  await changeStoredMatch(page, {
+    t: 700,
+    left: 0.3,
+    sectors: lostSectors,
+    front: [
+      { t: 0, own: [0, 0, -1, 1, 1] },
+      { t: 75, own: [0, 0, 1, 1, 1] },
+      { t: 300, own: [0, 1, 1, 1, 1] },
+    ],
+  });
+  await reloadToMenu(page);
+  await button(page, /^Lanjutkan/).click();
+  await button(page, /^Lanjut$/).click();
+  await run(page, 12);
+  await expect(title(page)).toHaveText('Kalah');
+  await expect(page.locator('#front')).toContainText(
+    '5:00: musuh merebut Tembok laut. Kamu 1 sektor, musuh 4.',
+  );
+});
+
 test('a finished match leaves no save', async ({ page }) => {
   await startMatch(page);
   await page.click('#pause');
@@ -123,11 +148,11 @@ test('a finished match leaves no save', async ({ page }) => {
   await expect(page.locator('#continue')).toHaveCount(0);
 });
 
-test('a save from before Territory is dropped with a message', async ({ page }) => {
+test('a save from before the front line history is dropped with a message', async ({ page }) => {
   const errors = await startMatch(page);
   await page.click('#pause');
   await run(page, 2);
-  await changeStoredMatch(page, { v: VERSION_WITH_POINTS_A_B_C });
+  await changeStoredMatch(page, { v: VERSION_WITHOUT_FRONT_HISTORY });
   await reloadToMenu(page);
   await expect(page.locator('#dropped')).toContainText('versi ini');
   expect(await storedMatch(page)).toBeNull();

@@ -1,5 +1,6 @@
 import { createContext, use, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { clockOf as clock } from '../../game/frontHistory.ts';
 import { nudge } from '../../game/menu.ts';
 import { Icon } from '../Icon.tsx';
 
@@ -11,9 +12,6 @@ const ON_PAPER =
   'min-h-12 rounded-[3px] border-print/45 bg-transparent px-5 text-print transition-colors duration-150 hover:bg-print/10 active:translate-y-px focus-visible:outline-print short:min-h-11';
 
 const ListContext = createContext({ lit: '', light: (_id: string) => {} });
-
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 function MenuList({ first, children }: { first: string; children: ReactNode }) {
   const [lit, setLit] = useState(first);

@@ -47,6 +47,7 @@ Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu h
 - Tiap sektor menambah pasokan.
 - Musuh membagi regunya ke beberapa titik, menjaga sektornya, dan merebut kembali sektor yang hilang. Regu musuh yang terluka mundur dulu ke markas.
 - Match berlangsung paling lama 20 menit. Kalau jumlah sektor sama saat waktu habis, hasilnya seri.
+- Layar **Hasil** menjelaskan alasan match berakhir dan menggambar garis depan dari awal sampai akhir. Garis putus-putus menandai saat pemenang mulai unggul terus.
 
 Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, pilih **Lanjutkan** di menu utama. Match dibuka dalam keadaan jeda. Untuk membuangnya, jeda match, pilih **Keluar ke menu**, lalu **Hapus dan keluar**. Memulai match baru juga menghapus simpanan yang lama.
 
@@ -111,6 +112,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/steps.ts` | Isi panduan dan tip |
 | `src/game/overlay.ts` | Ikon regu, HP, dan penanda di atas 3D |
 | `src/game/goal.ts` | Kalimat tujuan: apa yang berguna dilakukan sekarang |
+| `src/game/frontHistory.ts` | Riwayat garis depan dalam kata-kata: siapa merebut sektor mana, dan kapan match berbalik |
 | `src/game/hud.ts` | Isi HUD untuk React, perintah tombol, gambar peta kecil |
 | `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |

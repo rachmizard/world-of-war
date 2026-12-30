@@ -1,6 +1,6 @@
 // Baseline screenshots. Update with `bun run baseline:visual --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
-import type { Match } from '../../src/sim.ts';
+import { CFG, type FrontMark, type Match } from '../../src/sim.ts';
 import {
   FRAME,
   advance,
@@ -32,6 +32,40 @@ const SCENE = {
   'sea-wall': { G: state(75, 282), cam: { x: 0, z: 49, h: 30 } },
 };
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
+const WON: Scene = { G: state(501, 534.1), cam: { x: 0, z: -60, h: 40 } };
+const [MINE, ENEMY, NOBODY] = [0, 1, -1];
+const timeUp = (front: FrontMark[]): Scene => {
+  const G = state(424242, 16);
+  Object.assign(G, { t: CFG.matchSeconds - 0.05, left: 0.05, front });
+  G.sectors.forEach((sector, i) => Object.assign(sector, { own: front.at(-1)!.own[i] }));
+  return { G, cam: { x: 0, z: 3, h: 30 } };
+};
+const KICKOFF: FrontMark = { t: 0, own: [MINE, MINE, NOBODY, ENEMY, ENEMY] };
+const DRAWN = timeUp([KICKOFF]);
+const LOST = timeUp([
+  KICKOFF,
+  { t: 90, own: [MINE, MINE, MINE, ENEMY, ENEMY] },
+  { t: 260, own: [MINE, MINE, MINE, MINE, ENEMY] },
+  { t: 550, own: [MINE, MINE, MINE, ENEMY, ENEMY] },
+  { t: 675, own: [MINE, MINE, ENEMY, ENEMY, ENEMY] },
+  { t: 800, own: [MINE, MINE, MINE, ENEMY, ENEMY] },
+  { t: 940, own: [MINE, MINE, ENEMY, ENEMY, ENEMY] },
+]);
+async function finish(page: Page, scene: Scene) {
+  expect(await open(page, 'low', scene)).toEqual([]);
+  await page.locator('#b1').dispatchEvent('click');
+  await run(page, 8);
+  await expect(page.locator('#front')).toBeVisible();
+}
+async function fitsTheScreen(page: Page) {
+  const { overflowX, overflowY } = await page.locator('#menu').evaluate((menu) => ({
+    overflowX: menu.scrollWidth - menu.clientWidth,
+    overflowY: menu.scrollHeight - menu.clientHeight,
+  }));
+  expect([overflowX, overflowY]).toEqual([0, 0]);
+  for (const id of ['#mt', '#ms', '#front', '#b1', '#b3'])
+    await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+}
 const shot = async (page: Page, name: string) =>
   expect(await page.screenshot({ animations: 'disabled' })).toMatchSnapshot(`${name}.png`);
 // No HUD or icons, so the 3D scene fills the image
@@ -158,47 +192,69 @@ test.describe('UI', () => {
     await shot(page, 'ui-grenade');
   });
   test('win', async ({ page }) => {
-    const G = structuredClone(SCENE.firefight.G);
-    G.sectors.forEach((sector) => {
-      sector.own = 0;
-    });
-    await open(page, 'low', { ...SCENE.firefight, G });
-    await page.click('#b1');
-    await run(page, 4);
+    await finish(page, WON);
     await expect(page.locator('#mt')).toHaveText('Menang');
+    await expect(page.locator('#ms')).toHaveText('Kamu menguasai kelima sektor.');
+    await expect(page.locator('#turn')).toHaveText(
+      'Kamu unggul terus sejak merebut Tebing di 4:10.',
+    );
     await shot(page, 'ui-win');
-    await run(page, 24);
-    await page.click('#b1');
-    await run(page, 2);
-    const d = await snap(page);
-    expect(d.G.over).toBeNull();
-    expect(d.G.t).toBeLessThan(1);
-    await expect(page.locator('#mt')).toBeHidden();
   });
   test('loss', async ({ page }) => {
-    const G = structuredClone(SCENE.firefight.G);
-    G.left = 0.01;
-    G.sectors[2].own = 1;
-    await open(page, 'low', { ...SCENE.firefight, G });
-    await page.click('#b1');
-    await run(page, 4);
+    await finish(page, LOST);
     await expect(page.locator('#mt')).toHaveText('Kalah');
     await expect(page.locator('#ms')).toHaveText('Waktu habis. Kamu memegang 2 sektor, musuh 3.');
+    await expect(page.locator('#turn')).toHaveText(
+      'Musuh unggul terus sejak merebut Tebing di 15:40.',
+    );
     await shot(page, 'ui-loss');
   });
   test('draw', async ({ page }) => {
-    const G = structuredClone(SCENE.firefight.G);
-    G.left = 0.01;
-    await open(page, 'low', { ...SCENE.firefight, G });
-    await page.click('#b1');
-    await run(page, 4);
+    await finish(page, DRAWN);
     await expect(page.locator('#mt')).toHaveText('Seri');
     await expect(page.locator('#ms')).toContainText('sama-sama memegang 2 sektor');
+    await expect(page.locator('#turn')).toHaveText('Garis depan tidak pernah bergerak.');
     await shot(page, 'ui-draw');
+  });
+  test('the result for Germany names the sectors from its own side', async ({ page }) => {
+    await finish(page, { ...LOST, team: 'germany' });
+    await expect(page.locator('#front')).toContainText('4:20: kamu merebut Tembok laut.');
+  });
+  test('a screen reader gets the history of the front line as text', async ({ page }) => {
+    await finish(page, LOST);
+    const moments = page.getByRole('list', { name: 'Garis depan dari waktu ke waktu' });
+    await expect(moments.getByRole('listitem')).toHaveText([
+      '0:00: pertempuran mulai. Kamu 2 sektor, musuh 2, 1 belum dikuasai.',
+      '1:30: kamu merebut Tebing. Kamu 3 sektor, musuh 2.',
+      '4:20: kamu merebut Desa Vierville. Kamu 4 sektor, musuh 1.',
+      '9:10: musuh merebut Desa Vierville. Kamu 3 sektor, musuh 2.',
+      '11:15: musuh merebut Tebing. Kamu 2 sektor, musuh 3.',
+      '13:20: kamu merebut Tebing. Kamu 3 sektor, musuh 2.',
+      '15:40: musuh merebut Tebing. Kamu 2 sektor, musuh 3.',
+      '20:00: pertempuran selesai. Kamu 2 sektor, musuh 3.',
+    ]);
+  });
+  test('play again starts the same mode, difficulty and team', async ({ page }) => {
+    await finish(page, { ...LOST, team: 'germany' });
+    await run(page, 24);
+    await page.click('#b1');
+    await run(page, 2);
+    const { G, team } = await snap(page);
+    expect(G.over).toBeNull();
+    expect(G.t).toBeLessThan(1);
+    expect([G.diff, G.map, team]).toEqual([LOST.G.diff, LOST.G.map, 'germany']);
+    expect(G.front).toEqual([{ t: 0, own: [0, 0, -1, 1, 1] }]);
+    await expect(page.locator('#mt')).toBeHidden();
+    await expect(page.locator('#clock')).toContainText('tersisa');
   });
 });
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
+  test('laptop result fits', async ({ page }) => {
+    await finish(page, WON);
+    await shot(page, 'laptop-result-win');
+    await fitsTheScreen(page);
+  });
   test('eight squads', async ({ page }) => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'laptop-eight-squads');
@@ -206,6 +262,12 @@ test.describe('laptop', () => {
 });
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  for (const [name, scene] of Object.entries({ win: WON, loss: LOST, draw: DRAWN }))
+    test(`sideways result ${name} fits`, async ({ page }) => {
+      await finish(page, scene);
+      await shot(page, `sideways-result-${name}`);
+      await fitsTheScreen(page);
+    });
   test('sideways match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
     await shot(page, 'sideways-match');
@@ -225,6 +287,12 @@ test.describe('phone held sideways', () => {
 });
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
+  for (const [name, scene] of Object.entries({ win: WON, loss: LOST, draw: DRAWN }))
+    test(`phone result ${name} fits`, async ({ page }) => {
+      await finish(page, scene);
+      await shot(page, `phone-result-${name}`);
+      await fitsTheScreen(page);
+    });
   test('match', async ({ page }) => {
     await play(page, 'low', SCENE.tank);
     await shot(page, 'phone-match');
