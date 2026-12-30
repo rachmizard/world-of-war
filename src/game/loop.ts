@@ -18,11 +18,6 @@ import { autosave, discardSave } from './save.ts';
 // --- main loop ---
 let ht = 0;
 let ft = 0;
-function countLead(dt: number) {
-  const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
-  if (lead > 0) app.ahead += dt;
-  if (lead < 0) app.behind += dt;
-}
 function frame(dt: number, now: number) {
   if (app.mode === 'play' || app.mode === 'menu') {
     app.acc += dt;
@@ -34,7 +29,6 @@ function frame(dt: number, now: number) {
     }
     if (n > 5) app.acc = 0;
     if (app.mode === 'play') {
-      countLead(dt);
       guide();
       tipsRun();
       for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id);

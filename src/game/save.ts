@@ -13,8 +13,6 @@ interface Save {
   stepT: number;
   tips: string[];
   tipEnd: number;
-  ahead: number;
-  behind: number;
   cam: typeof cam;
   diff: Diff;
   slots: number[];
@@ -25,7 +23,7 @@ const STORE_KEY = 'match';
 const SECONDS_BETWEEN_SAVES = 5;
 let secondsUnsaved = 0;
 
-const fitsThisVersion = (saved: Partial<Save>) => saved.G?.v === 6 && saved.G.map === field.id;
+const fitsThisVersion = (saved: Partial<Save>) => saved.G?.v === 7 && saved.G.map === field.id;
 const canContinue = (saved?: Partial<Save> | null): saved is Partial<Save> & Pick<Save, 'G'> =>
   !!saved && fitsThisVersion(saved) && !saved.G!.over;
 
@@ -35,8 +33,6 @@ const snapshot = (): Save => ({
   stepT: app.stepT,
   tips: [...app.tips],
   tipEnd: app.tipEnd,
-  ahead: app.ahead,
-  behind: app.behind,
   cam,
   diff: app.diff,
   slots: app.slots,
@@ -54,8 +50,6 @@ function restore(saved: Partial<Save> & Pick<Save, 'G'>) {
     stepT: saved.stepT ?? 0,
     tips: new Set(saved.tips),
     tipEnd: saved.tipEnd ?? 0,
-    ahead: saved.ahead ?? 0,
-    behind: saved.behind ?? 0,
     diff: saved.diff || app.diff,
     slots: saved.slots || [],
     groups: saved.groups || [],

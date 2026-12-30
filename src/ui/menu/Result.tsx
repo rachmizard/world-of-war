@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { C } from '../../game/core.ts';
 import { begin, demo } from '../../game/menu.ts';
 import type { End, Outcome } from '../../game/state.ts';
+import { FrontChart } from './FrontChart.tsx';
 import { clock, MenuItem, MenuList } from './kit.tsx';
 import { HEADING } from './Pause.tsx';
 
@@ -24,32 +25,36 @@ function Result({ end }: { end: End }) {
     ['Regu musuh dikalahkan', end.kill],
     ['Regumu yang hilang', end.lost],
     ['Titik direbut', end.cap],
-    ['Unggul sektor', clock(end.ahead)],
-    ['Kalah sektor', clock(end.behind)],
   ];
   return (
-    <div className={held ? 'pointer-events-none' : ''}>
-      <h1 id="mt" className={`${HEADING} ${end.outcome === 'loss' ? 'text-[#ff8a6e]' : ''}`}>
-        {TITLE[end.outcome]}
-      </h1>
-      <p id="ms" className="mt-2 text-lg/[1.35] short:text-base/[1.3]">
-        {reasonFor(end)}
-      </p>
-      <dl className="relative my-6 grid w-full max-w-[400px] animate-deal bg-paper px-5 py-3 text-print shadow-[0_18px_36px_-6px_#000a] short:my-3 short:py-1.5">
-        <div className="flex justify-between gap-4 pb-1.5 text-[15px] text-pale short:hidden">
-          <dt>Tingkat {C.diff[end.diff].n}</dt>
-          <dd>Lama bertempur {clock(end.t)}</dd>
-        </div>
-        {rows.map(([name, value]) => (
-          <div
-            key={name}
-            className="flex items-baseline justify-between gap-4 border-t border-dashed border-print/35 py-1.5 short:py-0.5"
-          >
-            <dt>{name}</dt>
-            <dd className="text-xl/none font-bold tabular-nums">{value}</dd>
+    <div
+      className={`short:grid short:grid-cols-[1fr_minmax(0,360px)] short:grid-rows-[auto_1fr] short:items-start short:gap-x-6 desk:grid desk:grid-cols-[1fr_400px] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-10 ${held ? 'pointer-events-none' : ''}`}
+    >
+      <div className="short:mb-3 desk:mb-6">
+        <h1 id="mt" className={`${HEADING} ${end.outcome === 'loss' ? 'text-[#ff8a6e]' : ''}`}>
+          {TITLE[end.outcome]}
+        </h1>
+        <p id="ms" className="mt-2 text-lg/[1.35] short:text-base/[1.3]">
+          {reasonFor(end)}
+        </p>
+      </div>
+      <div className="relative my-3 w-full max-w-[400px] animate-deal bg-paper px-4 py-2.5 text-print shadow-[0_18px_36px_-6px_#000a] short:col-start-2 short:row-span-2 short:row-start-1 short:my-0 short:py-1 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:my-0">
+        <FrontChart front={end.front} endsAt={end.t} />
+        <dl className="mt-2 grid">
+          <div className="hidden justify-between gap-4 border-t border-dashed border-print/35 py-0.5 text-[15px] text-pale row:flex short:hidden">
+            <dt>Tingkat {C.diff[end.diff].n}</dt>
+            <dd>Lama bertempur {clock(end.t)}</dd>
           </div>
-        ))}
-      </dl>
+          <div className="grid grid-cols-3 gap-x-3 border-t border-dashed border-print/35 pt-1.5">
+            {rows.map(([name, value]) => (
+              <div key={name} className="flex flex-col-reverse justify-end">
+                <dt className="text-[15px]/[1.15]">{name}</dt>
+                <dd className="text-xl/[1.1] font-bold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </div>
+        </dl>
+      </div>
       <MenuList first="b1">
         <MenuItem id="b1" go={() => begin(false)}>
           Main lagi
