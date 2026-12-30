@@ -6,6 +6,7 @@ import { ui } from '../game/state.ts';
 import type {
   Card,
   Danger,
+  GarrisonView,
   HudView,
   Queued,
   SectorView,
@@ -20,6 +21,7 @@ import {
   aimGo,
   aimGren,
   back,
+  buildGarrison,
   buy,
   cancel,
   closeSupply,
@@ -42,6 +44,7 @@ import { Icon } from './Icon.tsx';
 import type { Glyph } from './Icon.tsx';
 
 const pct = (v: number) => `${v * 100}%`;
+const percent = (v: number) => `${Math.floor(v * 100)}%`;
 const num = (v: number) => v.toFixed(1).replace('.', ',');
 const word = (t: Txt, touch: boolean) => (typeof t === 'string' ? t : t[+touch]);
 const PRESS = 'rounded-[3px] border-edge bg-metal hover:brightness-115 active:translate-y-px';
@@ -92,9 +95,14 @@ function Capture({ own, by, p }: StrongpointView) {
   );
 }
 function describeSector(sector: SectorView, name: string, isServed: boolean) {
-  const { own, touchesFront, opensIn, strongpoints, hasCrate } = sector;
+  const { own, touchesFront, opensIn, strongpoints, hasCrate, garrison, built } = sector;
   const facts = [`${name}, ${holderOf(own)}`];
+  if (garrison) {
+    const state = garrison.isLocked ? 'terkunci' : 'terbuka';
+    facts.push(`${own ? 'garnisun musuh' : 'garnisunmu'} ${state}`);
+  }
   if (hasCrate) facts.push(own ? 'ada peti musuh' : 'ada petimu');
+  if (built > 0) facts.push(`garnisun ${percent(built)} jadi`);
   if (isServed) facts.push('tujuan truk');
   if (!touchesFront) return facts.join(', ');
   if (opensIn) facts.push(`terbuka ${opensIn} detik lagi`);
@@ -106,6 +114,37 @@ function describeSector(sector: SectorView, name: string, isServed: boolean) {
   }
   return facts.join(', ');
 }
+function GarrisonMark({ isLocked }: GarrisonView) {
+  return (
+    <span className="flex items-center" data-garrison={isLocked ? 'locked' : 'open'}>
+      <Icon
+        k={isLocked ? 'garrison-locked' : 'garrison'}
+        className="size-[17px] desk:size-[20px]"
+      />
+      {isLocked && <Icon k="i-lock" className="size-[13px] desk:size-[15px]" />}
+    </span>
+  );
+}
+function SupplyMarks({ sector, isServed }: { sector: SectorView; isServed: boolean }) {
+  const { hasCrate, built, garrison } = sector;
+  if (!hasCrate && !isServed && !garrison) return null;
+  const isBuilding = built > 0;
+  return (
+    <span className="flex items-center gap-1 drop-shadow-[0_0_1.5px_#000]">
+      {isServed && !isBuilding && (
+        <span className="flex items-center">
+          {!garrison && <Icon k="i-prev" className="size-[11px] rotate-180" />}
+          <Icon k="truck" className="size-[15px] desk:size-[18px]" />
+        </span>
+      )}
+      {hasCrate && <Icon k="crate" className="size-[14px] text-[#f0d49a] desk:size-[17px]" />}
+      {isBuilding && (
+        <span className="text-[13px]/none font-semibold tabular-nums">{percent(built)}</span>
+      )}
+      {garrison && <GarrisonMark {...garrison} />}
+    </span>
+  );
+}
 const sentence = (words: string) => words[0].toUpperCase() + words.slice(1);
 function Band({
   sector,
@@ -116,7 +155,7 @@ function Band({
   index: number;
   isServed: boolean;
 }) {
-  const { own, touchesFront, isFrontLineNorth, opensIn, strongpoints, hasCrate } = sector;
+  const { own, touchesFront, isFrontLineNorth, opensIn, strongpoints } = sector;
   const name = sectorName(index);
   const isContested = touchesFront && !opensIn;
   return (
@@ -152,19 +191,7 @@ function Band({
               {sentence(holderOf(own))}
             </span>
           )}
-          {(hasCrate || isServed) && (
-            <span className="flex gap-1 drop-shadow-[0_0_1.5px_#000]">
-              {isServed && (
-                <span className="flex items-center">
-                  <Icon k="i-prev" className="size-[11px] rotate-180" />
-                  <Icon k="truck" className="size-[15px] desk:size-[18px]" />
-                </span>
-              )}
-              {hasCrate && (
-                <Icon k="crate" className="size-[14px] text-[#f0d49a] desk:size-[17px]" />
-              )}
-            </span>
-          )}
+          <SupplyMarks sector={sector} isServed={isServed} />
         </span>
       </button>
     </li>
@@ -727,29 +754,45 @@ function OrderRow({ h }: { h: HudView }) {
     </div>
   );
 }
-function describeSupply({ own, hasCrate, isCrateContested }: SectorView, isServed: boolean) {
-  if (isCrateContested) return 'Peti sedang diperebutkan';
-  if (own === 0) {
-    if (hasCrate) return isServed ? 'Peti ada, truk menunggu' : 'Peti ada di sini';
-    return isServed ? 'Truk melayani sektor ini' : 'Belum ada peti';
-  }
-  if (hasCrate) return 'Peti musuh. Jarah dengan infanteri';
+function describeGarrison({ isLocked, isRaided }: GarrisonView, own: number) {
+  if (own) return isLocked ? 'Garnisun musuh, terkunci' : 'Garnisun musuh. Hancurkan';
+  if (isRaided) return 'Garnisun dihancurkan musuh';
+  return isLocked ? 'Garnisun terkunci. Usir musuh' : 'Garnisun terbuka';
+}
+function describeCrate({ own, isCrateContested, built, hasBuilder }: SectorView) {
+  if (isCrateContested) return 'Peti diperebutkan. Usir musuh';
+  if (built > 0)
+    return `${own ? 'Garnisun musuh' : 'Garnisun'} ${percent(built)} jadi${hasBuilder ? '' : ', berhenti'}`;
+  return own ? 'Peti musuh. Jarah dengan infanteri' : 'Peti siap jadi garnisun';
+}
+function describeSupply(sector: SectorView, isServed: boolean) {
+  const { own, hasCrate, garrison } = sector;
+  if (garrison) return describeGarrison(garrison, own);
+  if (hasCrate) return describeCrate(sector);
+  if (own === 0) return isServed ? 'Truk melayani sektor ini' : 'Belum ada peti';
   return own ? 'Milik musuh' : 'Belum dikuasai';
 }
+function noteOnBuilding({ buildBlock, isCrateContested, built, hasBuilder }: SectorView) {
+  if (buildBlock === 'notOurs') return 'Rebut dulu';
+  if (buildBlock === 'alreadyBuilt') return 'Sudah ada';
+  if (buildBlock === 'noCrate') return 'Butuh peti';
+  if (isCrateContested) return 'Ada musuh';
+  return hasBuilder ? `${percent(built)} jadi` : 'Kirim regu';
+}
 function noteOnSending({ st, sector, replacedIn }: TruckView, own: number, isServed: boolean) {
-  if (own !== 0) return 'Bukan sektormu';
+  if (own !== 0) return 'Rebut dulu';
   if (st === 'lost') return `Siap ${replacedIn} dtk`;
-  if (!isServed) return sector < 0 ? 'Kirim ke sini' : 'Alihkan ke sini';
+  if (!isServed) return sector < 0 ? 'Kirim' : 'Alihkan';
   if (st === 'out') return 'Di jalan';
-  return st === 'back' ? 'Pulang dulu' : 'Menunggu';
+  return st === 'back' ? 'Pulang' : 'Menunggu';
 }
 function noteOnRecalling({ st, sector }: TruckView) {
-  if (sector >= 0) return st === 'out' ? 'Ke markas' : 'Hapus tujuan';
-  return st === 'back' ? 'Sedang pulang' : 'Di markas';
+  if (sector >= 0) return st === 'out' ? 'Ke markas' : 'Hapus';
+  return st === 'back' ? 'Pulang' : 'Di markas';
 }
 interface SupplyKey {
   id: string;
-  icon: Glyph | 'truck';
+  icon: Glyph | 'truck' | 'garrison';
   name: string;
   note: string;
   shortcut: string;
@@ -766,14 +809,14 @@ function SupplyKey({ id, icon, name, note, shortcut, isOn, isBlocked, go }: Supp
       aria-disabled={isBlocked || undefined}
       aria-keyshortcuts={shortcut}
       onClick={go}
-      className={`grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] content-center items-center justify-items-start gap-x-1.5 px-1.5 py-0 text-left text-[14.5px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink max-[374px]:gap-x-1 max-[374px]:px-1 ${
+      className={`grid min-w-0 flex-1 content-center justify-items-center gap-y-px px-0.5 py-0 text-[14.5px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink ${
         PRESS
       }${OFF}`}
     >
-      <Icon k={icon} className="row-[1/3] size-[22px] max-[374px]:size-[18px]" />
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-1">
+        <Icon k={icon} className="size-[18px] max-[340px]:hidden" />
         {name}
-        <Cap k={shortcut} className="" />
+        <Cap k={shortcut} className="short:hidden max-[480px]:hidden" />
       </span>
       <small className="text-[12.5px]/[1.1] font-medium whitespace-nowrap">{note}</small>
     </button>
@@ -820,6 +863,15 @@ function Supply({ h }: { h: HudView }) {
           isOn={isServed}
           isBlocked={sector.own !== 0}
           go={() => sendTruck(index)}
+        />
+        <SupplyKey
+          id="garrison-build"
+          icon="garrison"
+          name="Bangun"
+          shortcut="V"
+          note={noteOnBuilding(sector)}
+          isBlocked={!!sector.buildBlock}
+          go={() => buildGarrison(index)}
         />
         <SupplyKey
           id="truck-recall"

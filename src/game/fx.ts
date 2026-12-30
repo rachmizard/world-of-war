@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Nest, Pos, Proj, Side, Truck, Unit } from '../sim.ts';
+import type { GarrisonLoss, Nest, Pos, Proj, Side, Truck, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import type { MessageIcon } from './state.ts';
@@ -35,6 +35,7 @@ import type { Corpse, Role, Soldier } from './soldier.ts';
 import { build, drive, shove, smoulder, tracks, wreck } from './tank.ts';
 import type { Tank } from './tank.ts';
 import { drawSupply, follow, truckWrecks, wreckTruck } from './truck.ts';
+import { drawGarrisons, garrisonRubble, leaveRubble } from './garrison.ts';
 import { drawNests, takeCrew } from './nest.ts';
 import { burn, burst, engine, explode, fallen, play, rifle, tone } from './audio.ts';
 
@@ -435,10 +436,26 @@ function events() {
       buryCrew(e.s, e);
       announceLostNest(e.s, e);
     } else if (e.k === 'crate') {
-      if (!e.s) say(`Truk menurunkan peti di ${sectorName(e.i)}`, e, false, 'truck');
+      if (!e.s)
+        say(
+          `Peti tiba di ${sectorName(e.i)}. Bangun garnisun dengan infanteri.`,
+          e,
+          false,
+          'crate',
+        );
       settleDust(e);
     } else if (e.k === 'looted') {
       announceLoot(e.s, e.i, e);
+    } else if (e.k === 'built') {
+      announceGarrison(e.s, e.i, e);
+      settleDust(e);
+    } else if (e.k === 'garrisonLost') {
+      boom(e.x, e.z, 2.6);
+      play('blast', e.x, e.z, 0.5);
+      leaveRubble(e.s, e);
+      announceLostGarrison(e.s, e.i, e, e.why);
+    } else if ((e.k === 'locked' || e.k === 'unlocked') && !e.s) {
+      announceLock(e.k === 'locked', e.i, e);
     } else if (e.k === 'truckTurned' && !e.s) {
       say(`${sectorName(e.i)} jatuh. Truk kembali, pilih sektor lain.`, e, false, 'truck');
       tone([392, 330]);
@@ -513,6 +530,47 @@ function announceLoot(side: Side, sector: number, at: Pos) {
   if (side) say(`Musuh menjarah petimu di ${name}`, at, true, 'crate');
   else say(`Kamu menjarah peti di ${name}: +${C.crate.lootSupplies} pasokan`, at, false, 'crate');
   tone(side ? [330, 247] : [523, 659, 784]);
+}
+function announceGarrison(side: Side, sector: number, at: Pos) {
+  const name = sectorName(sector);
+  if (side) say(`Musuh membangun garnisun di ${name}`, at, false, 'garrison');
+  else say(`Garnisunmu berdiri di ${name}`, at, false, 'garrison');
+  tone(side ? [392, 330] : [392, 523, 659]);
+}
+const LOST_TO: Record<GarrisonLoss, string> = {
+  raid: 'dihancurkan infanteri musuh',
+  shells: 'dihancurkan tank musuh',
+  sector: 'hilang bersama sektornya',
+};
+function announceLostGarrison(side: Side, sector: number, at: Pos, why: GarrisonLoss) {
+  const name = sectorName(sector);
+  if (!side) {
+    say(`Garnisunmu di ${name} ${LOST_TO[why]}`, at, true, 'garrison');
+    tone([330, 247, 196]);
+  } else if (why !== 'sector') {
+    say(`Kamu menghancurkan garnisun musuh di ${name}`, at, false, 'garrison');
+    tone([523, 659, 784]);
+  }
+}
+const SECONDS_BETWEEN_LOCK_NEWS = 15;
+let lockedNewsAt: number[] = [];
+let isLockUntold: boolean[] = [];
+function announceLock(isLocked: boolean, sector: number, at: Pos) {
+  const { t } = app.G;
+  if (lockedNewsAt.some((earlier) => earlier > t)) {
+    lockedNewsAt = [];
+    isLockUntold = [];
+  }
+  const name = sectorName(sector);
+  if (!isLocked) {
+    if (!isLockUntold[sector]) say(`Garnisun di ${name} terbuka lagi`, at, false, 'garrison');
+    return;
+  }
+  isLockUntold[sector] = t - (lockedNewsAt[sector] ?? -Infinity) < SECONDS_BETWEEN_LOCK_NEWS;
+  if (isLockUntold[sector]) return;
+  lockedNewsAt[sector] = t;
+  say(`Garnisun di ${name} terkunci. Usir musuh di dekatnya.`, at, false, 'garrison');
+  tone([330, 294]);
 }
 function settleDust({ x, z }: Pos) {
   for (let i = 0; i < 8; i++)
@@ -889,6 +947,8 @@ function world(dt: number, al: number, now: number) {
   }
   for (const { x, z, seconds } of truckWrecks)
     fire(x, hAt(x, z) + 1.4, z, 1, clamp(1.1 - seconds / 26, 0.2, 1));
+  for (const { x, z, seconds } of garrisonRubble)
+    fire(x, hAt(x, z) + 0.7, z, 1.2, clamp(0.8 - seconds / 32, 0.1, 0.8));
   if (app.mode !== 'menu') {
     for (const truck of app.G.trucks) moveTruck(truck, dt, al);
     for (const nest of app.G.nests) {
@@ -905,6 +965,7 @@ function world(dt: number, al: number, now: number) {
     }
   }
   drawSupply(dt);
+  drawGarrisons(dt);
   drawNests(dt, now);
   dismiss();
   tracks(armour);

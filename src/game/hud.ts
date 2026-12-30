@@ -1,8 +1,10 @@
 import { Sim } from '../sim.ts';
-import type { CaptureBlock, Kind, Pos, Target, Truck, Unit } from '../sim.ts';
+import type { BuildBlock, CaptureBlock, Crate, Kind, Mover, Pos, Target, Unit } from '../sim.ts';
 import {
   C,
+  GARRISON_SHAPE,
   KS,
+  LOCKED_GARRISON_SHAPE,
   MARK,
   SD,
   TAU,
@@ -17,14 +19,15 @@ import {
   sectorName,
 } from './core.ts';
 import { app, ui } from './state.ts';
-import type { Danger, Queued, SectorView, TruckView } from './state.ts';
+import { isDamaged } from './garrison.ts';
+import type { Danger, GarrisonView, MessageIcon, Queued, SectorView, TruckView } from './state.ts';
 import { UU } from './materials.ts';
 import { tone } from './audio.ts';
 import { riseAt } from './world.ts';
 import { centreOf, float, say, vis } from './fx.ts';
 import { atHeight, covered, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
-import { distanceFromCamera, isBehindPanels, status, wayOut } from './overlay.ts';
+import { distanceFromCamera, isBehindPanels, isFighting, status, wayOut } from './overlay.ts';
 import { ENDING_SECONDS, income, nextGoal, secondsToAfford } from './goal.ts';
 
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
@@ -59,13 +62,11 @@ function danger(a: Unit[]): Danger | null {
     taggedId = 0;
     taggedAt = 0;
   }
-  const away = (u: Unit | Truck) => {
+  const away = (u: Mover) => {
     const [x, y] = scr(u.x, 0, u.z);
     return x < 0 || x > vw || y < 0 || y > vh || u.z > cam3.position.z - 2 || isBehindPanels(x, y);
   };
-  const underFire: (Unit | Truck)[] = a.filter(
-    (o) => o.st !== 'retreat' && t - o.hit < SECONDS_UNDER_FIRE,
-  );
+  const underFire: Mover[] = a.filter((o) => o.st !== 'retreat' && t - o.hit < SECONDS_UNDER_FIRE);
   if (isTruckInDanger()) underFire.push(app.G.trucks[0]);
   const [u] = underFire
     .filter(away)
@@ -98,19 +99,33 @@ function warnOfCaptures() {
     tone([330, 294], 0.04);
   });
 }
-let warnedOfLootingAt: number[] = [];
-function warnOfLooting() {
-  const { t, crates, sectors } = app.G;
-  if (warnedOfLootingAt.some((earlier) => earlier > t)) warnedOfLootingAt = [];
-  for (const crate of crates) {
-    const { sector, looted, con } = crate;
-    const isBeingLost = sectors[sector].own === 0 && looted > 0 && !con;
-    const secondsSinceWarning = t - (warnedOfLootingAt[sector] ?? -Infinity);
-    if (!isBeingLost || secondsSinceWarning < SECONDS_BETWEEN_WARNINGS) continue;
-    warnedOfLootingAt[sector] = t;
-    say(`Musuh mulai menjarah petimu di ${sectorName(sector)}`, crate, false, 'crate');
+function warningPerSector(symbol: MessageIcon) {
+  let warnedOfSectorAt: number[] = [];
+  return (place: Pos & { sector: number }, words: string) => {
+    const { t } = app.G;
+    if (warnedOfSectorAt.some((earlier) => earlier > t)) warnedOfSectorAt = [];
+    if (t - (warnedOfSectorAt[place.sector] ?? -Infinity) < SECONDS_BETWEEN_WARNINGS) return;
+    warnedOfSectorAt[place.sector] = t;
+    say(`${words} di ${sectorName(place.sector)}`, place, false, symbol);
     tone([330, 294], 0.04);
-  }
+  };
+}
+const isInMySector = ({ sector }: { sector: number }) => app.G.sectors[sector].own === 0;
+const warnOfLoot = warningPerSector('crate');
+function warnOfLooting() {
+  for (const crate of app.G.crates.filter(isInMySector))
+    if (crate.looted > 0 && !crate.con) warnOfLoot(crate, 'Musuh mulai menjarah petimu');
+}
+const warnOfRaid = warningPerSector('garrison');
+function warnOfRaids() {
+  for (const garrison of app.G.garrisons)
+    if (!garrison.s && isDamaged(garrison) && !garrison.isDefended)
+      warnOfRaid(garrison, 'Musuh mulai menghancurkan garnisunmu');
+}
+const warnOfContest = warningPerSector('garrison');
+function warnOfContestedCrates() {
+  for (const crate of app.G.crates.filter(isInMySector))
+    if (crate.con && crate.built > 0) warnOfContest(crate, 'Musuh menghentikan pembangunan');
 }
 let warnedOfNestsAt = -Infinity;
 function warnOfAttackOnHeadquarters() {
@@ -135,10 +150,21 @@ const fromLeftToRight = (sector: number) =>
   field.strongpoints
     .flatMap((place, i) => (place.sector === sector ? [i] : []))
     .sort((i, j) => field.strongpoints[i].x - field.strongpoints[j].x);
+function garrisonView(sector: number): GarrisonView | null {
+  const garrison = Sim.garrisonIn(app.G, sector);
+  if (!garrison) return null;
+  const { isLocked, razed, isDefended } = garrison;
+  return { isLocked, isRaided: razed > 0 && !isDefended };
+}
 const sectorViews = (): SectorView[] =>
   app.G.sectors.map(({ own, opensAt }, i) => ({
     own,
     hasCrate: !!Sim.crateIn(app.G, i),
+    built: Sim.crateIn(app.G, i)?.built ?? 0,
+    hasBuilder:
+      !!Sim.crateIn(app.G, i) && !!Sim.workersAt(app.G, own, Sim.crateIn(app.G, i)!).length,
+    garrison: garrisonView(i),
+    buildBlock: Sim.buildBlock(app.G, 0, i)?.why ?? null,
     isCrateContested: !!Sim.crateIn(app.G, i)?.con,
     takeFirst: Sim.truckBlock(app.G, 0, i)?.takeFirst ?? -1,
     touchesFront: Sim.touchesFront(app.G, i),
@@ -183,6 +209,8 @@ function hud() {
     warnOfCaptures();
     warnOfLooting();
     warnOfAttackOnHeadquarters();
+    warnOfRaids();
+    warnOfContestedCrates();
     if (isEnding) warnOfEnding();
   }
   const buyable = KS.map((k) => {
@@ -246,6 +274,8 @@ const BESIDE_THE_NAMES = { from: 0.5, to: 0.97 };
 const WHOLE_WIDTH = { from: 0, to: 1 };
 const detailOn = (width: number) => (width > ROOMY_MAP_PIXELS ? BESIDE_THE_NAMES : WHOLE_WIDTH);
 const TRUCK_PICTURE = new Path2D(TRUCK_SHAPE);
+const GARRISON_PICTURE = new Path2D(GARRISON_SHAPE);
+const LOCKED_GARRISON_PICTURE = new Path2D(LOCKED_GARRISON_SHAPE);
 const ROADS = field.roads.map(({ from, bends }) => {
   const path = new Path2D();
   path.moveTo(...from);
@@ -254,7 +284,7 @@ const ROADS = field.roads.map(({ from, bends }) => {
 });
 const ROAD_METRES = 3.6;
 const FRAME_INSET = 1.5;
-const TRUCK_PIXELS = 13;
+const PICTURE_PIXELS = 13;
 const TOOTH_PIXELS = 8;
 const TOOTH_HEIGHT = 5;
 function drawTeeth(m: CanvasRenderingContext2D, width: number, y: number) {
@@ -272,6 +302,23 @@ function drawTeeth(m: CanvasRenderingContext2D, width: number, y: number) {
   m.lineWidth = 2;
   m.strokeStyle = '#fff';
   m.stroke();
+}
+function drawPicture(
+  m: CanvasRenderingContext2D,
+  picture: Path2D,
+  x: number,
+  y: number,
+  colour: string,
+) {
+  m.save();
+  m.translate(x - PICTURE_PIXELS / 2, y - PICTURE_PIXELS / 2);
+  m.scale(PICTURE_PIXELS / 24, PICTURE_PIXELS / 24);
+  m.lineWidth = 6;
+  m.strokeStyle = '#141a0e';
+  m.stroke(picture);
+  m.fillStyle = colour;
+  m.fill(picture, 'evenodd');
+  m.restore();
 }
 function drawMini(cv: HTMLCanvasElement) {
   const m = cv.getContext('2d')!;
@@ -347,19 +394,17 @@ function drawMini(cv: HTMLCanvasElement) {
     m.fillStyle = '#e8c98c';
     m.fillRect(X(x) - 2.5, Z(z) - 2.5, 5, 5);
   };
-  if (width > ROOMY_MAP_PIXELS) for (const { x, z } of app.G.crates) drawCrate(x, z);
+  if (width > ROOMY_MAP_PIXELS) {
+    for (const { x, z } of app.G.crates) drawCrate(x, z);
+    for (const { x, z, s, isLocked } of app.G.garrisons) {
+      const picture = isLocked ? LOCKED_GARRISON_PICTURE : GARRISON_PICTURE;
+      drawPicture(m, picture, X(x), Z(z), s ? '#ffb9a6' : '#fff');
+    }
+  }
   for (const truck of app.G.trucks)
     if (Sim.isOnTheRoad(truck) && (!truck.s || truck.vis)) {
       const { s, x, z } = truck;
-      m.save();
-      m.translate(X(x) - TRUCK_PIXELS / 2, Z(z) - TRUCK_PIXELS / 2);
-      m.scale(TRUCK_PIXELS / 24, TRUCK_PIXELS / 24);
-      m.lineWidth = 6;
-      m.strokeStyle = '#141a0e';
-      m.stroke(TRUCK_PICTURE);
-      m.fillStyle = s ? '#ffb9a6' : '#fff';
-      m.fill(TRUCK_PICTURE);
-      m.restore();
+      drawPicture(m, TRUCK_PICTURE, X(x), Z(z), s ? '#ffb9a6' : '#fff');
     }
   m.strokeStyle = '#fff';
   m.lineWidth = 1.5;
@@ -412,7 +457,10 @@ function reportTruck() {
   const [{ st, sector, replacedIn }] = app.G.trucks;
   const name = sectorName(sector);
   if (st === 'lost') return `Truk baru siap ${Math.ceil(replacedIn)} detik lagi, lalu ke ${name}.`;
-  if (Sim.isSupplied(app.G, sector)) return `${name} sudah punya peti. Truk menunggu di markas.`;
+  if (Sim.isSupplied(app.G, sector)) {
+    const supply = Sim.garrisonIn(app.G, sector) ? 'garnisun' : 'peti';
+    return `${name} sudah punya ${supply}. Truk menunggu di markas.`;
+  }
   if (st === 'back') return `Truk pulang dulu untuk memuat peti, lalu ke ${name}.`;
   return `Truk menuju ${name}.`;
 }
@@ -427,6 +475,66 @@ function sendTruck(sector: number) {
   say(reportTruck(), undefined, false, 'truck');
   tone([440, 554], 0.05);
   closeSupply();
+}
+function whyNotBuild(block: BuildBlock, sector: number) {
+  const name = sectorName(sector);
+  if (block.why === 'notOurs')
+    return `Garnisun hanya bisa dibangun di sektormu. Rebut dulu ${sectorName(block.takeFirst)}.`;
+  if (block.why === 'alreadyBuilt')
+    return `${name} sudah punya garnisun. Satu sektor hanya bisa punya satu.`;
+  const [truck] = app.G.trucks;
+  return truck.sector === sector && truck.st === 'out'
+    ? `Peti untuk ${name} masih di jalan. Tunggu truk tiba.`
+    : `Belum ada peti di ${name}. Kirim truk ke sana dulu.`;
+}
+const refuseToBuild = (reason: string) => {
+  say(reason, undefined, false, 'garrison');
+  tone([262], 0.04);
+};
+function nearestBuilder(at: Pos) {
+  const [builder] = mine('inf')
+    .filter((u) => u.st !== 'retreat')
+    .sort((a, b) => +isFighting(a) - +isFighting(b) || Sim.D(a, at) - Sim.D(b, at));
+  return builder;
+}
+function buildGarrison(sector: number) {
+  const block = Sim.buildBlock(app.G, 0, sector);
+  if (block) {
+    refuseToBuild(whyNotBuild(block, sector));
+    return;
+  }
+  const crate = Sim.crateIn(app.G, sector)!;
+  const name = sectorName(sector);
+  const chosen = able().filter((u) => u.k === 'inf');
+  if (!chosen.length && crate.con) {
+    refuseToBuild(`Peti di ${name} diperebutkan. Usir musuh dulu.`);
+    return;
+  }
+  if (!chosen.length && Sim.workersAt(app.G, 0, crate).length) {
+    say(`Infanterimu sedang membangun di ${name}`, crate, false, 'garrison');
+    closeSupply();
+    return;
+  }
+  const nearest = nearestBuilder(crate);
+  const builders = chosen.length || !nearest ? chosen : [nearest];
+  if (!builders.length) {
+    refuseToBuild('Hanya infanteri yang bisa membangun. Beli Infanteri atau tunggu regumu pulih.');
+    return;
+  }
+  builders.forEach((u) => Sim.workOn(app.G, u, crate));
+  app.sel = new Set(builders.map(({ id }) => id));
+  const numbers = builders.map(({ id }) => app.slots.indexOf(id) + 1).join(', ');
+  say(`Regu ${numbers} membangun garnisun di ${name}`, undefined, false, 'garrison');
+  tone([440, 554], 0.05);
+  closeSupply();
+}
+function buildNearestGarrison() {
+  const byDistance = app.G.sectors
+    .flatMap(({ own }, i) => (own === 0 ? [i] : []))
+    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
+  const buildable = byDistance.find((i) => !Sim.buildBlock(app.G, 0, i));
+  const nearest = buildable ?? byDistance[0];
+  if (nearest !== undefined) buildGarrison(nearest);
 }
 function recallTruck() {
   if (!Sim.recallTruck(app.G, 0)) {
@@ -528,22 +636,41 @@ function refuseNest(nest: Pos) {
   say('Senapan mesin markas tahan peluru. Kirim tank atau infanteri dengan granat.');
   tone([262], 0.04);
 }
-const lootableCrateAt = (p: Pos) =>
-  app.G.crates.find(
-    (crate) => app.G.sectors[crate.sector].own !== 0 && hyp(crate.x - p.x, crate.z - p.z) < 3,
-  );
+const crateAt = (p: Pos) => app.G.crates.find((crate) => hyp(crate.x - p.x, crate.z - p.z) < 3);
+function sayWorkOn({ sector }: Crate, hasInfantry: boolean, p: Pos) {
+  const isOurs = app.G.sectors[sector].own === 0;
+  const block = Sim.buildBlock(app.G, 0, sector);
+  if (!hasInfantry) {
+    const work = isOurs ? 'membangun' : 'menjarah';
+    float(`Hanya infanteri yang bisa ${work}`, p.x, p.z);
+    say(`Hanya infanteri yang bisa ${work}${isOurs ? '' : ' peti'}. Kirim infanteri.`);
+  } else if (!isOurs) float('Jarah peti', p.x, p.z);
+  else if (block) refuseToBuild(whyNotBuild(block, sector));
+  else float('Bangun garnisun', p.x, p.z);
+}
+function attackTarget(a: Unit[], foe: Target) {
+  const attackers = a.filter((u) => Sim.attack(app.G, u, foe.id));
+  if (!attackers.length) {
+    float('Butuh infanteri atau tank', foe.x, foe.z);
+    say('Senapan mesin tidak bisa menghancurkan garnisun. Kirim infanteri atau tank.');
+    tone([262], 0.04);
+    return;
+  }
+  a.filter((u) => !attackers.includes(u)).forEach((u) => Sim.move(app.G, u, foe.x, foe.z));
+  float(foe.k === 'garrison' ? 'Hancurkan' : 'Serang', foe.x, foe.z);
+  tone([600, 600], 0.04);
+}
 function order(p: Pos, foe?: Target | null, go = false) {
   const a = able();
   app.aim = '';
   app.supplySector = -1;
   if (!a.length) refuse(p);
   else if (foe?.k === 'nest' && !a.some(breaksNests)) refuseNest(foe);
-  else if (foe) {
-    a.forEach((u) => Sim.attack(app.G, u, foe.id));
-    float('Serang', foe.x, foe.z);
-    tone([600, 600], 0.04);
-  } else {
-    a.sort((i, j) => i.x - j.x).forEach((u, i) =>
+  else if (foe) attackTarget(a, foe);
+  else {
+    const crate = crateAt(p);
+    a.sort((i, j) => i.x - j.x).forEach((u, i) => {
+      if (crate && !go && Sim.workOn(app.G, u, crate)) return;
       (go ? Sim.attackMove : Sim.move)(
         app.G,
         u,
@@ -553,8 +680,8 @@ function order(p: Pos, foe?: Target | null, go = false) {
           field.halfWidth - ORDER_MARGIN,
         ),
         clamp(p.z, -field.halfDepth + ORDER_MARGIN, field.halfDepth - ORDER_MARGIN),
-      ),
-    );
+      );
+    });
     const target = field.strongpoints.findIndex((o) => hyp(o.x - p.x, o.z - p.z) < C.capR);
     const block = target < 0 ? null : Sim.captureBlock(app.G, 0, target);
     const onlyTanks = a.every((u) => u.k === 'tank');
@@ -564,11 +691,13 @@ function order(p: Pos, foe?: Target | null, go = false) {
     else if (target >= 0 && onlyTanks) {
       float('Tank tidak bisa merebut titik', p.x, p.z);
       say('Tank tidak bisa merebut titik. Kirim infanteri atau senapan mesin.');
-    } else if (lootableCrateAt(p)) {
-      const hasLooter = a.some((u) => u.k === 'inf');
-      float(hasLooter ? 'Jarah peti' : 'Hanya infanteri yang bisa menjarah', p.x, p.z);
-      if (!hasLooter) say('Hanya infanteri yang bisa menjarah peti. Kirim infanteri.');
-    } else if (go) float('Serbu', p.x, p.z);
+    } else if (crate)
+      sayWorkOn(
+        crate,
+        a.some((u) => u.k === 'inf'),
+        p,
+      );
+    else if (go) float('Serbu', p.x, p.z);
     tone(go ? [520, 600] : [520], 0.03);
   }
   hud();
@@ -687,6 +816,8 @@ export {
   aimGo,
   aimGren,
   back,
+  buildGarrison,
+  buildNearestGarrison,
   buy,
   cancel,
   closeSupply,

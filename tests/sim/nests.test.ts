@@ -1,47 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CFG, Sim, type Ev, type Match, type Nest, type Pos, type Side } from '../../src/sim.ts';
 import {
-  CFG,
-  Sim,
-  type Ev,
-  type Kind,
-  type Match,
-  type Nest,
-  type Pos,
-  type Side,
-} from '../../src/sim.ts';
+  ENEMY,
+  LONGEST_TRIP_SECONDS,
+  PLAYER,
+  SIDES,
+  bringHome,
+  deliver,
+  depot,
+  headquarters,
+  homeSector,
+  name,
+  own,
+  pass,
+  place,
+  quietMatchWithNests as quietMatch,
+  strongpoints,
+} from './kit.ts';
 
-const PLAYER = 0;
-const ENEMY = 1;
-const SIDES = [PLAYER, ENEMY];
-const LAST_SECTOR = 4;
-const { headquarters, strongpoints } = Sim.field('omaha');
-const homeSector = (side: Side) => (side ? LAST_SECTOR : 0);
-const name = (side: Side) => (side ? 'enemy' : 'player');
 const NOVICE = { think: 4, skill: 0.2 };
 
-function quietMatch() {
-  const enemyWaits = true;
-  const match = Sim.newGame(5, 'normal', enemyWaits);
-  match.units = [];
-  return match;
-}
-function place(match: Match, side: Side, kind: Kind, { x, z }: Pos) {
-  Sim.spawn(match, side, kind);
-  const squad = match.units.at(-1)!;
-  Object.assign(squad, { x, z, px: x, pz: z });
-  return squad;
-}
-function pass(match: Match, seconds: number, until: () => boolean = () => false) {
-  const happened: Ev[] = [];
-  const end = match.t + seconds;
-  while (match.t < end - CFG.dt / 2 && !match.over && !until()) {
-    Sim.step(match);
-    happened.push(...match.ev);
-    match.ev.length = 0;
-  }
-  return happened;
-}
 const towardsMiddle = (side: Side) => (side ? 1 : -1);
 const inFrontOf = ({ x, z, s }: Nest, metres: number): Pos => ({
   x,
@@ -243,4 +222,92 @@ test('a match with damaged nests survives being saved as JSON', () => {
   pass(match, 30);
   pass(copy, 30);
   assert.deepEqual(copy, match);
+});
+
+function buildAtHome(match: Match, side: Side) {
+  const sector = homeSector(side);
+  deliver(match, side, sector);
+  const builder = place(match, side, 'inf', depot(side, sector));
+  pass(match, CFG.garrison.buildSeconds + 2, () => !!Sim.garrisonIn(match, sector));
+  match.units = match.units.filter((squad) => squad !== builder);
+  bringHome(match, side);
+  return Sim.garrisonIn(match, sector)!;
+}
+const inFrontOfGarrison = (side: Side, { x, z }: Pos, metres: number): Pos => ({
+  x,
+  z: z + towardsMiddle(side) * metres,
+});
+
+for (const side of SIDES) {
+  const attacker = 1 - side;
+
+  test(`nests of the ${name(side)} protect the garrison at home from a raid until they are gone`, () => {
+    const match = quietMatch();
+    const garrison = buildAtHome(match, side);
+    assert.equal(garrison.isLocked, false, 'its own nests do not lock it');
+    openHeadquarters(match, attacker);
+    const raid = () => {
+      const raider = place(match, attacker, 'inf', inFrontOfGarrison(side, garrison, 2.5));
+      pass(match, CFG.garrison.razeSeconds + 2);
+      match.units = match.units.filter((squad) => squad !== raider);
+    };
+    raid();
+    assert.ok(Sim.garrisonIn(match, homeSector(side)));
+    for (const nest of match.nests) nest.hp = 0;
+    raid();
+    assert.equal(Sim.garrisonIn(match, homeSector(side)), undefined);
+  });
+
+  test(`a tank at the headquarters of the ${name(side)} fires at the nests before the garrison, unless ordered`, () => {
+    const match = quietMatch();
+    const garrison = buildAtHome(match, side);
+    openHeadquarters(match, attacker);
+    const inReachOfBoth = inFrontOfGarrison(side, garrison, 10);
+    const tank = place(match, attacker, 'tank', inReachOfBoth);
+    pass(match, 1);
+    assert.ok(Sim.nestsOf(match, side).some(({ id }) => id === tank.tgt));
+    assert.equal(Sim.attack(match, tank, garrison.id), true);
+    pass(match, 30, () => garrison.hp < CFG.garrison.hp);
+    assert.ok(garrison.hp < CFG.garrison.hp);
+  });
+
+  test(`the truck of the ${name(side)} reaches each sector and returns without touching a nest`, () => {
+    const roomNeeded = CFG.nest.radius + CFG.truck.radius;
+    for (const sector of [0, 1, 2, 3, 4]) {
+      const match = quietMatch();
+      for (let i = 0; i < match.sectors.length; i++)
+        if (i !== homeSector(1 - side)) own(match, side, i);
+      if (sector === homeSector(1 - side)) continue;
+      const truck = match.trucks[side];
+      let closest = Infinity;
+      const watch = () => {
+        for (const nest of match.nests) closest = Math.min(closest, Sim.D(truck, nest));
+        return false;
+      };
+      assert.equal(Sim.sendTruck(match, side, sector), true);
+      pass(match, LONGEST_TRIP_SECONDS * 2, () => watch() || isDone(match, side, sector));
+      assert.ok(isDone(match, side, sector), `sector ${sector}`);
+      assert.ok(closest > roomNeeded, `${closest} m from a nest on the way to sector ${sector}`);
+    }
+  });
+}
+const isDone = (match: Match, side: Side, sector: number) =>
+  !!Sim.crateIn(match, sector) && match.trucks[side].st === 'home';
+
+test('a match with nests, garrisons, a crate and a truck on the road continues exactly after a save', () => {
+  const match = Sim.newGame(77, 'hard', false);
+  own(match, PLAYER, 2);
+  buildAtHome(match, PLAYER);
+  deliver(match, PLAYER, 1);
+  bringHome(match, PLAYER);
+  Sim.sendTruck(match, PLAYER, 2);
+  Sim.nestsOf(match, PLAYER)[0].hp = CFG.nest.hp / 3;
+  Sim.nestsOf(match, ENEMY)[0].hp = 0;
+  pass(match, 2);
+  assert.equal(match.trucks[PLAYER].st, 'out');
+  assert.ok(match.garrisons.length && match.crates.length);
+  const restored: Match = JSON.parse(JSON.stringify(match));
+  pass(match, 120);
+  pass(restored, 120);
+  assert.equal(JSON.stringify(restored), JSON.stringify(match));
 });

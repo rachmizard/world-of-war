@@ -8,6 +8,7 @@ import {
   open,
   depotOf,
   putCrate,
+  putGarrison,
   putTruckOnTheRoad,
   siegeOfHeadquarters,
   run,
@@ -65,6 +66,29 @@ const looting = () => {
   Sim.sendTruck(G, 0, 2);
   return { G, cam: { x, z: z + 4, h: 34 } };
 };
+const garrisons = () => {
+  const G = quietBluff();
+  putGarrison(G, 0);
+  putGarrison(G, 1, { isLocked: true });
+  putCrate(G, 2);
+  G.crates[0].built = 0.45;
+  putGarrison(G, 3);
+  const [crateX, crateZ] = depotOf(G, 2, 0);
+  place(G, 0, 'inf', crateX + 2.5, crateZ + 1);
+  const [x, z] = depotOf(G, 1, 0);
+  place(G, 1, 'mg', x + 11, z - 5);
+  place(G, 0, 'inf', x - 14, z + 3);
+  Sim.sendTruck(G, 0, 0);
+  return { G, cam: { x, z, h: 36 } };
+};
+const raidOnGarrison = () => {
+  const G = quietBluff();
+  putGarrison(G, 1, { razed: 0.995 });
+  putGarrison(G, 0);
+  const [x, z] = depotOf(G, 1, 0);
+  place(G, 1, 'inf', x, z - 2.5);
+  return { G, cam: { x, z, h: 22 } };
+};
 const HEALTH_AFTER_ONE_GRENADE = 62;
 const siege = () => {
   const G = siegeOfHeadquarters();
@@ -81,6 +105,15 @@ const stalledSiege = () => {
   place(G, 0, 'mg', -4, -50);
   place(G, 0, 'tank', 12, -48);
   return { G, cam: { x: 0, z: -66, h: 40 } };
+};
+const guardedHome = () => {
+  const G = siegeOfHeadquarters();
+  const [x, z] = depotOf(G, 0, 0);
+  putGarrison(G, 0, { isLocked: true });
+  Sim.nestsOf(G, 0)[0].hp = HEALTH_AFTER_ONE_GRENADE;
+  place(G, 0, 'inf', x - 6, z + 2);
+  place(G, 1, 'mg', x, z - 13);
+  return { G, cam: { x: 0, z: 68, h: 44 } };
 };
 const WON: Scene = { G: state(501, 492.3), cam: { x: 0, z: -60, h: 40 } };
 const [MINE, ENEMY, NOBODY] = [0, 1, -1];
@@ -197,6 +230,22 @@ for (const team of ['america', 'germany'] as const)
     await play(page, 'mid', { ...siege(), team }, 6, ONLY3D);
     await shot(page, `nests-${team}`);
   });
+for (const team of ['america', 'germany'] as const)
+  test(`garrisons for ${team}`, async ({ page }) => {
+    await play(page, 'mid', { ...garrisons(), cam: { x: 2, z: 62, h: 16 }, team }, 6, ONLY3D);
+    await shot(page, `garrison-open-${team}`);
+  });
+test('locked garrison and one under construction', async ({ page }) => {
+  await play(page, 'low', { ...garrisons(), cam: { x: 1, z: 36, h: 34 } }, 6, ONLY3D);
+  await shot(page, 'garrison-locked-and-half-built');
+});
+test('a garrison falls to a raid', async ({ page }) => {
+  await play(page, 'low', raidOnGarrison(), 12);
+  await expect(page.locator('#msg [data-bad]')).toContainText(
+    'Garnisunmu di Tembok laut dihancurkan infanteri musuh',
+  );
+  await shot(page, 'garrison-destroyed');
+});
 
 const FARTHEST_ZOOM = 78;
 const SECTOR_IN_SCENERY = { bluff: 0, village: -36, inland: -68 };
@@ -355,8 +404,23 @@ test.describe('laptop', () => {
     await shot(page, 'laptop-supply');
   });
 });
+test.describe('laptop garrisons', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+  test('garrisons', async ({ page }) => {
+    await play(page, 'low', garrisons());
+    await page.keyboard.press('t');
+    await run(page, 2);
+    await shot(page, 'laptop-garrisons');
+  });
+});
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  test('sideways garrisons', async ({ page }) => {
+    await play(page, 'low', garrisons());
+    await page.tap('[data-sector="1"]');
+    await run(page, 2);
+    await shot(page, 'sideways-garrisons');
+  });
   for (const [name, scene] of Object.entries({ win: WON, loss: LOST, draw: DRAWN }))
     test(`sideways result ${name} fits`, async ({ page }) => {
       await finish(page, scene);
@@ -395,6 +459,13 @@ test.describe('phone held sideways', () => {
 });
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
+  test('garrisons', async ({ page }) => {
+    await play(page, 'low', garrisons());
+    await shot(page, 'phone-garrisons');
+    await page.tap('[data-sector="1"]');
+    await run(page, 2);
+    await shot(page, 'phone-garrison-orders');
+  });
   for (const [name, scene] of Object.entries({ win: WON, loss: LOST, draw: DRAWN }))
     test(`phone result ${name} fits`, async ({ page }) => {
       await finish(page, scene);
@@ -413,6 +484,10 @@ test.describe('phone', () => {
   test('stalled attack on the headquarters', async ({ page }) => {
     await play(page, 'low', stalledSiege());
     await shot(page, 'phone-siege');
+  });
+  test('a locked garrison beside the own nests', async ({ page }) => {
+    await play(page, 'low', guardedHome());
+    await shot(page, 'phone-guarded-home');
   });
   test('supply orders', async ({ page }) => {
     await play(page, 'low', delivery());

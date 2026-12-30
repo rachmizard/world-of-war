@@ -1,8 +1,20 @@
 import { Sim } from '../sim.ts';
-import type { CaptureBlock, Crate, Nest, Strongpoint, Target, Truck, Unit } from '../sim.ts';
+import type {
+  CaptureBlock,
+  Crate,
+  Garrison,
+  Nest,
+  Pos,
+  Strongpoint,
+  Target,
+  Truck,
+  Unit,
+} from '../sim.ts';
 import {
   C,
   FREE,
+  GARRISON_SHAPE,
+  LOCKED_GARRISON_SHAPE,
   MARK,
   SC,
   SD,
@@ -21,6 +33,7 @@ import {
 import { app } from './state.ts';
 import type { Stat } from './state.ts';
 import { truckViews } from './truck.ts';
+import { isDamaged } from './garrison.ts';
 import { floats, view, vis } from './fx.ts';
 import { covered, dpr, g2, ov, scr, vh, vw } from './camera.ts';
 import { STEP } from './steps.ts';
@@ -36,6 +49,8 @@ const IC = {
   nest: new Path2D(
     'M2 3h4l2 2h7V3h7v2h-4v3h-4v4H9V8H5L3 6zM1 13.5h7v4H1zM9 13.5h6v4H9zM16 13.5h7v4h-7zM4 18.5h7.5v4H4zM12.5 18.5H20v4h-7.5z',
   ),
+  garrison: new Path2D(GARRISON_SHAPE),
+  lockedGarrison: new Path2D(LOCKED_GARRISON_SHAPE),
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
   flag: new Path2D('M6 3h2v18H6zM9 4h10l-3 4 3 4H9z'),
   lock: new Path2D('M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zM10 10h4V7a2 2 0 0 0-4 0z'),
@@ -138,11 +153,15 @@ interface Panel {
   box: DOMRect;
 }
 let panels: Panel[] = [];
-function findPanels() {
-  panels = Object.keys(WAY_OUT_OF).flatMap((id) => {
+let labelBlockers: Panel[] = [];
+const onScreen = (ids: string[]): Panel[] =>
+  ids.flatMap((id) => {
     const box = document.getElementById(id)?.getBoundingClientRect();
     return box?.width ? [{ id, box }] : [];
   });
+function findPanels() {
+  panels = onScreen(Object.keys(WAY_OUT_OF));
+  labelBlockers = [...panels, ...onScreen(['al'])];
 }
 const covers = ({ box }: Panel, x: number, y: number, marginX: number, marginY: number) =>
   x > box.left - marginX &&
@@ -310,63 +329,140 @@ function drawPointer(x: number, y: number, angle: number) {
   g2.restore();
 }
 const ENEMY_CAPTURE_DASH = [9, 5];
-const CRATE_BADGE_PIXELS = 27;
-const crateBadges = new Map<number, [number, number]>();
+const SUPPLY_BADGE_PIXELS = 27;
+const supplyBadges = new Map<number, [number, number]>();
 const WATCHED_REACHES = 2.4;
-function crateLabel(crate: Crate, own: number) {
-  const { looted, con } = crate;
-  if (con) return own ? 'Diperebutkan. Usir musuh dulu' : 'Diperebutkan';
-  if (looted > 0) return own ? 'Menjarah' : 'Musuh menjarah';
-  const waiting = app.G.units.filter(
-    (u) => !u.s && u.st !== 'retreat' && Sim.D(u, crate) < C.crate.reach,
-  );
-  const isWrongKind = own === 1 && waiting.length > 0 && waiting.every((u) => u.k !== 'inf');
-  return isWrongKind ? 'Hanya infanteri yang bisa menjarah' : '';
+const isStandingBy = (u: Unit, { x, z }: Pos) =>
+  !u.s && u.st !== 'retreat' && hyp(u.x - x, u.z - z) < C.crate.reach;
+const isOnlyWrongKind = (place: Pos) => {
+  const waiting = app.G.units.filter((u) => isStandingBy(u, place));
+  return waiting.length > 0 && waiting.every((u) => u.k !== 'inf');
+};
+const DRIVE_THEM_OFF = 'Diperebutkan. Usir musuh dulu';
+function enemyCrateLabel(crate: Crate) {
+  if (crate.con) return DRIVE_THEM_OFF;
+  if (crate.looted > 0) return 'Menjarah';
+  if (crate.built > 0) return 'Musuh membangun';
+  return isOnlyWrongKind(crate) ? 'Hanya infanteri yang bisa menjarah' : '';
 }
-function drawCrateRing(crate: Crate, own: number) {
-  const { x, z, looted } = crate;
+function crateLabel(crate: Crate) {
+  const { looted, built, con } = crate;
+  if (con) return DRIVE_THEM_OFF;
+  if (looted > 0) return 'Musuh menjarah';
+  if (Sim.workersAt(app.G, 0, crate).length) return `Membangun ${Math.floor(built * 100)}%`;
+  if (isOnlyWrongKind(crate)) return 'Hanya infanteri yang bisa membangun';
+  return built > 0 ? 'Berhenti dibangun. Kirim infanteri' : '';
+}
+function garrisonLabel({ s, isLocked, isDefended, razed }: Garrison) {
+  if (s) {
+    if (razed > 0) return isDefended ? DRIVE_THEM_OFF : 'Menghancurkan';
+    return '';
+  }
+  if (razed > 0 && !isDefended) return 'Sedang dihancurkan. Usir musuh';
+  return isLocked ? 'Terkunci. Usir musuh' : '';
+}
+interface Work {
+  side: number;
+  share: number;
+}
+const LABEL_HALF_HEIGHT = 9;
+function drawLabelBeside({ x, z }: Pos, label: string) {
+  const halfWidth = label.length * 3.6;
+  const [belowX, belowY] = scr(x, 0, z + C.crate.reach);
+  const [aboveX, aboveY] = scr(x, 0, z - C.crate.reach);
+  const below = { x: keep(belowX, halfWidth), y: belowY + 14 };
+  const isHidden =
+    below.y > vh ||
+    labelBlockers.some((panel) => covers(panel, below.x, below.y, halfWidth, LABEL_HALF_HEIGHT));
+  const at = isHidden ? { x: keep(aboveX, halfWidth), y: aboveY - 8 } : below;
+  txt(label, at.x, at.y, '#fff');
+}
+function drawWork(place: Pos, own: number, work: Work | null, label: string) {
+  const { x, z } = place;
   const isWatched = app.G.units.some(
-    (u) => vis(u) && u.k !== 'tank' && Sim.D(u, crate) < C.crate.reach * WATCHED_REACHES,
+    (u) => vis(u) && u.k !== 'tank' && Sim.D(u, place) < C.crate.reach * WATCHED_REACHES,
   );
-  if (!isWatched) return;
-  ring(x, z, C.crate.reach);
-  g2.strokeStyle = SC[own];
-  g2.globalAlpha = 0.75;
-  g2.lineWidth = 2;
-  g2.stroke();
-  g2.globalAlpha = 1;
-  if (looted > 0) {
-    const raider = 1 - own;
-    ring(x, z, C.crate.reach, Math.PI, Math.PI - TAU * looted);
-    g2.strokeStyle = SC[raider];
+  if (isWatched) {
+    ring(x, z, C.crate.reach);
+    g2.strokeStyle = SC[own];
+    g2.globalAlpha = 0.75;
+    g2.lineWidth = 2;
+    g2.stroke();
+    g2.globalAlpha = 1;
+  }
+  if (work) {
+    ring(x, z, C.crate.reach, Math.PI, Math.PI - TAU * work.share);
+    g2.strokeStyle = SC[work.side];
     g2.lineWidth = 6;
-    if (raider) g2.setLineDash(ENEMY_CAPTURE_DASH);
+    if (work.side) g2.setLineDash(ENEMY_CAPTURE_DASH);
     g2.stroke();
     g2.setLineDash([]);
   }
-  const label = crateLabel(crate, own);
-  const [labelX, labelY] = scr(x, 0, z + C.crate.reach);
-  if (label) txt(label, keep(labelX, label.length * 3.6), labelY + 14, '#fff');
+  if (label) drawLabelBeside(place, label);
 }
-function drawCrateBadges() {
-  crateBadges.clear();
-  for (const { id, x, z, sector } of app.G.crates) {
-    const { own } = app.G.sectors[sector];
-    const [badgeX, badgeY] = scr(x, 3, z);
-    const isOnScreen = badgeX > 0 && badgeX < vw && badgeY > 0 && badgeY < vh;
-    if (own < 0 || !isOnScreen || !isMarkerFree(badgeX, badgeY)) continue;
-    crateBadges.set(id, [badgeX, badgeY]);
-    const scale = CRATE_BADGE_PIXELS / MARKER_BOX;
-    g2.save();
-    g2.translate(badgeX - CRATE_BADGE_PIXELS / 2, badgeY - CRATE_BADGE_PIXELS / 2);
-    g2.scale(scale, scale);
+function workOnCrate({ looted, built }: Crate, own: number): Work | null {
+  if (looted > 0) return { side: 1 - own, share: looted };
+  return built > 0 ? { side: own, share: built } : null;
+}
+const LOCK_RING_DASH = [3, 7];
+function drawGarrisonRings(garrison: Garrison) {
+  const { s, x, z, razed, isLocked } = garrison;
+  if (isLocked && !s) {
+    ring(x, z, C.garrison.lockMetres);
+    g2.setLineDash(LOCK_RING_DASH);
     g2.lineWidth = 2.5;
     g2.strokeStyle = '#fff';
-    g2.fillStyle = SD[own];
-    g2.fill(MK[mark(own)]);
-    g2.stroke(MK[mark(own)]);
-    g2.restore();
-    icon('crate', badgeX, badgeY, CRATE_BADGE_PIXELS * 0.52, '#fff');
+    g2.stroke();
+    g2.setLineDash([]);
+  }
+  const work = razed > 0 ? { side: 1 - s, share: razed } : null;
+  drawWork(garrison, s, work, garrisonLabel(garrison));
+}
+function drawBadge(
+  id: number,
+  own: number,
+  { x, z }: Pos,
+  height: number,
+  picture: keyof typeof IC,
+) {
+  const [badgeX, badgeY] = scr(x, height, z);
+  const isOnScreen = badgeX > 0 && badgeX < vw && badgeY > 0 && badgeY < vh;
+  if (own < 0 || !isOnScreen || !isMarkerFree(badgeX, badgeY)) return null;
+  const at: [number, number] = [badgeX, badgeY];
+  supplyBadges.set(id, at);
+  const scale = SUPPLY_BADGE_PIXELS / MARKER_BOX;
+  g2.save();
+  g2.translate(badgeX - SUPPLY_BADGE_PIXELS / 2, badgeY - SUPPLY_BADGE_PIXELS / 2);
+  g2.scale(scale, scale);
+  g2.lineWidth = 2.5;
+  g2.strokeStyle = '#fff';
+  g2.fillStyle = SD[own];
+  g2.fill(MK[mark(own)]);
+  g2.stroke(MK[mark(own)]);
+  g2.restore();
+  icon(picture, badgeX, badgeY, SUPPLY_BADGE_PIXELS * 0.52, '#fff');
+  return at;
+}
+const LOCK_TAG_PIXELS = 15;
+function drawLockTag(x: number, y: number) {
+  g2.fillStyle = '#fff';
+  g2.fillRect(x - LOCK_TAG_PIXELS / 2, y - LOCK_TAG_PIXELS / 2, LOCK_TAG_PIXELS, LOCK_TAG_PIXELS);
+  icon('lock', x, y, LOCK_TAG_PIXELS - 2, '#141a0e');
+}
+const CRATE_BADGE_METRES = 3;
+const GARRISON_BADGE_METRES = 3.4;
+function drawSupplyBadges() {
+  supplyBadges.clear();
+  for (const crate of app.G.crates)
+    drawBadge(crate.id, app.G.sectors[crate.sector].own, crate, CRATE_BADGE_METRES, 'crate');
+  for (const garrison of app.G.garrisons) {
+    const { id, s, isLocked, hp } = garrison;
+    const picture = isLocked ? 'lockedGarrison' : 'garrison';
+    const at = drawBadge(id, s, garrison, GARRISON_BADGE_METRES, picture);
+    if (!at) continue;
+    const [x, y] = at;
+    if (isLocked) drawLockTag(x + SUPPLY_BADGE_PIXELS / 2, y - SUPPLY_BADGE_PIXELS / 2);
+    if (isDamaged(garrison)) drawHealth(x, y + 3, hp / C.garrison.hp);
   }
 }
 function drawPlate(side: number, x: number, y: number, isSelected: boolean) {
@@ -440,16 +536,20 @@ function drawNestPlates() {
   nestPlates.clear();
   for (const side of [0, 1]) for (const nest of Sim.nestsOf(app.G, side)) drawNestPlate(nest);
 }
-function targetView(target: Target) {
-  if (target.k === 'nest') return target;
+const GARRISON_RADIUS = 2;
+const neverMoves = (target: Target) => target.k === 'nest' || target.k === 'garrison';
+function targetView(target: Target): Pos | null | undefined {
+  if (neverMoves(target)) return target;
   return target.k === 'truck' ? truckViews[target.s] : view.get(target.id);
 }
 function isTargetShown(target: Target) {
-  if (target.k === 'nest') return true;
+  if (target.k === 'nest' || target.k === 'garrison') return true;
   return target.k === 'truck' ? !target.s || !!target.vis : vis(target);
 }
-const radiusOf = (target: Target) =>
-  target.k === 'truck' || target.k === 'nest' ? C[target.k].radius : U[target.k].r;
+function radiusOf(target: Target) {
+  if (target.k === 'garrison') return GARRISON_RADIUS;
+  return target.k === 'truck' || target.k === 'nest' ? C[target.k].radius : U[target.k].r;
+}
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, vw, vh);
@@ -491,8 +591,11 @@ function overlay(now: number, dt: number) {
   });
   for (const crate of app.G.crates) {
     const { own } = app.G.sectors[crate.sector];
-    if (own >= 0) drawCrateRing(crate, own);
+    if (own < 0) continue;
+    const label = own ? enemyCrateLabel(crate) : crateLabel(crate);
+    drawWork(crate, own, workOnCrate(crate, own), label);
   }
+  for (const garrison of app.G.garrisons) drawGarrisonRings(garrison);
   // Shields mark cover only where they help: around a selected squad, where it is going, and near the mouse
   if (foot)
     for (const s of field.slots) {
@@ -588,7 +691,7 @@ function overlay(now: number, dt: number) {
   for (const truck of app.G.trucks) drawTruckPlate(truck);
   drawNestPlates();
   placeMarkers();
-  drawCrateBadges();
+  drawSupplyBadges();
   for (const u of app.G.units) {
     if (!vis(u)) continue;
     const v = view.get(u.id);
@@ -675,7 +778,7 @@ function overlay(now: number, dt: number) {
 
 export {
   STAT,
-  crateBadges,
+  supplyBadges,
   distanceFromCamera,
   isBehindPanels,
   isFighting,

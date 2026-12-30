@@ -7,12 +7,14 @@ import { float, view, vis } from './fx.ts';
 import { truckViews } from './truck.ts';
 import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
 import type { GroundSpot } from './camera.ts';
-import { crateBadges, keyTargets, markers, nestPlates } from './overlay.ts';
+import { supplyBadges, keyTargets, markers, nestPlates } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
   aimGren,
   back,
+  buildGarrison,
+  buildNearestGarrison,
   hud,
   lastAlert,
   openNearestSupply,
@@ -40,13 +42,36 @@ function enemyTruckUnder(x: number, y: number) {
   const toPlate = truckView.sx === undefined ? Infinity : hyp(truckView.sx - x, truckView.sy! - y);
   return Math.min(toBody, toPlate) < REACH_PIXELS ? app.G.trucks[1] : null;
 }
-function enemyNestUnder(x: number, y: number) {
-  const nest = Sim.nestsOf(app.G, 1).find(({ id, x: nestX, z: nestZ }) => {
-    const [bodyX, bodyY] = scr(nestX, 0.6, nestZ);
-    const [plateX, plateY] = nestPlates.get(id) ?? [Infinity, Infinity];
-    return Math.min(hyp(bodyX - x, bodyY - y), hyp(plateX - x, plateY - y)) < REACH_PIXELS;
+const BADGE_REACH_PIXELS = 20;
+function pixelsToBadge(id: number, x: number, y: number) {
+  const at = supplyBadges.get(id);
+  return at ? hyp(at[0] - x, at[1] - y) : Infinity;
+}
+const isOnBadge = (id: number, x: number, y: number) =>
+  pixelsToBadge(id, x, y) < BADGE_REACH_PIXELS;
+interface Candidate {
+  target: Target;
+  pixels: number;
+  reach: number;
+}
+function enemyPostUnder(x: number, y: number) {
+  const nests = Sim.nestsOf(app.G, 1).map((target): Candidate => {
+    const [bodyX, bodyY] = scr(target.x, 0.6, target.z);
+    const [plateX, plateY] = nestPlates.get(target.id) ?? [Infinity, Infinity];
+    const pixels = Math.min(hyp(bodyX - x, bodyY - y), hyp(plateX - x, plateY - y));
+    return { target, pixels, reach: REACH_PIXELS };
   });
-  return nest ?? null;
+  const garrisons = app.G.garrisons
+    .filter(({ s }) => s)
+    .map((target): Candidate => {
+      const [bodyX, bodyY] = scr(target.x, 1, target.z);
+      const pixels = Math.min(hyp(bodyX - x, bodyY - y), pixelsToBadge(target.id, x, y));
+      return { target, pixels, reach: BADGE_REACH_PIXELS };
+    });
+  const [nearest] = [...nests, ...garrisons]
+    .filter(({ pixels, reach }) => pixels < reach)
+    .sort((a, b) => a.pixels - b.pixels);
+  return nearest?.target ?? null;
 }
 function under(x: number, y: number): Target | null {
   let hit: Unit | null = null;
@@ -64,23 +89,18 @@ function under(x: number, y: number): Target | null {
       hit = u;
     }
   }
-  return hit ?? enemyTruckUnder(x, y) ?? enemyNestUnder(x, y);
+  return hit ?? enemyTruckUnder(x, y) ?? enemyPostUnder(x, y);
 }
-const BADGE_REACH_PIXELS = 20;
-const enemyCrateAt = (x: number, y: number) =>
-  app.G.crates.find(({ id, sector }) => {
-    const at = crateBadges.get(id);
-    if (!at || app.G.sectors[sector].own === 0) return false;
-    return hyp(at[0] - x, at[1] - y) < BADGE_REACH_PIXELS;
-  });
+const crateUnder = (x: number, y: number) => app.G.crates.find(({ id }) => isOnBadge(id, x, y));
 const isMine = (hit: Target | null): hit is Unit =>
-  !!hit && hit.k !== 'truck' && hit.k !== 'nest' && !hit.s;
+  !!hit && hit.k !== 'truck' && hit.k !== 'nest' && hit.k !== 'garrison' && !hit.s;
 function aimAt(x: number, y: number) {
   const i = markers.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
   if (i >= 0) return { p: field.strongpoints[i] as Pos, hit: null };
-  const crate = enemyCrateAt(x, y);
-  if (crate) return { p: crate as Pos, hit: null };
-  return { p: ground(x, y), hit: under(x, y) };
+  const hit = under(x, y);
+  const crate = crateUnder(x, y);
+  if (crate && !isMine(hit)) return { p: crate as Pos, hit: null };
+  return { p: ground(x, y), hit };
 }
 // A double click selects every squad of that kind
 function choose(u: Unit) {
@@ -308,9 +328,14 @@ function chooseSupplyByKey() {
   openNearestSupply();
   setTimeout(() => document.getElementById('truck-send')?.focus());
 }
+function buildByKey() {
+  if (app.supplySector >= 0) buildGarrison(app.supplySector);
+  else buildNearestGarrison();
+}
 const KEY: Record<string, () => void> = {
   t: chooseSupplyByKey,
   y: recallTruck,
+  v: buildByKey,
   e: aimGo,
   f: stop,
   g: aimGren,

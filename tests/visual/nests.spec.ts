@@ -1,6 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFG, Sim, type Kind, type Match } from '../../src/sim.ts';
-import { open, run, siegeOfHeadquarters, snap } from './harness.ts';
+import {
+  FRAME,
+  depotOf,
+  open,
+  putCrate,
+  putGarrison,
+  run,
+  runUndrawn,
+  siegeOfHeadquarters,
+  snap,
+} from './harness.ts';
 
 const ENEMY_HEADQUARTERS = -66;
 const OWN_HEADQUARTERS = 72;
@@ -138,4 +148,108 @@ test.describe('phone', () => {
     const { G } = await snap(page);
     expect(Sim.nestsOf(G, 1).some(({ hp }) => hp <= CFG.nest.hp / 2)).toBe(true);
   });
+});
+
+const ENEMY_HOME = 4;
+const OWN_HOME = 0;
+const SUPPLY_BADGE_PIXELS = 27;
+const MARKER_BOX = 32;
+const PLATE_HALF = { width: 21, height: 13 };
+interface Spot {
+  x: number;
+  y: number;
+}
+async function supplyBadges(page: Page) {
+  return page.evaluate(
+    async ([pixels, box]) => {
+      const found: Spot[] = [];
+      const P = CanvasRenderingContext2D.prototype;
+      const { fill } = P;
+      P.fill = function record(this: CanvasRenderingContext2D, ...args: unknown[]) {
+        const { a, e, f } = this.getTransform();
+        const isBadge = Math.abs(a - pixels / box) < 0.001;
+        if (isBadge) found.push({ x: e + pixels / 2, y: f + pixels / 2 });
+        (fill as (...rest: unknown[]) => void).apply(this, args);
+      };
+      await window.rig.run(1, 47);
+      P.fill = fill;
+      return found;
+    },
+    [SUPPLY_BADGE_PIXELS, MARKER_BOX],
+  );
+}
+const siegeWithGarrison = (...kinds: Kind[]) => {
+  const G = siege(...kinds);
+  putGarrison(G, ENEMY_HOME);
+  return G;
+};
+async function lookFrom(page: Page, G: Match, z: number, h: number) {
+  const errors = await open(page, 'low', { G, cam: { x: 0, z, h } });
+  await page.locator('#b1').dispatchEvent('click');
+  await run(page, 3);
+  return errors;
+}
+async function findPosts(page: Page) {
+  const [badge] = await supplyBadges(page);
+  const plates = await enemyPlates(page);
+  return { badge, plates };
+}
+function expectApart(badge: Spot, plates: Spot[]) {
+  for (const { x, y } of plates) {
+    const gapX = Math.abs(x - badge.x) - PLATE_HALF.width - SUPPLY_BADGE_PIXELS / 2;
+    const gapY = Math.abs(y - badge.y) - PLATE_HALF.height - SUPPLY_BADGE_PIXELS / 2;
+    expect(Math.max(gapX, gapY)).toBeGreaterThan(0);
+  }
+}
+const focusedKind = async (page: Page) => {
+  const { G } = await snap(page);
+  const { focus } = G.units[0];
+  return Sim.target(G, focus)?.k;
+};
+
+for (const [name, viewport, height] of [
+  ['close', { width: 640, height: 600 }, 26],
+  ['far', { width: 640, height: 600 }, 78],
+  ['far on a phone', { width: 390, height: 700 }, 78],
+] as const)
+  test.describe(name, () => {
+    test.use({ viewport });
+    test(`a nest and a garrison beside it keep separate marks and targets, ${name}`, async ({
+      page,
+    }) => {
+      const errors = await lookFrom(page, siegeWithGarrison('inf'), ENEMY_HEADQUARTERS, height);
+      await pickEveryone(page);
+      await run(page, 1);
+      const { badge, plates } = await findPosts(page);
+      expect(plates).toHaveLength(2);
+      expectApart(badge, plates);
+      await page.mouse.click(badge.x, badge.y, { button: 'right' });
+      expect(await focusedKind(page)).toBe('garrison');
+      for (const plate of plates) {
+        await page.mouse.click(plate.x, plate.y, { button: 'right' });
+        expect(await focusedKind(page)).toBe('nest');
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+
+test('V builds a garrison beside the own nests, which leaves them alone', async ({ page }) => {
+  const G = siegeOfHeadquarters();
+  putCrate(G, OWN_HOME);
+  const [x, z] = depotOf(G, OWN_HOME, 0);
+  Sim.spawn(G, 0, 'inf');
+  Object.assign(G.units[0], { x: x + 8, z, px: x + 8, pz: z });
+  const damaged = Sim.nestsOf(G, 0)[0];
+  damaged.hp = CFG.nest.hp / 2;
+  const errors = await start(page, G, OWN_HEADQUARTERS);
+  await page.keyboard.press('v');
+  await expect(messages(page)).toContainText('membangun garnisun di Pantai');
+  await runUndrawn(page, CFG.garrison.buildSeconds + 6, FRAME);
+  await run(page, 2);
+  await expect(messages(page)).toContainText('Garnisunmu berdiri di Pantai');
+  const { G: after } = await snap(page);
+  expect(after.garrisons).toHaveLength(1);
+  expect(after.garrisons[0]).toMatchObject({ s: 0, sector: OWN_HOME, isLocked: false });
+  expect(after.nests.find(({ id }) => id === damaged.id)!.hp).toBe(damaged.hp);
+  expect(errors).toEqual([]);
 });
