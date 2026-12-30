@@ -1,15 +1,16 @@
 import { Sim } from '../sim.ts';
 import type { CaptureBlock, Kind, Pos, Unit } from '../sim.ts';
-import { C, KS, MARK, SC, TAU, U, cam, cam3, clamp, field, hyp, mark, sectorName } from './core.ts';
+import { C, KS, MARK, SD, TAU, U, cam, cam3, clamp, field, hyp, mark, sectorName } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Danger, Queued } from './state.ts';
-import { UU, sandEdge } from './materials.ts';
+import { UU } from './materials.ts';
 import { tone } from './audio.ts';
 import { riseAt } from './world.ts';
-import { float, say, vis } from './fx.ts';
-import { atHeight, scr, vh, vw } from './camera.ts';
+import { centreOf, float, say, vis } from './fx.ts';
+import { atHeight, covered, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
-import { status, wayOut } from './overlay.ts';
+import { isBehindPanels, status, wayOut } from './overlay.ts';
+import { ENDING_SECONDS, income, nextGoal, secondsToAfford } from './goal.ts';
 
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
 const picked = () => mine().filter((u) => app.sel.has(u.id));
@@ -39,7 +40,7 @@ function danger(a: Unit[]): Danger | null {
   } // a new match
   const away = (u: Unit) => {
     const [x, y] = scr(u.x, 0, u.z);
-    return x < 0 || x > vw || y < 0 || y > vh || u.z > cam3.position.z - 2;
+    return x < 0 || x > vw || y < 0 || y > vh || u.z > cam3.position.z - 2 || isBehindPanels(x, y);
   };
   const u = a
     .filter((o) => o.st !== 'retreat' && t - o.hit < 3 && away(o))
@@ -51,14 +52,13 @@ function danger(a: Unit[]): Danger | null {
   app.alert = { x: u.x, z: u.z };
   const dx = u.x - cam.x;
   const dz = u.z - cam.z;
-  const w = vw / 2;
-  const h = vh / 2;
+  const w = (vw - covered.right) / 2;
+  const h = (vh - covered.bottom) / 2;
   const n = app.slots.indexOf(u.id) + 1;
   return Math.abs(dx) * h >= Math.abs(dz) * w
     ? { k: u.k, n, edge: dx < 0 ? 'l' : 'r', at: h + (dz / Math.abs(dx)) * w }
     : { k: u.k, n, edge: dz < 0 ? 't' : 'b', at: w + (dx / Math.abs(dz)) * h };
 }
-const ENDING_SECONDS = 120;
 const SECONDS_BETWEEN_WARNINGS = 20;
 let warnedAt: number[] = [];
 function warnOfCaptures() {
@@ -82,16 +82,30 @@ function warnOfEnding() {
   else say('Sisa 2 menit. Sektor masih seri, rebut satu lagi.');
   tone([523, 392], 0.05);
 }
+const fromLeftToRight = (sector: number) =>
+  field.strongpoints
+    .flatMap((place, i) => (place.sector === sector ? [i] : []))
+    .sort((i, j) => field.strongpoints[i].x - field.strongpoints[j].x);
 const sectorViews = () =>
   app.G.sectors.map(({ own, opensAt }, i) => ({
     own,
     touchesFront: Sim.touchesFront(app.G, i),
+    isFrontLineNorth: i + 1 < app.G.sectors.length && app.G.sectors[i + 1].own !== own,
     opensIn: Math.max(0, Math.ceil(opensAt - app.G.t)),
-    strongpoints: app.G.pt
-      .filter((_, j) => field.strongpoints[j].sector === i)
-      .map(({ own: holder, by, p }) => ({ own: holder, by, p })),
+    strongpoints: fromLeftToRight(i).map((j) => {
+      const { own: holder, by, p } = app.G.pt[j];
+      return { own: holder, by, p };
+    }),
   }));
-// Copy match state to the store. Called about 7 times a second and after every order
+let chosenBefore = '';
+let wasGuideBuying = false;
+function followShop(isArmyFull: boolean, isGuideBuying: boolean) {
+  const chosen = [...app.sel].join();
+  if (isGuideBuying && !wasGuideBuying) app.isShopOpen = true;
+  else if (isArmyFull || chosen !== chosenBefore) app.isShopOpen = false;
+  chosenBefore = chosen;
+  wasGuideBuying = isGuideBuying;
+}
 function hud() {
   if (!app.G || app.mode === 'menu') return;
   const { G } = app;
@@ -107,7 +121,15 @@ function hud() {
     warnOfCaptures();
     if (isEnding) warnOfEnding();
   }
-  // Squads being built wait in the free places, in the order they will arrive
+  const buyable = KS.map((k) => {
+    const why = Sim.can(G, 0, k);
+    return { k, why, pulse: STEP[app.step]?.el === k && !why };
+  });
+  const isArmyFull = Sim.count(G, 0) >= C.popMax;
+  followShop(
+    isArmyFull,
+    buyable.some(({ pulse }) => pulse),
+  );
   let n = 0;
   let left = 0;
   const wait = (): Queued | null => {
@@ -120,9 +142,10 @@ function hud() {
     hud: {
       secondsLeft: Math.ceil(G.left),
       isEnding,
+      goal: app.step < 0 ? nextGoal(G, sectorName) : null,
       sectors: sectorViews(),
       sup: Math.floor(sd.sup),
-      inc: C.income + Sim.held(G, 0) * C.perSector,
+      inc: income(G),
       cards: Array.from({ length: C.popMax }, (_, i) => {
         const u = a.find((o) => o.id === app.slots[i]);
         return u
@@ -138,10 +161,9 @@ function hud() {
             }
           : wait();
       }),
-      buy: KS.map((k) => {
-        const why = Sim.can(G, 0, k);
-        return { k, why, pulse: STEP[app.step]?.el === k && !why };
-      }),
+      buy: buyable,
+      isShopOpen: app.isShopOpen,
+      isArmyFull,
       units: a.length,
       sel: s.length,
       able: able().length,
@@ -152,23 +174,89 @@ function hud() {
   });
 }
 const MINI = MARK.map((d) => new Path2D(d));
-const MINI_PIXELS_PER_METRE = 2;
-const MINI_BEACH_PIXELS = (field.halfDepth - sandEdge) * MINI_PIXELS_PER_METRE;
-const miniSize = {
-  width: field.width * MINI_PIXELS_PER_METRE,
-  height: field.depth * MINI_PIXELS_PER_METRE,
-};
+const TERRAIN_FROM_THE_SEA = ['#cdb77f', '#9b9366', '#5f7040', '#6d7050', '#4c5c33'];
+const ROOMY_MAP_PIXELS = 150;
+const BESIDE_THE_NAMES = { from: 0.5, to: 0.97 };
+const WHOLE_WIDTH = { from: 0, to: 1 };
+const detailOn = (width: number) => (width > ROOMY_MAP_PIXELS ? BESIDE_THE_NAMES : WHOLE_WIDTH);
+const ROADS = field.roads.map(({ from, bends }) => {
+  const path = new Path2D();
+  path.moveTo(...from);
+  bends.forEach((bend) => path.quadraticCurveTo(...bend));
+  return path;
+});
+const ROAD_METRES = 3.6;
+const FRAME_INSET = 1.5;
+const TOOTH_PIXELS = 8;
+const TOOTH_HEIGHT = 5;
+function drawTeeth(m: CanvasRenderingContext2D, width: number, y: number) {
+  const teeth = Math.round(width / TOOTH_PIXELS);
+  const tooth = width / teeth;
+  m.beginPath();
+  m.moveTo(0, y + TOOTH_HEIGHT / 2);
+  for (let i = 0; i < teeth; i++) {
+    m.lineTo((i + 0.5) * tooth, y - TOOTH_HEIGHT / 2);
+    m.lineTo((i + 1) * tooth, y + TOOTH_HEIGHT / 2);
+  }
+  m.lineWidth = 4.5;
+  m.strokeStyle = '#141a0e';
+  m.stroke();
+  m.lineWidth = 2;
+  m.strokeStyle = '#fff';
+  m.stroke();
+}
 function drawMini(cv: HTMLCanvasElement) {
   const m = cv.getContext('2d')!;
-  const X = (x: number) => (x + field.halfWidth) * MINI_PIXELS_PER_METRE;
-  const Z = (z: number) => (z + field.halfDepth) * MINI_PIXELS_PER_METRE;
-  m.fillStyle = '#566a35';
-  m.fillRect(0, 0, miniSize.width, miniSize.height);
-  m.fillStyle = '#d2ba80';
-  const beachTop = UU.uTurn.value > 0 ? miniSize.height - MINI_BEACH_PIXELS : 0;
-  m.fillRect(0, beachTop, miniSize.width, MINI_BEACH_PIXELS);
-  m.fillStyle = '#3c4629';
-  field.obstacles.forEach((o) => m.fillRect(X(o.x - o.w), Z(o.z - o.d), o.w * 4, o.d * 4));
+  const { clientWidth: width, clientHeight: height } = cv;
+  const density = devicePixelRatio || 1;
+  cv.width = width * density;
+  cv.height = height * density;
+  m.scale(density, density);
+  const { from, to } = detailOn(width);
+  const across = ((to - from) * width) / field.width;
+  const down = height / field.depth;
+  const X = (x: number) => from * width + (x + field.halfWidth) * across;
+  const Z = (z: number) => (z + field.halfDepth) * down;
+  const isTurned = UU.uTurn.value < 0;
+  const terrain = isTurned ? TERRAIN_FROM_THE_SEA.toReversed() : TERRAIN_FROM_THE_SEA;
+  const fillSectors = (paint: (sector: number) => void) =>
+    field.sectors.forEach(({ south, north }, i) => {
+      paint(i);
+      m.fillRect(0, Z(north), width, Z(south) - Z(north));
+    });
+  fillSectors((i) => {
+    m.fillStyle = terrain[i % terrain.length];
+  });
+  m.save();
+  m.translate(X(0), Z(0));
+  m.scale(isTurned ? -across : across, isTurned ? -down : down);
+  m.strokeStyle = '#a08a5c';
+  m.globalAlpha = 0.6;
+  field.roads.forEach(({ relativeWidth }, i) => {
+    m.lineWidth = ROAD_METRES * relativeWidth;
+    m.stroke(ROADS[i]);
+  });
+  m.restore();
+  m.globalAlpha = 0.32;
+  fillSectors((i) => {
+    const { own } = app.G.sectors[i];
+    m.fillStyle = own < 0 ? '#0000' : SD[own];
+  });
+  m.globalAlpha = 1;
+  field.sectors.slice(0, -1).forEach(({ north }, i) => {
+    const isFrontLine = app.G.sectors[i].own !== app.G.sectors[i + 1].own;
+    if (isFrontLine) drawTeeth(m, width, Z(north));
+    else {
+      m.setLineDash([3, 3]);
+      m.lineWidth = 1;
+      m.strokeStyle = '#ffffff73';
+      m.beginPath();
+      m.moveTo(0, Z(north));
+      m.lineTo(width, Z(north));
+      m.stroke();
+      m.setLineDash([]);
+    }
+  });
   const shape = (own: number, x: number, z: number, r: number) => {
     m.save();
     m.translate(X(x) - r, Z(z) - r);
@@ -176,49 +264,52 @@ function drawMini(cv: HTMLCanvasElement) {
     m.fill(MINI[mark(own)]);
     m.restore();
   };
-  m.fillStyle = '#fff';
-  app.G.sectors.slice(1).forEach(({ own }, i) => {
-    if (own !== app.G.sectors[i].own)
-      m.fillRect(0, Z(field.sectors[i].north) - 2, miniSize.width, 4);
-  });
-  field.strongpoints.forEach((p, i) => {
-    const { own } = app.G.pt[i];
-    const open = Sim.isOpen(app.G, p.sector);
-    m.fillStyle = own < 0 ? '#e8e5d6' : SC[own];
-    m.globalAlpha = open ? 0.8 : 0.45;
-    shape(own, p.x, p.z, open ? 15 : 9);
-    m.globalAlpha = 1;
-  });
   for (const u of app.G.units)
     if (vis(u)) {
-      const r = (u.k === 'tank' ? 7 : 5.5) * (u.s ? 1.25 : 1.35);
+      const r = (u.k === 'tank' ? 4 : 3) * (u.s ? 1.25 : 1);
       m.fillStyle = '#141a0e';
-      shape(u.s, u.x, u.z, r + 2);
+      shape(u.s, u.x, u.z, r + 1.2);
       const sideColour = u.s ? '#ff7a5c' : '#8fcaff';
       m.fillStyle = app.sel.has(u.id) ? '#ffcf3a' : sideColour;
       shape(u.s, u.x, u.z, r);
     }
+  m.strokeStyle = '#fff';
+  m.lineWidth = 1.5;
   if (ui.getState().hud?.danger && app.alert) {
-    m.strokeStyle = '#fff';
-    m.lineWidth = 3;
     m.beginPath();
-    m.arc(X(app.alert.x), Z(app.alert.z), 12, 0, TAU);
+    m.arc(X(app.alert.x), Z(app.alert.z), 7, 0, TAU);
     m.stroke();
   }
-  const c = [
+  const corners = [
     [0, 0],
-    [vw, 0],
-    [vw, vh],
-    [0, vh],
+    [vw - covered.right, 0],
+    [vw - covered.right, vh - covered.bottom],
+    [0, vh - covered.bottom],
   ].map(([x, y]) => atHeight(x, y, riseAt(cam.z)));
-  if (c.every(Boolean)) {
-    m.strokeStyle = '#fff';
-    m.lineWidth = 2;
+  if (corners.every((corner) => corner !== null)) {
     m.beginPath();
-    c.forEach((p) => m.lineTo(X(p!.x), Z(p!.z)));
+    corners.forEach(({ x, z }) =>
+      m.lineTo(
+        clamp(X(x), from * width + FRAME_INSET, to * width - FRAME_INSET),
+        clamp(Z(z), FRAME_INSET, height - FRAME_INSET),
+      ),
+    );
     m.closePath();
     m.stroke();
   }
+}
+function lookAtSector(sector: number) {
+  const { x, z } = centreOf(sector);
+  cam.x = x;
+  cam.z = z;
+  tone([880], 0.03);
+}
+function lookAtMap(cv: HTMLCanvasElement, clientX: number, clientY: number) {
+  const { left, top, width, height } = cv.getBoundingClientRect();
+  const { from, to } = detailOn(width);
+  const across = clamp(((clientX - left) / width - from) / (to - from), 0, 1);
+  cam.x = across * field.width - field.halfWidth;
+  cam.z = clamp((clientY - top) / height, 0, 1) * field.depth - field.halfDepth;
 }
 // Tapping a card that is already selected moves the camera to its squad. more: add the squad to the selection, or take it out
 function pick(id: number, more = false) {
@@ -242,11 +333,32 @@ function pick(id: number, more = false) {
   tone([880], 0.03);
   hud();
 }
+const ARMY_FULL = `Regumu sudah ${C.popMax}. Kamu bisa membeli lagi kalau ada regu yang hilang.`;
+function refuseToBuy(k: Kind) {
+  const { cost } = U[k];
+  const missing = Math.ceil(cost - app.G.sd[0].sup);
+  say(
+    Sim.can(app.G, 0, k) === 'full'
+      ? ARMY_FULL
+      : `Kurang ${missing} pasokan untuk ${U[k].n}. Tunggu ${secondsToAfford(app.G, cost)} detik, atau rebut sektor.`,
+  );
+  tone([262], 0.04);
+}
 function buy(k: Kind) {
   if (Sim.buy(app.G, 0, k)) {
     tone([440, 554], 0.05);
     hud();
+  } else refuseToBuy(k);
+}
+function toggleShop() {
+  if (Sim.count(app.G, 0) >= C.popMax) {
+    say(ARMY_FULL);
+    tone([262], 0.04);
+    return;
   }
+  app.isShopOpen = !app.isShopOpen;
+  app.aim = '';
+  hud();
 }
 // The queue may have moved since the card was drawn, so check that it is still the same kind
 function cancel(i: number, k: Kind) {
@@ -255,12 +367,13 @@ function cancel(i: number, k: Kind) {
     hud();
   }
 }
-// Nobody can take the order: say why, at the squad or at the place pointed to
 const ORDER_MARGIN = 3;
 function refuse(p?: Pos) {
   const u = picked()[0];
-  if (u) float('Sedang mundur', u.x, u.z);
-  else if (p) float('Pilih regu dulu', p.x, p.z);
+  if (u) {
+    float('Sedang mundur', u.x, u.z);
+    say('Regu ini sedang mundur. Tunggu sampai pulih di markas.');
+  } else if (p) float('Pilih regu dulu', p.x, p.z);
   else say('Pilih regu dulu');
   tone([262], 0.04);
 }
@@ -296,8 +409,10 @@ function order(p: Pos, foe?: Unit | null, go = false) {
     const stuck = a.every((u) => u.sup >= C.pin);
     if (stuck) float('Tertahan. Tekan Mundur', a[0].x, a[0].z);
     else if (block) refuseCapture(target, block);
-    else if (target >= 0 && onlyTanks) float('Tank tidak bisa merebut titik', p.x, p.z);
-    else if (go) float('Serbu', p.x, p.z);
+    else if (target >= 0 && onlyTanks) {
+      float('Tank tidak bisa merebut titik', p.x, p.z);
+      say('Tank tidak bisa merebut titik. Kirim infanteri atau senapan mesin.');
+    } else if (go) float('Serbu', p.x, p.z);
     tone(go ? [520, 600] : [520], 0.03);
   }
   hud();
@@ -322,13 +437,11 @@ function aimGren() {
   const u = able()[0];
   const left = Math.min(...a.map((o) => o.gcd));
   if (left > 0) {
-    float(
-      a.length
-        ? `Granat siap ${Math.ceil(left)} detik lagi`
-        : 'Hanya infanteri yang membawa granat',
-      u.x,
-      u.z,
-    );
+    const reason = a.length
+      ? `Granat siap ${Math.ceil(left)} detik lagi`
+      : 'Hanya infanteri yang membawa granat';
+    float(reason, u.x, u.z);
+    say(a.length ? `${reason}.` : `${reason}. Pilih infanteri dulu.`);
     tone([262], 0.04);
     return;
   }
@@ -374,12 +487,12 @@ function unpick() {
   app.aim = '';
   hud();
 }
-// Esc and the button Batal: first the aim, then the selection
 function back() {
   if (app.aim) {
     app.aim = '';
     hud();
-  } else unpick();
+  } else if (app.isShopOpen) toggleShop();
+  else unpick();
 }
 function save(n: number) {
   if (!app.sel.size) {
@@ -420,9 +533,10 @@ export {
   buy,
   cancel,
   drawMini,
-  miniSize,
   hud,
   lastAlert,
+  lookAtMap,
+  lookAtSector,
   order,
   pick,
   pickAll,
@@ -430,6 +544,7 @@ export {
   retreat,
   save,
   stop,
+  toggleShop,
   toss,
   unpick,
 };

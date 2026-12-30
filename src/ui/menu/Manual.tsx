@@ -22,6 +22,7 @@ const KEYS = [
   ['R', 'Mundur'],
   ['Z X C', 'Ke titik garis depan'],
   ['Q', 'Pilih semua'],
+  ['B', 'Beli regu'],
   [`1–${C.popMax}`, 'Regu atau grup'],
   [`Shift+1–${C.popMax}`, 'Simpan grup'],
   ['Spasi', 'Ke kabar terakhir'],
@@ -50,7 +51,8 @@ function Manual() {
           <p>
             Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu
             supaya regumu melawan musuh yang ditemui di jalan. Tahan kartu regu untuk memilih
-            beberapa regu. Geser layar untuk memindahkan kamera. Cubit untuk zoom.
+            beberapa regu. Ketuk Beli di kartu kosong untuk menambah regu. Geser layar atau ketuk
+            sektor di peta untuk memindahkan kamera. Cubit untuk zoom.
           </p>
         ) : (
           <dl

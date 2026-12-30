@@ -15,6 +15,7 @@ const PL = new T.Plane(new T.Vector3(0, 1, 0), 0);
 const HIGHEST_GROUND = 14;
 const RAY_STEP = 0.5;
 const RAY_HALVINGS = 8;
+const covered = { right: 0, bottom: 0 };
 let vw = 1;
 let vh = 1;
 let dpr = 1;
@@ -84,11 +85,39 @@ function lookThrough({ eye, target, fov, shift, reach }: Shot) {
   cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert();
   aimSun(target[0], target[2], reach);
 }
+function fitBattle() {
+  const [dock, rail] = ['dock', 'rail'].map((id) => $(id).getBoundingClientRect());
+  const { clientWidth, clientHeight } = document.body;
+  const isFloating = dock.bottom < clientHeight - 1;
+  document.body.style.setProperty('--dk', `${isFloating ? 0 : dock.height}px`);
+  covered.right = rail.width && clientWidth - rail.left;
+  covered.bottom = isFloating && dock.height ? clientHeight - dock.top : 0;
+}
+function releaseBattle() {
+  document.body.style.removeProperty('--dk');
+  covered.right = 0;
+  covered.bottom = 0;
+}
+function centreOnOpenField() {
+  const { right, bottom } = covered;
+  const shifted = cam3.view?.enabled ? cam3.view : null;
+  if (!right && !bottom) {
+    if (shifted) cam3.clearViewOffset();
+    return;
+  }
+  const isCurrent =
+    shifted?.fullWidth === vw &&
+    shifted.fullHeight === vh &&
+    shifted.offsetX === right / 2 &&
+    shifted.offsetY === bottom / 2;
+  if (!isCurrent) cam3.setViewOffset(vw, vh, right / 2, bottom / 2, vw, vh);
+}
 function look() {
   if (film.shot) {
     lookThrough(film.shot);
     return;
   }
+  centreOnOpenField();
   cam.h = clamp(cam.h, HMIN, HMAX);
   cam.x = clamp(cam.x, 4 - field.halfWidth, field.halfWidth - 4);
   cam.z = clamp(cam.z, 6 - field.halfDepth, field.halfDepth - 6);
@@ -109,10 +138,12 @@ function look() {
   // shadows cover the ground in view: a trapezoid from the bottom edge (n) to the top edge (f) of the screen, measured across the sun.
   // Size and position are snapped, so shadows do not shimmer
   const v = (cam3.fov / 2) * RAD;
-  const n = back - h / Math.tan(p + v);
-  const f = Math.min(h / Math.tan(p - v) - back, FAR);
-  const wide = (d: number) =>
-    (h * Math.sin(p) + (back + d) * Math.cos(p)) * Math.tan(v) * cam3.aspect;
+  const belowCentre = Math.atan(Math.tan(v) * (1 + covered.bottom / vh));
+  const aboveCentre = Math.atan(Math.tan(v) * (1 - covered.bottom / vh));
+  const widened = cam3.aspect * (1 + covered.right / vw);
+  const n = back - h / Math.tan(p + belowCentre);
+  const f = Math.min(h / Math.tan(p - aboveCentre) - back, FAR);
+  const wide = (d: number) => (h * Math.sin(p) + (back + d) * Math.cos(p)) * Math.tan(v) * widened;
   const wn = wide(-n);
   const wf = wide(f);
   const span = (axis: T.Vector3): [number, number] => {
@@ -194,5 +225,20 @@ function atHeight(x: number, y: number, height: number) {
   return rayThrough(x, y).intersectPlane(PL, V) ? { x: V.x, z: V.z } : null;
 }
 
-export { film, g2, scr, dpr, vw, vh, ground, atHeight, ov, look, size };
+export {
+  covered,
+  film,
+  fitBattle,
+  releaseBattle,
+  g2,
+  scr,
+  dpr,
+  vw,
+  vh,
+  ground,
+  atHeight,
+  ov,
+  look,
+  size,
+};
 export type { GroundSpot, Shot };

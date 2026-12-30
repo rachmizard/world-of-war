@@ -27,6 +27,12 @@ const start = async (page: Page) => {
 
 test.use({ viewport: { width: 640, height: 600 } });
 // A quiet field: three blue squads in a row at z 20, one red squad far away at the top. The camera looks at the middle squad, so it is in the middle of the canvas
+const centreOfOpenField = (page: Page) =>
+  page.evaluate(() => {
+    const rail = document.getElementById('rail')!.getBoundingClientRect();
+    const canvas = document.getElementById('ov') as HTMLCanvasElement;
+    return { x: rail.left / 2, y: canvas.clientHeight / 2 };
+  });
 const field = async (page: Page, foe = { x: 0, z: -34 }) => {
   const G = Sim.newGame(5, 'easy', 1);
   G.units = [];
@@ -43,14 +49,12 @@ const field = async (page: Page, foe = { x: 0, z: -34 }) => {
   await open(page, 'low', { G, cam: { x: 0, z: 20, h: 40 } });
   await page.click('#b1');
   await run(page, 2);
-  const box = await page
-    .locator('#ov')
-    .evaluate((e: HTMLCanvasElement) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 }));
+  const mid = await centreOfOpenField(page);
   const unit = async (id: number) => (await snap(page)).G.units.find((u) => u.id === id)!;
   return {
     ids: G.units.filter((u) => !u.s).map((u) => u.id),
     foe: G.units.find((u) => u.s)!.id,
-    mid: box,
+    mid,
     unit,
     end: async (id: number) => (await unit(id)).path.at(-1)!,
     picked: () =>
@@ -59,14 +63,19 @@ const field = async (page: Page, foe = { x: 0, z: -34 }) => {
         .evaluateAll((a) => a.map((e) => +(e as HTMLElement).dataset.u!)),
   };
 };
-const clickMinimap = async (page: Page, x: number, z: number) => {
+const dragMapTo = async (page: Page, x: number, z: number) => {
   const { width, depth } = Sim.field(FIRST_MAP);
-  const mini = page.locator('#mini');
-  const box = (await mini.boundingBox())!;
-  await mini.click({
-    position: { x: (x / width + 0.5) * box.width, y: (z / depth + 0.5) * box.height },
-  });
+  const box = (await page.locator('#mini').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 4);
+  await page.mouse.move(
+    box.x + (x / width + 0.5) * box.width,
+    box.y + (z / depth + 0.5) * box.height,
+  );
+  await page.mouse.up();
 };
+const openShop = (page: Page) => page.locator('[data-free][aria-expanded=false]').click();
 test('mouse', async ({ page }) => {
   const { ids, foe, mid, unit, end, picked } = await field(page, { x: 0, z: 8 });
   await page.mouse.click(mid.x, mid.y);
@@ -91,9 +100,9 @@ test('mouse', async ({ page }) => {
     await page.mouse.move(x1, y1, { steps: 4 });
     await page.mouse.up({ button });
   };
-  await drag(40, 40, 600, mid.y * 2 - 20);
+  await drag(20, 130, 520, mid.y * 2 - 20);
   expect(await picked()).toEqual(ids);
-  await drag(20, 20, 40, 40);
+  await drag(20, 130, 40, 150);
   expect(await picked()).toEqual(ids);
   await drag(mid.x + 40, mid.y + 60, 600, mid.y - 60);
   expect(await picked()).toEqual([ids[2]]);
@@ -103,7 +112,7 @@ test('mouse', async ({ page }) => {
   expect((await snap(page)).cam.x).toBeGreaterThan(c.x);
   expect(await picked()).toEqual([ids[2]]);
   // Right click on an enemy attacks it: move the camera until the enemy is in the middle
-  await clickMinimap(page, 0, 8);
+  await dragMapTo(page, 0, 8);
   await run(page, 6);
   await page.mouse.click(mid.x, mid.y, { button: 'right' });
   expect((await unit(ids[2])).focus).toBe(foe);
@@ -233,11 +242,11 @@ test('number keys 1 to 8 select eight squads and eight groups', async ({ page })
     page
       .locator('#cards [aria-pressed=true]')
       .evaluateAll((cards) => cards.map((card) => +(card as HTMLElement).dataset.u!));
-  for (const kind of ['inf', 'mg', 'tank']) {
-    const button = page.locator(`#buy [data-k=${kind}]`);
-    await expect(button).toBeDisabled();
-    await expect(button).toContainText('Regu penuh');
-  }
+  await expect(page.locator('[data-free]')).toHaveCount(0);
+  await expect(page.locator('#res')).toContainText('Regu penuh');
+  await page.click('#res');
+  await expect(page.locator('#msg')).toContainText('kalau ada regu yang hilang');
+  await expect(page.locator('#buy')).toHaveCount(0);
   for (const [i, id] of ids.entries()) {
     await page.keyboard.press(`${i + 1}`);
     expect(await picked()).toEqual([id]);
@@ -273,7 +282,7 @@ test('a lost squad leaves its number free', async ({ page }) => {
   await page.keyboard.press('1');
   expect(await mark()).toBe(`${a}`);
   // Space goes to the last alert: the place where the squad was lost
-  await clickMinimap(page, 20, 70);
+  await dragMapTo(page, 20, 70);
   await page.keyboard.press(' ');
   const { cam } = await snap(page);
   expect(Math.hypot(cam.x, cam.z)).toBeLessThan(3);
@@ -317,12 +326,13 @@ test('camera', async ({ page }) => {
   const c2 = await cam();
   await run(page, 2);
   expect(await cam()).toEqual(c2);
-  await clickMinimap(page, 0, -70);
+  await dragMapTo(page, 0, -70);
   expect((await cam()).z).toBeCloseTo(-70, -1);
 });
 test('buttons', async ({ page }) => {
   await start(page);
   const s0 = (await snap(page)).G.sd[0];
+  await openShop(page);
   await page.click('#buy [data-k=mg]');
   const d = await snap(page);
   expect(d.G.sd[0].q.length).toBe(s0.q.length + 1);
@@ -506,7 +516,14 @@ test('answers to orders', async ({ page }) => {
   });
   await page.click('#b1');
   await run(page, 1);
-  await expect(page.locator('#buy [data-k=mg]')).toContainText(/Kurang \d+/);
+  await openShop(page);
+  const machineGun = page.locator('#buy [data-k=mg]');
+  await expect(machineGun).toContainText(/Kurang \d+/);
+  await expect(machineGun).toBeDisabled();
+  await machineGun.dispatchEvent('click');
+  await expect(page.locator('#msg')).toContainText(
+    /Kurang \d+ pasokan untuk Senapan mesin\. Tunggu \d+ detik, atau rebut sektor\./,
+  );
   await said();
   await page.mouse.click(200, 120, { button: 'right' });
   await run(page, 1);
@@ -520,6 +537,7 @@ test('answers to orders', async ({ page }) => {
   await page.mouse.click(200, 120, { button: 'right' });
   await run(page, 1);
   expect(await said()).toContain('Sedang mundur');
+  await expect(page.locator('#msg')).toContainText('Tunggu sampai pulih di markas');
   expect((await snap(page)).G.units.find((v) => v.id === u.id)!.want).toBeNull();
 });
 test('markers are targets', async ({ page }) => {
@@ -631,6 +649,7 @@ test('refusals and tips', async ({ page }) => {
   await page.keyboard.press('z');
   await run(page, 1);
   expect(await said()).toContain('Tank tidak bisa merebut titik');
+  await expect(page.locator('#msg')).toContainText('Kirim infanteri atau senapan mesin');
   await page.keyboard.press('3');
   await page.keyboard.press('z');
   await run(page, 1);
@@ -679,6 +698,7 @@ test('messages and queue', async ({ page }) => {
   const sup = async () => (await snap(page)).G.sd[0].sup;
   const wait = page.locator('#cards [data-q]');
   await expect(page.locator('#msg [data-bad]')).toHaveCount(0);
+  await openShop(page);
   await page.click('#buy [data-k=inf]');
   const s0 = await sup();
   await wait.click();
@@ -695,33 +715,47 @@ test('messages and queue', async ({ page }) => {
   await fast(17);
   await expect(page.locator('#msg')).not.toContainText('Kamu merebut titik di Tebing');
 });
-test('shop and orders share a place', async ({ page }) => {
+test('shop and orders share a row that leaves the battlefield its size', async ({ page }) => {
   await start(page);
-  await expect(page.locator('#buy')).toBeVisible();
+  const canvas = () => page.locator('#ov').evaluate((e) => [e.clientWidth, e.clientHeight]);
+  const size = await canvas();
+  await expect(page.locator('#buy')).toHaveCount(0);
   const q = await page.locator('#cards [data-q]').count();
   await page.click('#cards [data-u]');
-  await expect(page.locator('#buy')).toBeHidden();
-  const n = await page.locator('#cards [aria-pressed=true]').count();
-  await page.click('#more');
+  await expect(page.locator('#go')).toBeVisible();
+  await openShop(page);
+  await expect(page.locator('#go')).toHaveCount(0);
   await page.click('#buy [data-k=inf]');
   await expect(page.locator('#cards [data-q]')).toHaveCount(q + 1);
-  expect(await on(page)).toBe(n);
+  expect(await on(page)).toBe(1);
   await page.click('#less');
   await expect(page.locator('#go')).toBeVisible();
+  await openShop(page);
+  await page.click('#cards [data-u] >> nth=1');
+  await expect(page.locator('#go')).toBeVisible();
+  expect(await canvas()).toEqual(size);
   await page.click('#no');
-  await expect(page.locator('#buy')).toBeVisible();
-  // Shift+click adds a squad, and takes it out again
+  await expect(page.locator('#go')).toHaveCount(0);
+  await expect(page.locator('#al')).toBeVisible();
   const card = page.locator('#cards [data-u]');
   await card.nth(0).click();
   await card.nth(1).click({ modifiers: ['Shift'] });
   expect(await on(page)).toBe(2);
   await card.nth(0).click({ modifiers: ['Shift'] });
   expect(await on(page)).toBe(1);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await run(page, 3);
-  await expect(page.locator('#buy')).toBeVisible();
-  await expect(page.locator('#go')).toBeVisible();
-  await expect(page.locator('#more')).toBeHidden();
+});
+test('buying by keyboard', async ({ page }) => {
+  await start(page);
+  const queue = async () => (await snap(page)).G.sd[0].q.map(({ k }) => k);
+  const before = await queue();
+  await page.keyboard.press('b');
+  await expect(page.locator('#buy [data-k=inf]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  expect(await queue()).toEqual([...before, 'mg']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#buy')).toHaveCount(0);
+  await expect(page.locator('#mt')).toBeHidden();
 });
 test('front line, clock and danger', async ({ page }) => {
   const G = Sim.newGame(5, 'easy', 0);
@@ -737,15 +771,16 @@ test('front line, clock and danger', async ({ page }) => {
   await open(page, 'low', { G, cam: { x: 20, z: 6, h: 30 }, tips: [] });
   await page.click('#b1');
   await run(page, 20);
-  await expect(page.locator('#clock')).toHaveText('1:59');
-  const cells = page.locator('#sectors li');
-  await expect(cells).toHaveCount(5);
-  await expect(cells.nth(0)).toHaveAttribute('aria-label', 'Pantai, milikmu');
-  await expect(cells.nth(1)).toHaveAttribute(
+  await expect(page.locator('#clock b')).toHaveText('1:59');
+  const sector = (i: number) => page.locator(`[data-sector="${i}"]`);
+  await expect(page.locator('#sectors button')).toHaveCount(5);
+  await expect(page.locator('#sectors button').first()).toHaveAttribute('data-sector', '4');
+  await expect(sector(0)).toHaveAttribute('aria-label', 'Pantai, milikmu');
+  await expect(sector(1)).toHaveAttribute(
     'aria-label',
     'Tembok laut, milikmu, garis depan, 2 dari 2 titik milikmu',
   );
-  await expect(cells.nth(2)).toHaveAttribute('aria-label', /^Tebing, dikuasai musuh, garis depan/);
+  await expect(sector(2)).toHaveAttribute('aria-label', /^Tebing, milik musuh, garis depan/);
   await expect(page.locator('#msg [data-bad]')).toContainText('Kamu kalah sektor');
   await expect(page.locator('#alert')).toContainText('Regu 1 diserang');
   await page.click('#alert');
@@ -812,20 +847,17 @@ test('a locked strongpoint says why, and a fallen sector is announced', async ({
   await page.click('#b1');
   await run(page, 2);
   await page.keyboard.press('1');
-  const mini = page.locator('#mini');
-  await expect(mini).toBeVisible();
-  const { width, height } = await page
-    .locator('#ov')
-    .evaluate((e: HTMLCanvasElement) => ({ width: e.clientWidth, height: e.clientHeight }));
-  await clickMinimap(page, strongpoints[village].x, strongpoints[village].z);
+  const openField = await centreOfOpenField(page);
+  await dragMapTo(page, strongpoints[village].x, strongpoints[village].z);
   await run(page, 2);
-  await page.mouse.click(width / 2, height / 2, { button: 'right' });
+  await page.mouse.click(openField.x, openField.y, { button: 'right' });
   await expect(page.locator('#msg')).toContainText('Desa Vierville belum bisa direbut');
   await expect(page.locator('#msg')).toContainText('Rebut dulu Tebing');
   await page.keyboard.press('f');
   await page.evaluate(() => window.rig.run(20, 100));
   await expect(page.locator('#msg')).toContainText('Kamu merebut Tebing');
-  await expect(page.locator('#sectors li').nth(3)).toContainText('buka');
+  await expect(page.locator('[data-sector="3"]')).toContainText('Buka');
+  await expect(page.locator('#goal')).toContainText('Siapkan regumu. Desa Vierville terbuka');
 });
 test('window resize', async ({ page }) => {
   await start(page);
@@ -846,7 +878,8 @@ test('window resize', async ({ page }) => {
     // A tap still lands where the player points
     await page.keyboard.press('q');
     await page.click('#cards [data-u]');
-    await page.mouse.click(width / 2, h / 2, { button: 'right' });
+    const middle = await centreOfOpenField(page);
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
     const d = await snap(page);
     const u = d.G.units.find((o) => !o.s)!;
     expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
@@ -854,9 +887,7 @@ test('window resize', async ({ page }) => {
 });
 test('zoom', async ({ page }) => {
   await start(page);
-  const { width, height } = await page
-    .locator('#ov')
-    .evaluate((e: HTMLCanvasElement) => ({ width: e.clientWidth, height: e.clientHeight }));
+  const middle = await centreOfOpenField(page);
   for (const [dy, h] of [
     [-100, 16],
     [100, 78],
@@ -868,7 +899,7 @@ test('zoom', async ({ page }) => {
     // At both ends of the zoom, a click in the middle still lands on the camera centre
     await page.keyboard.press('q');
     await page.click('#cards [data-u]');
-    await page.mouse.click(width / 2, height / 2, { button: 'right' });
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
     const d = await snap(page);
     const u = mine(d)[0];
     expect(Math.hypot(u.path.at(-1)![0] - d.cam.x, u.path.at(-1)![1] - d.cam.z)).toBeLessThan(6);
@@ -878,7 +909,7 @@ test('paused HUD', async ({ page }) => {
   await start(page);
   await page.click('#pause');
   await expect(page.getByRole('dialog', { name: 'Jeda' })).toBeFocused();
-  await page.locator('#buy [data-k=mg]').evaluate((e: HTMLElement) => e.focus());
+  await page.locator('#res').evaluate((e: HTMLElement) => e.focus());
   expect(await page.evaluate(() => document.activeElement!.closest('#hud'))).toBeNull();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement!.closest('#menu'))).toBe(true);
@@ -897,17 +928,19 @@ test('lost graphics', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('wow.gfx'))).toBe('"low"');
 });
 
-// The team changes looks only. The minimap draws the sand on the player's end for America, on the enemy's end for Germany
-// Which end of the minimap is mostly sand: [top, bottom]. Counted over a whole band, because the camera outline crosses the map
+const GREEN_OF_SAND = 115;
 const sand = (page: Page) =>
-  page.locator('#mini').evaluate((e: HTMLCanvasElement) =>
-    [0, e.height - 18].map(
-      (y) =>
-        e
+  page.locator('#mini').evaluate(
+    (e: HTMLCanvasElement, brightest) =>
+      [0.02, 0.96].map((down) => {
+        const row = e
           .getContext('2d')!
-          .getImageData(0, y, 120, 18)
-          .data.filter((v, i) => i % 4 === 0 && v === 0xd2).length > 1000,
-    ),
+          .getImageData(0, Math.round(e.height * down), e.width, 2)
+          .data.filter((_, i) => i % 4 === 1)
+          .sort();
+        return row[row.length >> 1] > brightest;
+      }),
+    GREEN_OF_SAND,
   );
 test('setup picks the team and remembers it', async ({ page }) => {
   const err = await open(page, 'low');
@@ -975,17 +1008,63 @@ const SCREENS_WITH_EIGHT_SQUADS = [
   [1280, 720],
 ];
 const SMALLEST_TOUCH_TARGET = 43;
-const BATTLE_SHARE = 0.6;
-test('eight cards fit a finger on every screen, and the battle stays visible', async ({ page }) => {
-  await open(page, 'low', { G: facingArmies(8), cam: { x: 0, z: 10, h: 40 } });
+const MAIN_SIZES = [
+  { name: 'phone upright', width: 390, height: 700, battleShare: 0.65 },
+  { name: 'phone sideways', width: 844, height: 390, battleShare: 0.65 },
+  { name: 'laptop', width: 1280, height: 720, battleShare: 0.7 },
+];
+const shareOfScreenWithoutHud = (page: Page) =>
+  page.evaluate(() => {
+    const parts = '#goal, #system > *, #rail, #dock, #orders > *, #buy > *, #al';
+    const boxes = [...document.querySelectorAll(parts)].map((e) => e.getBoundingClientRect());
+    const { innerWidth: width, innerHeight: height } = window;
+    let free = 0;
+    let all = 0;
+    for (let x = 1; x < width; x += 3)
+      for (let y = 1; y < height; y += 3) {
+        all++;
+        if (!boxes.some((b) => x >= b.left && x < b.right && y >= b.top && y < b.bottom)) free++;
+      }
+    return free / all;
+  });
+const overlaps = (page: Page, ids: string[]) =>
+  page.evaluate((names) => {
+    const boxes = names.flatMap((id) => {
+      const box = document.getElementById(id)?.getBoundingClientRect();
+      return box?.width ? [{ id, box }] : [];
+    });
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.box.left < b.box.right &&
+            b.box.left < a.box.right &&
+            a.box.top < b.box.bottom &&
+            b.box.top < a.box.bottom,
+        )
+        .map((b) => `${a.id} on ${b.id}`),
+    );
+  }, ids);
+test('eight cards fit a finger on every screen, and no part of the HUD covers another', async ({
+  page,
+}) => {
+  const G = facingArmies(8);
+  G.units[0].sup = 110;
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
   await page.click('#b1');
+  await page.keyboard.press('2');
   for (const [width, height] of SCREENS_WITH_EIGHT_SQUADS) {
     await page.setViewportSize({ width, height });
     await run(page, 1);
     const cards = await page.locator('#cards [data-u]').evaluateAll((all) =>
       all.map((card) => {
         const { width: w, height: h, right } = card.getBoundingClientRect();
-        return { w, h, right, cut: card.scrollWidth > card.clientWidth + 1 };
+        const status = card.querySelector('span')!;
+        const words = document.createRange();
+        words.selectNodeContents(status);
+        const cut = words.getBoundingClientRect().width > status.clientWidth;
+        return { w, h, right, cut };
       }),
     );
     const screen = `${width} x ${height}`;
@@ -995,9 +1074,102 @@ test('eight cards fit a finger on every screen, and the battle stays visible', a
       expect(right, screen).toBeLessThanOrEqual(width);
       expect(cut, screen).toBe(false);
     }
-    const battle = await page.locator('#ov').evaluate((e) => e.clientHeight);
-    expect(battle / height, screen).toBeGreaterThan(BATTLE_SHARE);
+    const targets = await page
+      .locator('#sectors button, #orders button, #system button, #res')
+      .evaluateAll((all) =>
+        all.map((e) => {
+          const { width: w, height: h } = e.getBoundingClientRect();
+          return Math.min(w, h);
+        }),
+      );
+    expect(Math.min(...targets), screen).toBeGreaterThanOrEqual(SMALLEST_TOUCH_TARGET);
+    expect(await overlaps(page, ['goal', 'system', 'rail', 'orders', 'dock']), screen).toEqual([]);
   }
+});
+for (const { name, width, height, battleShare } of MAIN_SIZES)
+  test(`the match HUD works on a ${name}, also with reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height });
+    const G = Sim.newGame(5, 'easy', 1);
+    G.units = [];
+    Sim.spawn(G, 0, 'inf');
+    Sim.spawn(G, 0, 'inf');
+    G.sd[0].sup = 400;
+    const { strongpoints, sectors } = Sim.field(G.map);
+    const bluff = strongpoints.flatMap((place, i) => (place.sector === 2 ? [i] : []));
+    G.pt[bluff[0]] = { own: 0, by: 1, p: 0.6 };
+    G.pt[bluff[1]] = { own: -1, by: 0, p: 0.4 };
+    await open(page, 'low', { G, cam: { x: 0, z: 60, h: 40 } });
+    await page.locator('#b1').click();
+    await run(page, 1);
+    expect(await shareOfScreenWithoutHud(page)).toBeGreaterThan(battleShare);
+
+    const points = page.locator('[data-sector="2"] [data-owner]');
+    expect(await points.evaluateAll((all) => all.map((e) => e.getAttribute('data-owner')))).toEqual(
+      ['milikmu', 'belum dikuasai', 'belum dikuasai'],
+    );
+    const outlines = await points
+      .locator('path')
+      .evaluateAll((all) => all.map((e) => e.getAttribute('d')));
+    expect(outlines[0]).not.toBe(outlines[1]);
+    expect(outlines[2]).toBe(outlines[1]);
+    await expect(points.nth(0).locator('[data-capturing=enemy] i')).toBeVisible();
+    await expect(points.nth(1).locator('[data-capturing=mine] i')).toBeVisible();
+    await expect(page.locator('#goal')).toHaveText('Pertahankan titik di Tebing.');
+
+    const camera = async () => (await snap(page)).cam;
+    for (const [i, { south, north }] of sectors.entries()) {
+      const band = page.locator(`[data-sector="${i}"]`);
+      if (i % 2) await band.press('Enter');
+      else await band.click();
+      await run(page, 1);
+      const reachable = Math.max(-84, Math.min(84, (south + north) / 2));
+      expect((await camera()).z, `sector ${i}`).toBeCloseTo(reachable, 0);
+    }
+    await dragMapTo(page, 0, 40);
+    expect((await camera()).z).toBeCloseTo(40, -1);
+
+    await page.locator('#al').click();
+    expect(await on(page)).toBe(2);
+    await openShop(page);
+    await page.locator('#buy [data-k=inf]').click();
+    await expect(page.locator('#cards [data-q]')).toHaveCount(1);
+
+    const supply = page.locator('#supply');
+    await expect(supply).toBeHidden();
+    await supply.evaluate((e) => e.removeAttribute('hidden'));
+    expect(await overlaps(page, ['supply', 'goal', 'system', 'rail', 'orders', 'dock'])).toEqual(
+      [],
+    );
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  });
+test('a squad behind the map keeps its plate beside the map', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const G = Sim.newGame(5, 'easy', 1);
+  G.units = [];
+  Sim.spawn(G, 0, 'inf');
+  Object.assign(G.units[0], { x: 14, z: 2, px: 14, pz: 2 });
+  await open(page, 'low', { G, cam: { x: 0, z: 10, h: 40 } });
+  await page.click('#b1');
+  await run(page, 2);
+  const besideMap = (await page.locator('#rail').boundingBox())!.x - 20;
+  const plates = await page.evaluate(async () => {
+    const w = window as unknown as { places: [string, number, number][] };
+    const P = CanvasRenderingContext2D.prototype;
+    const f = P.fillText;
+    w.places = [];
+    P.fillText = function recordPlace(t, x, y, ...rest) {
+      w.places.push([t, x, y]);
+      f.call(this, t, x, y, ...rest);
+    };
+    await window.rig.run(1, 47);
+    return w.places.filter(([text]) => text === '1');
+  });
+  expect(plates.length).toBeGreaterThan(0);
+  const [, x, y] = plates[0];
+  expect(x).toBeLessThan(besideMap);
+  await page.mouse.click(x + 8, y);
+  expect(await on(page)).toBe(1);
 });
 
 test.describe('phone held sideways', () => {

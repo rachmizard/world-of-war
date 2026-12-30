@@ -476,7 +476,7 @@ function say(t: string, at?: Pos, bad = false, k?: Kind) {
   if (at) app.alert = { x: at.x, z: at.z };
   const id = ++mid;
   ui.setState((s) => {
-    const a = [...s.msgs, { id, t, bad, k }];
+    const a = [...s.msgs.filter((earlier) => earlier.t !== t), { id, t, bad, k }];
     const i = a.findIndex((m) => !m.bad && m.id !== id);
     if (a.length > 3) a.splice(Math.max(0, i), 1);
     return { msgs: a };
@@ -910,6 +910,7 @@ function world(dt: number, al: number, now: number) {
 }
 
 export {
+  centreOf,
   j2,
   view,
   vis,

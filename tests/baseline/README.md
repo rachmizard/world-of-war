@@ -5,7 +5,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 | Perintah | Yang diperiksa | Lama |
 |---|---|---|
 | `bun run baseline:sim` | `CFG`, data peta, dan state sim sama persis di 12 match | 3 detik |
-| `bun run test:sim` | Aturan sim: peta kedua, aturan Territory di Omaha, batas 8 regu, dan perilaku musuh | 3 detik |
+| `bun run test:sim` | Aturan sim: peta kedua, aturan Territory di Omaha, batas 8 regu, perilaku musuh, dan baris tujuan | 3 detik |
 | `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 12 menit |
 | `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
 | `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame, saat tenang, saat perang, dan dengan 6 dan 8 regu per pihak di layar | 2 menit |

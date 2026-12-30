@@ -71,6 +71,7 @@ function clearMatch() {
   app.sel.clear();
   Object.assign(app, {
     aim: '',
+    isShopOpen: false,
     slots: [],
     groups: [],
     box: null,

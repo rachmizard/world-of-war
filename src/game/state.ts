@@ -69,17 +69,21 @@ interface StrongpointView {
 interface SectorView {
   own: number;
   touchesFront: boolean;
+  isFrontLineNorth: boolean;
   opensIn: number;
   strongpoints: StrongpointView[];
 }
 interface HudView {
   secondsLeft: number;
   isEnding: boolean;
+  goal: string | null;
   sectors: SectorView[];
   sup: number;
   inc: number;
   cards: (Card | Queued | null)[];
   buy: { k: Kind; why: string; pulse: boolean }[];
+  isShopOpen: boolean;
+  isArmyFull: boolean;
   units: number;
   sel: number;
   able: number;
@@ -180,6 +184,7 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   G: Match;
   sel: Set<number>;
   aim: Aim;
+  isShopOpen: boolean;
   slots: number[];
   groups: number[][];
   box: [number, number, number, number] | null;
@@ -200,6 +205,7 @@ const app = {
   G: null!,
   sel: new Set(),
   aim: '',
+  isShopOpen: false,
   slots: [],
   groups: [],
   box: null,

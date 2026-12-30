@@ -10,6 +10,7 @@ import {
   U,
   calm,
   cam,
+  cam3,
   clamp,
   field,
   hyp,
@@ -19,7 +20,7 @@ import {
 import { app } from './state.ts';
 import type { Stat } from './state.ts';
 import { floats, view, vis } from './fx.ts';
-import { dpr, g2, ov, scr, vh, vw } from './camera.ts';
+import { covered, dpr, g2, ov, scr, vh, vw } from './camera.ts';
 import { STEP } from './steps.ts';
 
 // --- helpers drawn over the 3D view ---
@@ -111,12 +112,55 @@ const SPOTS: [number, number][] = [
   [-46, -20],
   [46, -20],
 ];
+type WayOut = 'below' | 'above' | 'left';
+const WAY_OUT_OF: Record<string, WayOut> = {
+  goal: 'below',
+  guide: 'below',
+  system: 'below',
+  alert: 'above',
+  orders: 'above',
+  dock: 'above',
+  rail: 'left',
+};
+const HIDES_PLATES = ['system', 'orders', 'dock', 'rail'];
+interface Panel {
+  id: string;
+  box: DOMRect;
+}
+let panels: Panel[] = [];
+function findPanels() {
+  panels = Object.keys(WAY_OUT_OF).flatMap((id) => {
+    const box = document.getElementById(id)?.getBoundingClientRect();
+    return box?.width ? [{ id, box }] : [];
+  });
+}
+const covers = ({ box }: Panel, x: number, y: number, marginX: number, marginY: number) =>
+  x > box.left - marginX &&
+  x < box.right + marginX &&
+  y > box.top - marginY &&
+  y < box.bottom + marginY;
+const PLATE_HALF_WIDTH = 26;
+const PLATE_HALF_HEIGHT = 20;
+const FARTHEST_PLATE_MOVE = 130;
+function besidePanels(x: number, y: number) {
+  const at = { x, y };
+  for (const panel of panels.filter(({ id }) => HIDES_PLATES.includes(id)))
+    if (covers(panel, at.x, at.y, PLATE_HALF_WIDTH, PLATE_HALF_HEIGHT)) {
+      const way = WAY_OUT_OF[panel.id];
+      if (way === 'left') at.x = panel.box.left - PLATE_HALF_WIDTH;
+      else if (way === 'below') at.y = panel.box.bottom + PLATE_HALF_HEIGHT;
+      else at.y = panel.box.top - PLATE_HALF_HEIGHT;
+    }
+  return at;
+}
+const isTooFarBehind = (x: number, y: number, at: { x: number; y: number }) =>
+  hyp(at.x - x, at.y - y) > FARTHEST_PLATE_MOVE;
+const isBehindPanels = (x: number, y: number) => isTooFarBehind(x, y, besidePanels(x, y));
+const MARKER_MARGIN_X = 16;
+const MARKER_MARGIN_Y = 18;
+const isMarkerFree = (x: number, y: number) =>
+  !panels.some((panel) => covers(panel, x, y, MARKER_MARGIN_X, MARKER_MARGIN_Y));
 function placeMarkers() {
-  const [gb, sb, pb, ab] = ['guide', 'side', 'sectors', 'alert'].map((id) =>
-    document.getElementById(id)?.getBoundingClientRect(),
-  );
-  const under = (b: DOMRect | undefined, x: number, y: number): b is DOMRect =>
-    !!b && x > b.left - 16 && x < b.right + 16 && y > b.top - 18 && y < b.bottom + 18;
   const plates = app.G.units.flatMap((u) => {
     const v = view.get(u.id);
     return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
@@ -133,12 +177,15 @@ function placeMarkers() {
     }
     let x = keep(x0, 19);
     let y = Math.max(y0 - 30, Math.min(66, y0));
-    if (under(gb, x, y)) y = gb.top - 20;
-    else if (under(pb, x, y)) y = pb.bottom + 22;
-    if (under(sb, x, y)) y = sb.bottom + 20;
-    if (under(ab, x, y)) y = ab.top - 20;
+    for (const panel of panels)
+      if (covers(panel, x, y, MARKER_MARGIN_X, MARKER_MARGIN_Y)) {
+        const way = WAY_OUT_OF[panel.id];
+        if (way === 'left') x = panel.box.left - 22;
+        else if (way === 'below') y = panel.box.bottom + 22;
+        else y = panel.box.top - 20;
+      }
     const fits = ([dx, dy]: [number, number]) =>
-      !hides(x + dx, y + dy) && ![gb, sb, pb, ab].some((b) => under(b, x + dx, y + dy));
+      !hides(x + dx, y + dy) && isMarkerFree(x + dx, y + dy);
     const was = moved[i];
     if (!hides(x, y, was ? 8 : 0)) moved[i] = null;
     else if (!was || !fits(was)) moved[i] = SPOTS.find(fits) ?? null;
@@ -155,6 +202,30 @@ function placeMarkers() {
     g2.lineTo(x0, Math.max(y, y0 + 8));
     g2.stroke();
     g2.lineWidth = 2;
+    g2.strokeStyle = '#fff';
+    g2.stroke();
+  });
+}
+const TOOTH_METRES = 3;
+const TOOTH_DEPTH = 1.1;
+function drawFrontLines() {
+  field.sectors.slice(0, -1).forEach(({ north }, i) => {
+    const isFrontLine = app.G.sectors[i].own !== app.G.sectors[i + 1].own;
+    if (!isFrontLine || north > cam3.position.z - 4) return;
+    const teeth = Math.round(field.width / TOOTH_METRES);
+    g2.beginPath();
+    g2.moveTo(...scr(-field.halfWidth, 0, north + TOOTH_DEPTH / 2));
+    for (let tooth = 0; tooth < teeth; tooth++) {
+      const west = tooth * TOOTH_METRES - field.halfWidth;
+      g2.lineTo(...scr(west + TOOTH_METRES / 2, 0, north - TOOTH_DEPTH / 2));
+      g2.lineTo(...scr(west + TOOTH_METRES, 0, north + TOOTH_DEPTH / 2));
+    }
+    g2.globalAlpha = 0.75;
+    g2.lineWidth = 5;
+    g2.strokeStyle = '#141a0e';
+    g2.stroke();
+    g2.globalAlpha = 1;
+    g2.lineWidth = 2.5;
     g2.strokeStyle = '#fff';
     g2.stroke();
   });
@@ -209,12 +280,31 @@ function drawKeyCap(key: string, x: number, y: number) {
   g2.fillStyle = '#fff';
   g2.fillText(key, x, y + 4);
 }
+function drawPointer(x: number, y: number, angle: number) {
+  g2.save();
+  g2.translate(x, y);
+  g2.rotate(angle);
+  g2.fillStyle = '#fff';
+  g2.strokeStyle = '#141a0e';
+  g2.lineWidth = 3;
+  g2.beginPath();
+  g2.moveTo(-3, -6);
+  g2.lineTo(5, 0);
+  g2.lineTo(-3, 6);
+  g2.closePath();
+  g2.stroke();
+  g2.fill();
+  g2.restore();
+}
+const ENEMY_CAPTURE_DASH = [9, 5];
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, vw, vh);
   ov.style.cursor = app.aim ? 'crosshair' : '';
   if (app.mode === 'menu') return;
+  findPanels();
   g2.lineJoin = 'round';
+  drawFrontLines();
   const my = app.G.units.filter((u) => app.sel.has(u.id));
   const foot = my.some((u) => u.k !== 'tank');
   field.strongpoints.forEach((p, i) => {
@@ -237,7 +327,9 @@ function overlay(now: number, dt: number) {
       ring(p.x, p.z, C.capR, Math.PI, Math.PI - TAU * q.p);
       g2.strokeStyle = SC[q.by];
       g2.lineWidth = 6;
+      if (q.by) g2.setLineDash(ENEMY_CAPTURE_DASH);
       g2.stroke();
+      g2.setLineDash([]);
     }
     if (q.con) {
       const [a, b] = scr(p.x, 0, p.z + C.capR);
@@ -341,11 +433,12 @@ function overlay(now: number, dt: number) {
     if (!vis(u)) continue;
     const v = view.get(u.id);
     if (!v) continue;
-    const [x, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z);
-    const y = y0 - 8;
+    const [x0, y0] = scr(v.x, u.k === 'tank' ? 4.4 : 3.1, v.z);
     v.sx = undefined;
     v.sy = undefined;
-    if (x < -30 || x > vw + 30 || y < -30 || y > vh + 30) continue;
+    if (x0 < -30 || x0 > vw + 30 || y0 < -22 || y0 > vh + 38) continue;
+    const { x, y } = besidePanels(x0, y0 - 8);
+    if (isTooFarBehind(x0, y0 - 8, { x, y })) continue;
     v.sx = x;
     v.sy = y;
     const h = u.hp / U[u.k].hp;
@@ -377,7 +470,10 @@ function overlay(now: number, dt: number) {
     g2.fillRect(x - 20, y + 12, 40, 6);
     g2.fillStyle = h > 0.35 ? '#e9ecd8' : '#ff6b4a';
     g2.fillRect(x - 19, y + 13, w, 4);
-    if (u.cov >= 0) icon('sh', x + 31, y + 2, 15, '#e9ecd8');
+    if (x < x0 - 1) drawPointer(x + 25, y, 0);
+    if (y < y0 - 9) drawPointer(x, y + 23, Math.PI / 2);
+    if (y > y0 - 7) drawPointer(x, y - 17, -Math.PI / 2);
+    if (u.cov >= 0 && x === x0) icon('sh', x + 31, y + 2, 15, '#e9ecd8');
     const st = status(u);
     if (st === 'back' || st === 'pin' || st === 'prone' || (st === 'setup' && !u.s))
       txt(STAT[st], keep(x, 32), y - 17, st === 'pin' ? '#ffc2b3' : '#fff');
@@ -409,8 +505,10 @@ function overlay(now: number, dt: number) {
     g2.lineWidth = 5;
     g2.stroke();
     const [x, y] = scr(gp.x, 0, gp.z);
-    const ex = clamp(x, 34, vw - 34);
-    const ey = clamp(y, Math.min(190, vh * 0.3), vh - 90);
+    const ey = clamp(y, Math.min(190, vh * 0.3), vh - covered.bottom - 90);
+    const rail = panels.find(({ id }) => id === 'rail')?.box;
+    const isBesideRail = rail && ey < rail.bottom + 34;
+    const ex = clamp(x, 34, (isBesideRail ? rail.left : vw) - 34);
     const off = hyp(ex - x, ey - y) > 4;
     const a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2;
     g2.save();
@@ -434,4 +532,4 @@ function overlay(now: number, dt: number) {
   }
 }
 
-export { STAT, isFighting, keyTargets, markers, overlay, status, wayOut };
+export { STAT, isBehindPanels, isFighting, keyTargets, markers, overlay, status, wayOut };
