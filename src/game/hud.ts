@@ -39,6 +39,7 @@ import { tone } from './audio.ts';
 import { riseAt } from './world.ts';
 import { centreOf, float, nameOfRefuge, say, vis } from './fx.ts';
 import { atHeight, covered, scr, vh, vw } from './camera.ts';
+import { commandMapView } from './commandMap.ts';
 import { STEP, mine } from './steps.ts';
 import { distanceFromCamera, isBehindPanels, isFighting, status, wayOut } from './overlay.ts';
 import { ENDING_SECONDS, income, nextGoal, secondsToAfford } from './goal.ts';
@@ -82,7 +83,7 @@ function danger(a: Unit[]): Danger | null {
   const underFire: Mover[] = a.filter((o) => o.st !== 'retreat' && t - o.hit < SECONDS_UNDER_FIRE);
   if (isTruckInDanger()) underFire.push(app.G.trucks[0]);
   const [u] = underFire
-    .filter(away)
+    .filter((hurt) => app.isCommandMapOpen || away(hurt))
     .sort((i, j) => +(j.id === taggedId) - +(i.id === taggedId) || j.hit - i.hit);
   if (!u) return null;
   if (u.id !== taggedId || t - taggedAt > SECONDS_BETWEEN_ALARMS) tone([330, 330], 0.05);
@@ -226,13 +227,14 @@ function followShop(isArmyFull: boolean, isGuideBuying: boolean) {
   const chosen = [...app.sel].join();
   if (isGuideBuying && !wasGuideBuying) app.isShopOpen = true;
   else if (isArmyFull || chosen !== chosenBefore) app.isShopOpen = false;
-  if (chosen !== chosenBefore) app.supplySector = -1;
+  if (chosen !== chosenBefore && !app.isCommandMapOpen) app.supplySector = -1;
   chosenBefore = chosen;
   wasGuideBuying = isGuideBuying;
 }
 function hud() {
   if (!app.G || app.mode === 'menu') return;
   const { G } = app;
+  if (G.over) app.isCommandMapOpen = false;
   const sd = G.sd[0];
   const a = mine();
   const s = picked();
@@ -270,6 +272,7 @@ function hud() {
   };
   ui.setState({
     hud: {
+      commandMap: app.isCommandMapOpen ? commandMapView() : null,
       secondsLeft: Math.ceil(G.left),
       isEnding,
       goal: app.step < 0 ? nextGoal(G, sectorName) : null,
@@ -488,11 +491,33 @@ function closeSupply() {
   app.supplySector = -1;
   hud();
 }
+const finishSupplyOrder = () => (app.isCommandMapOpen ? hud() : closeSupply());
+function openCommandMap() {
+  app.isCommandMapOpen = true;
+  app.box = null;
+  tone([392, 523], 0.03);
+  hud();
+}
+function closeCommandMap() {
+  app.isCommandMapOpen = false;
+  tone([523, 392], 0.03);
+  closeSupply();
+}
+function chooseSector(sector: number) {
+  app.supplySector = sector;
+  tone([880], 0.03);
+  hud();
+}
+function stepSector(northward: number) {
+  if (app.supplySector < 0) openNearestSupply();
+  else chooseSector(clamp(app.supplySector + northward, 0, field.sectors.length - 1));
+}
 function openNearestSupply() {
   const [nearest] = app.G.sectors
     .flatMap(({ own }, i) => (own === 0 ? [i] : []))
     .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
-  if (nearest !== undefined) openSupply(nearest);
+  if (app.isCommandMapOpen) chooseSector(nearest ?? firstToTake());
+  else if (nearest !== undefined) openSupply(nearest);
   else refuseUntilFirstSector();
 }
 function reportTruck() {
@@ -525,7 +550,11 @@ function sendTruck(sector: number) {
   Sim.sendTruck(app.G, 0, sector);
   say(reportTruck(), undefined, false, 'truck');
   tone([440, 554], 0.05);
-  closeSupply();
+  finishSupplyOrder();
+}
+function toggleTruck(sector: number) {
+  if (app.G.trucks[0].sector === sector) recallTruck();
+  else sendTruck(sector);
 }
 function whyNotBuild(block: BuildBlock, sector: number) {
   const name = sectorName(sector);
@@ -605,7 +634,7 @@ function recallTruck() {
     'truck',
   );
   tone([392, 330], 0.05);
-  closeSupply();
+  finishSupplyOrder();
 }
 const refuseRally = (reason: string) => {
   say(reason, undefined, false, 'i-flag');
@@ -628,7 +657,7 @@ function confirmRally() {
     'i-flag',
   );
   tone([440, 554], 0.05);
-  closeSupply();
+  finishSupplyOrder();
 }
 function rallyAtGarrison(sector: number) {
   const block = Sim.rallyBlock(app.G, 0, sector);
@@ -646,7 +675,7 @@ function rallyAtHeadquarters() {
 const HOME_SECTOR = 0;
 function toggleRally(sector: number) {
   const isInUse = Sim.arrivalPoint(app.G, 0)?.sector === sector;
-  const hasOnlyHeadquarters = sector === HOME_SECTOR && !Sim.garrisonIn(app.G, sector);
+  const hasOnlyHeadquarters = sector === HOME_SECTOR && Sim.garrisonIn(app.G, sector)?.s !== 0;
   if (isInUse || hasOnlyHeadquarters) rallyAtHeadquarters();
   else rallyAtGarrison(sector);
 }
@@ -924,10 +953,12 @@ function lastAlert() {
   if (app.alert) {
     cam.x = app.alert.x;
     cam.z = app.alert.z;
+    if (app.isCommandMapOpen) closeCommandMap();
   } else say('Belum ada kabar');
 }
 
 export {
+  HOME_SECTOR,
   aimGo,
   aimGren,
   back,
@@ -935,6 +966,8 @@ export {
   buildNearestGarrison,
   buy,
   cancel,
+  chooseSector,
+  closeCommandMap,
   closeSupply,
   drawMini,
   hasSelection,
@@ -942,6 +975,7 @@ export {
   lastAlert,
   lookAtMap,
   lookAtSector,
+  openCommandMap,
   openNearestSupply,
   order,
   pick,
@@ -953,10 +987,12 @@ export {
   retreat,
   save,
   sendTruck,
+  stepSector,
   stop,
   toggleNearestRally,
   toggleRally,
   toggleShop,
+  toggleTruck,
   toss,
   unpick,
 };

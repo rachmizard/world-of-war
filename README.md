@@ -31,6 +31,8 @@ Internet hanya dipakai untuk memuat font.
 | Tarik truk | Ketuk satu sektor di peta, lalu **Tarik** | `Y` |
 | Bangun garnisun | Pilih infanteri, lalu ketuk petinya. Atau ketuk sektornya di peta, lalu **Bangun** | Pilih infanteri, lalu klik kanan petinya. Atau `V` untuk infanteri terdekat |
 | Pasang titik kumpul | Tanpa regu terpilih, ketuk garnisun atau markasmu. Atau ketuk sektornya di peta, lalu **Titik kumpul** | Klik garnisun atau markasmu. Atau `K` untuk yang terdekat |
+| Buka Peta komando | Ketuk jam di atas peta | Klik jamnya, atau `M` |
+| Tutup Peta komando | Tombol silang | Tombol silang, `M`, atau `Esc` |
 | Simpan grup | – | `Shift`+`1`–`8` atau `Ctrl`+`1`–`8` |
 | Pilih grup | – | `1`–`8`, tekan lagi untuk melihatnya |
 | Kamera | Geser, cubit | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll |
@@ -101,6 +103,7 @@ Pilih tim di layar **Persiapan** untuk Wilayah. Di Serang timnya mengikuti sejar
 - **Garnisun:** infanteri yang berdiri di samping peti di sektormu membangun garnisun dalam 10 detik. Pekerjaan berhenti kalau mereka pergi, lalu lanjut saat ada yang kembali. Satu sektor hanya bisa punya satu garnisun, dan selama garnisunnya berdiri, truk menunggu di markas.
 - **Garnisun terkunci dan hancur:** garnisun terkunci selama ada musuh dalam jarak 15 meter. Garnisun hancur kalau infanteri musuh sendirian di sana selama 8 detik, kalau ditembak tank, atau kalau sektornya jatuh.
 - **Titik kumpul:** tiap pihak punya satu, dan awalnya markas. Bendera di peta dan di medan menunjukkan tempat regu baru tiba. Kalau garnisun pilihanmu terkunci, regu tiba di markas sampai garnisun itu terbuka lagi. Kalau garnisunnya hancur, titik kumpul kembali ke markas. Regu yang sudah dipesan tetap datang dan tidak dibayar lagi.
+- **Peta komando:** peta kertas selayar penuh dengan garis depan, regumu, musuh yang terlihat, garnisun, truk, dan peti. Ketuk satu sektor untuk mengirim truk atau memasang titik kumpul di sana. Ketuk **Truk** lagi untuk menariknya. Pertempuran jalan terus di belakangnya, dan regu yang diserang tetap memberi tanda. Di Mudah, waktu melambat selama peta terbuka.
 - **Musuh juga memasok:** musuh mengirim truk, membangun garnisun, dan mendatangkan regu di sana dengan aturan yang sama. Hancurkan truknya untuk menunda garnisun berikutnya. Musuh juga memburu truk, peti, dan garnisunmu: jarang di Mudah, sering di Sulit.
 
 ## Kembangkan
@@ -118,6 +121,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/sim.ts` | Angka balancing (`CFG`), aturan perang, pencarian jalan, dan AI. Tanpa DOM |
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Peta garis depan, tujuan, kartu regu, pembelian, perintah, panduan, pesan |
+| `src/ui/CommandMap.tsx` | Peta komando |
+| `src/ui/hudKit.tsx` | Bagian yang dipakai HUD dan Peta komando |
 | `src/ui/Menu.tsx` | Kerangka menu: latar, papan ketik, dan pilihan layar |
 | `src/ui/menu/` | Satu berkas per layar menu, plus `kit.tsx` untuk bagian yang dipakai bersama |
 | `src/game/film.ts` | Adegan 3D di belakang menu dan gerak kameranya |
@@ -149,6 +154,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/goal.ts` | Kalimat tujuan: apa yang berguna dilakukan sekarang |
 | `src/game/frontHistory.ts` | Riwayat garis depan dalam kata-kata: siapa merebut sektor mana, dan kapan match berbalik |
 | `src/game/hud.ts` | Isi HUD untuk React, perintah tombol, gambar peta kecil |
+| `src/game/commandMap.ts` | Tanda di Peta komando: apa yang terlihat dan di mana digambar |
 | `src/game/tutorial.ts` | Jalannya panduan dan tip |
 | `src/game/input.ts` | Sentuh, mouse, keyboard |
 | `src/game/menu.ts` | Mulai, jeda, dan akhiri match, ganti pengaturan |

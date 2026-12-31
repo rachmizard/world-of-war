@@ -16,6 +16,7 @@ type Glyph =
   | 'i-check'
   | 'i-house'
   | 'i-lock'
+  | 'i-map'
   | 'garrison-locked';
 function Icon({ k, className = 'size-[26px]' }: { k: MessageIcon | Glyph; className?: string }) {
   return (

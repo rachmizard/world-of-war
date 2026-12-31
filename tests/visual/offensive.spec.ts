@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFG, Sim, type Kind, type Match } from '../../src/sim.ts';
 import { open, overlaps, run, runUndrawn, snap } from './harness.ts';
+import { landing } from './match.ts';
 
 const PLAYER = 0;
 const ENEMY = 1;
@@ -18,20 +19,6 @@ const messages = (page: Page) => page.locator('#msg');
 const stored = (page: Page, key: string) =>
   page.evaluate((name) => localStorage.getItem(`wow.${name}`), key);
 
-function landing(sectorsTaken = 0) {
-  const enemyWaits = true;
-  const G = Sim.newGame(5, 'normal', enemyWaits, 'omaha', PLAYER);
-  G.units = [];
-  G.sectors.forEach((sector, i) => {
-    if (i < sectorsTaken) sector.own = PLAYER;
-  });
-  strongpoints.forEach(({ sector }, i) => {
-    if (sector < sectorsTaken) G.pt[i].own = PLAYER;
-  });
-  if (sectorsTaken) G.front.push({ t: 0, own: G.sectors.map(({ own }) => own) });
-  G.left += sectorsTaken * CFG.breakthrough.secondsPerSector;
-  return G;
-}
 function put(G: Match, kind: Kind, strongpoint: number) {
   const { x, z } = strongpoints[strongpoint];
   Sim.spawn(G, PLAYER, kind);

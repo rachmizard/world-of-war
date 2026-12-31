@@ -67,20 +67,9 @@ function Shore({ atBottom }: { atBottom: boolean }) {
   );
 }
 
-interface MapDrawingProps {
-  team: Team;
-  className: string;
-  children?: ReactNode;
-}
-function MapDrawing({ team, className, children }: MapDrawingProps) {
-  const battleMode = useStore(ui, (state) => state.battleMode);
+function Terrain({ team }: { team: Team }) {
   return (
-    <svg
-      viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
-      className={className}
-      role="img"
-      aria-label={`Peta medan. ${WHO_HOLDS_WHAT[battleMode]}`}
-    >
+    <>
       <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
       <g
         transform={team === 'america' ? undefined : 'rotate(180)'}
@@ -105,6 +94,25 @@ function MapDrawing({ team, className, children }: MapDrawingProps) {
           transform={`translate(${x} ${z}) rotate(${(angle * 180) / Math.PI})`}
         />
       ))}
+    </>
+  );
+}
+
+interface MapDrawingProps {
+  team: Team;
+  className: string;
+  children?: ReactNode;
+}
+function MapDrawing({ team, className, children }: MapDrawingProps) {
+  const battleMode = useStore(ui, (state) => state.battleMode);
+  return (
+    <svg
+      viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
+      className={className}
+      role="img"
+      aria-label={`Peta medan. ${WHO_HOLDS_WHAT[battleMode]}`}
+    >
+      <Terrain team={team} />
       <path
         d="M0 -9V-34M-4.4 -29L0 -34.6L4.4 -29"
         fill="none"
@@ -160,4 +168,4 @@ function SectorMap({ team }: { team: Team }) {
   );
 }
 
-export { MapDrawing, SectorMap };
+export { MapDrawing, SectorMap, Terrain };

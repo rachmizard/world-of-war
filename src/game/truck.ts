@@ -199,4 +199,4 @@ function drawSupply(dt: number) {
   }
 }
 
-export { drawSupply, follow, forgetTrucks, truckViews, truckWrecks, wreckTruck };
+export { drawSupply, follow, forgetTrucks, isTruckVisible, truckViews, truckWrecks, wreckTruck };

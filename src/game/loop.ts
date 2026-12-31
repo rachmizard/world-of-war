@@ -8,21 +8,25 @@ import { events, world } from './fx.ts';
 import { look } from './camera.ts';
 import { overlay } from './overlay.ts';
 import { measureFrame } from './autoGraphics.ts';
+import { isTimeSlowed } from './commandMap.ts';
 import { hud } from './hud.ts';
-import { guide, tipsRun } from './tutorial.ts';
+import { guide, holdTip, tipsRun } from './tutorial.ts';
 import { edge, keys } from './input.ts';
 import { direct } from './film.ts';
 import { finish } from './menu.ts';
 import { autosave, discardSave } from './save.ts';
 
 // --- main loop ---
+const EASY_PACE_ON_COMMAND_MAP = 0.3;
 let ht = 0;
 let ft = 0;
 function frame(dt: number, now: number) {
+  const matchDt = isTimeSlowed() ? dt * EASY_PACE_ON_COMMAND_MAP : dt;
   if (app.mode === 'play' || app.mode === 'menu') {
-    app.acc += dt;
+    app.acc += matchDt;
     let n = 0;
     while (app.acc >= C.dt && n++ < 5) {
+      if (app.isCommandMapOpen) holdTip(C.dt);
       Sim.step(app.G);
       app.acc -= C.dt;
       events();
@@ -30,7 +34,7 @@ function frame(dt: number, now: number) {
     if (n > 5) app.acc = 0;
     if (app.mode === 'play') {
       guide();
-      tipsRun();
+      if (!app.isCommandMapOpen) tipsRun();
       for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id);
       if (app.G.over) {
         finish();
@@ -39,7 +43,7 @@ function frame(dt: number, now: number) {
     }
   }
   autosave(dt);
-  if (app.mode === 'play') {
+  if (app.mode === 'play' && !app.isCommandMapOpen) {
     const s = cam.h * dt * 0.9 * app.cameraSpeed;
     const on = (k: string, w: string) => +(keys.has(`arrow${k}`) || keys.has(w));
     cam.x += s * clamp(on('right', 'd') - on('left', 'a') + edge.x, -1, 1);
@@ -48,7 +52,7 @@ function frame(dt: number, now: number) {
   app.shake = calm.matches ? 0 : Math.max(0, app.shake - dt * 2.5);
   if (app.mode === 'menu') direct(dt, now);
   look();
-  world(app.mode === 'pause' ? 0 : dt, Math.min(1, app.acc / C.dt), now);
+  world(app.mode === 'pause' ? 0 : matchDt, Math.min(1, app.acc / C.dt), now);
   ft -= dt;
   if (ft < 0) {
     ft = 0.2;

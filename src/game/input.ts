@@ -15,9 +15,11 @@ import {
   back,
   buildGarrison,
   buildNearestGarrison,
+  closeCommandMap,
   hasSelection,
   hud,
   lastAlert,
+  openCommandMap,
   openNearestSupply,
   order,
   pickAll,
@@ -28,10 +30,12 @@ import {
   retreat,
   save,
   sendTruck,
+  stepSector,
   stop,
   toggleNearestRally,
   toggleRally,
   toggleShop,
+  toggleTruck,
   toss,
 } from './hud.ts';
 
@@ -147,9 +151,10 @@ function aimed(p: Pos | null, hit: Target | null) {
   }
   return true;
 }
+const isFieldInUse = () => app.mode === 'play' && !app.isCommandMapOpen;
 // Touch: one tap selects, moves or attacks, depending on what is under the finger
 function tap(x: number, y: number) {
-  if (app.mode !== 'play') return;
+  if (!isFieldInUse()) return;
   wake();
   const { p, hit } = aimAt(x, y);
   if (aimed(p, hit)) return;
@@ -245,7 +250,7 @@ document.documentElement.addEventListener('pointerleave', still);
     const x = e.offsetX;
     const y = e.offsetY;
     app.ptr = [x, y];
-    if (app.mode !== 'play') {
+    if (!isFieldInUse()) {
       btn = -1;
       app.box = null;
       return;
@@ -297,7 +302,7 @@ document.documentElement.addEventListener('pointerleave', still);
     if (!p) return;
     mv += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]);
     Q.set(e.pointerId, [e.offsetX, e.offsetY]);
-    if (app.mode !== 'play') return;
+    if (!isFieldInUse()) return;
     if (Q.size === 1) {
       if (mv > 10) pan(e.offsetX, e.offsetY);
     } else {
@@ -357,6 +362,25 @@ function chooseSupplyByKey() {
   openNearestSupply();
   setTimeout(() => document.getElementById('truck-send')?.focus());
 }
+const isMapKey = (key: string) => Object.hasOwn(KEY_ON_COMMAND_MAP, key);
+function sendFromMap() {
+  if (app.supplySector >= 0) toggleTruck(app.supplySector);
+  else openNearestSupply();
+}
+function rallyFromMap() {
+  if (app.supplySector >= 0) toggleRally(app.supplySector);
+  else openNearestSupply();
+}
+const KEY_ON_COMMAND_MAP: Record<string, () => void> = {
+  m: closeCommandMap,
+  escape: closeCommandMap,
+  t: sendFromMap,
+  y: recallTruck,
+  k: rallyFromMap,
+  arrowup: () => stepSector(1),
+  arrowdown: () => stepSector(-1),
+  ' ': lastAlert,
+};
 function buildByKey() {
   if (app.supplySector >= 0) buildGarrison(app.supplySector);
   else buildNearestGarrison();
@@ -366,6 +390,7 @@ function rallyByKey() {
   else toggleNearestRally();
 }
 const KEY: Record<string, () => void> = {
+  m: openCommandMap,
   t: chooseSupplyByKey,
   y: recallTruck,
   v: buildByKey,
@@ -382,10 +407,24 @@ const KEY: Record<string, () => void> = {
     else app.mode = 'pause';
   },
 }; // pause() lives in menu.ts, after this module
+function pressOnCommandMap(e: KeyboardEvent, key: string) {
+  if (e.ctrlKey) {
+    if (/^[a-g1-8]$/.test(key)) e.preventDefault();
+    return;
+  }
+  const pressesButton = key === ' ' && !!(e.target as Element).closest?.('button');
+  if (e.repeat || pressesButton || !isMapKey(key)) return;
+  e.preventDefault();
+  KEY_ON_COMMAND_MAP[key]();
+}
 window.addEventListener('keydown', (e) => {
   if (app.mode !== 'play' || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const n = +(SQUAD_KEY.exec(e.code)?.[1] ?? 0);
+  if (app.isCommandMapOpen) {
+    pressOnCommandMap(e, k);
+    return;
+  }
   const target = keyTargets().find(({ key }) => key === k); // e.code, because Shift+1 types "!"
   if (n) {
     e.preventDefault();

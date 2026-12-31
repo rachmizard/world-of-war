@@ -39,6 +39,9 @@ function endTip() {
   app.tipEnd = app.G.t + 15;
   ui.setState({ guide: null });
 }
+function holdTip(seconds: number) {
+  if (app.tipEnd > app.G.t) app.tipEnd += seconds;
+}
 function tip(k: string, t: Txt) {
   if (app.tips.has(k) || app.step >= 0 || app.G.t < app.tipEnd) return;
   app.tips.add(k);
@@ -122,4 +125,4 @@ function tipsRun() {
     );
 }
 
-export { endGuide, endTip, guide, showGuide, tipsRun };
+export { endGuide, endTip, guide, showGuide, holdTip, tipsRun };

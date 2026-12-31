@@ -89,6 +89,7 @@ function clearMatch() {
   Object.assign(app, {
     aim: '',
     isShopOpen: false,
+    isCommandMapOpen: false,
     supplySector: -1,
     slots: [],
     groups: [],
