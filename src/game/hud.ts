@@ -1,5 +1,15 @@
 import { Sim } from '../sim.ts';
-import type { BuildBlock, CaptureBlock, Crate, Kind, Mover, Pos, Target, Unit } from '../sim.ts';
+import type {
+  BuildBlock,
+  CaptureBlock,
+  Crate,
+  Kind,
+  Mover,
+  Pos,
+  RallyBlock,
+  Target,
+  Unit,
+} from '../sim.ts';
 import {
   C,
   GARRISON_SHAPE,
@@ -24,7 +34,7 @@ import type { Danger, GarrisonView, MessageIcon, Queued, SectorView, TruckView }
 import { UU } from './materials.ts';
 import { tone } from './audio.ts';
 import { riseAt } from './world.ts';
-import { centreOf, float, say, vis } from './fx.ts';
+import { centreOf, float, nameOfRefuge, say, vis } from './fx.ts';
 import { atHeight, covered, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
 import { distanceFromCamera, isBehindPanels, isFighting, status, wayOut } from './overlay.ts';
@@ -154,7 +164,8 @@ function garrisonView(sector: number): GarrisonView | null {
   const garrison = Sim.garrisonIn(app.G, sector);
   if (!garrison) return null;
   const { isLocked, razed, isDefended } = garrison;
-  return { isLocked, isRaided: razed > 0 && !isDefended };
+  const isRally = Sim.rallyPoint(app.G, 0) === garrison;
+  return { isLocked, isRaided: razed > 0 && !isDefended, isRally };
 }
 const sectorViews = (): SectorView[] =>
   app.G.sectors.map(({ own, opensAt }, i) => ({
@@ -264,6 +275,7 @@ function hud() {
       danger: app.mode === 'play' ? danger(a) : null,
       truck: truckView(),
       supplySector: app.supplySector,
+      arrivesAtHeadquarters: !Sim.arrivalPoint(G, 0),
     },
   });
 }
@@ -552,6 +564,61 @@ function recallTruck() {
   tone([392, 330], 0.05);
   closeSupply();
 }
+const refuseRally = (reason: string) => {
+  say(reason, undefined, false, 'i-flag');
+  tone([262], 0.04);
+};
+function whyNotRally(block: RallyBlock, sector: number) {
+  const name = sectorName(sector);
+  if (block.why === 'notOurs')
+    return `Titik kumpul hanya bisa di sektormu. Rebut dulu ${sectorName(block.takeFirst)}.`;
+  if (block.why === 'noGarrison')
+    return `Belum ada garnisun di ${name}. Kirim truk, lalu bangun dari petinya.`;
+  const isChosen = Sim.rallyPoint(app.G, 0)?.sector === sector;
+  const meanwhile = isChosen ? ' Sementara ini regu baru tiba di markas.' : '';
+  return `Garnisun di ${name} terkunci. Usir musuh di dekatnya.${meanwhile}`;
+}
+function confirmRally() {
+  say(
+    `Regu baru tiba di ${nameOfRefuge(Sim.rallyPoint(app.G, 0)?.sector)}.`,
+    undefined,
+    false,
+    'i-flag',
+  );
+  tone([440, 554], 0.05);
+  closeSupply();
+}
+function rallyAtGarrison(sector: number) {
+  const block = Sim.rallyBlock(app.G, 0, sector);
+  if (block) {
+    refuseRally(whyNotRally(block, sector));
+    return;
+  }
+  Sim.setRally(app.G, 0, sector);
+  confirmRally();
+}
+function rallyAtHeadquarters() {
+  Sim.clearRally(app.G, 0);
+  confirmRally();
+}
+const HOME_SECTOR = 0;
+function toggleRally(sector: number) {
+  const isInUse = Sim.arrivalPoint(app.G, 0)?.sector === sector;
+  const hasOnlyHeadquarters = sector === HOME_SECTOR && !Sim.garrisonIn(app.G, sector);
+  if (isInUse || hasOnlyHeadquarters) rallyAtHeadquarters();
+  else rallyAtGarrison(sector);
+}
+function toggleNearestRally() {
+  const garrisons = app.G.garrisons.filter(({ s }) => !s);
+  if (!garrisons.length) {
+    refuseRally('Belum ada garnisun. Kirim truk ke sektormu, lalu bangun dari petinya.');
+    return;
+  }
+  const [nearest] = garrisons.sort((a, b) => Sim.D(a, cam) - Sim.D(b, cam));
+  if (Sim.D(nearest, cam) < Sim.D(field.headquarters[0], cam)) toggleRally(nearest.sector);
+  else rallyAtHeadquarters();
+}
+const hasSelection = () => picked().length > 0;
 function lookAtMap(cv: HTMLCanvasElement, clientX: number, clientY: number) {
   const { left, top, width, height } = cv.getBoundingClientRect();
   const { from, to } = detailOn(width);
@@ -620,7 +687,7 @@ function refuse(p?: Pos) {
   const u = picked()[0];
   if (u) {
     float('Sedang mundur', u.x, u.z);
-    say('Regu ini sedang mundur. Tunggu sampai pulih di markas.');
+    say('Regu ini sedang mundur. Tunggu sampai pulih.');
   } else if (p) float('Pilih regu dulu', p.x, p.z);
   else say('Pilih regu dulu');
   tone([262], 0.04);
@@ -759,6 +826,8 @@ function retreat() {
     return;
   }
   a.forEach((u) => Sim.retreat(app.G, u));
+  const refuges = a.map(({ refuge }) => app.G.garrisons.find(({ id }) => id === refuge)?.sector);
+  say(`Mundur ke ${[...new Set(refuges)].map(nameOfRefuge).join(' dan ')}.`);
   app.aim = '';
   tone([330, 262], 0.05);
   hud();
@@ -822,6 +891,7 @@ export {
   cancel,
   closeSupply,
   drawMini,
+  hasSelection,
   hud,
   lastAlert,
   lookAtMap,
@@ -830,12 +900,16 @@ export {
   order,
   pick,
   pickAll,
+  rallyAtGarrison,
+  rallyAtHeadquarters,
   recall,
   recallTruck,
   retreat,
   save,
   sendTruck,
   stop,
+  toggleNearestRally,
+  toggleRally,
   toggleShop,
   toss,
   unpick,

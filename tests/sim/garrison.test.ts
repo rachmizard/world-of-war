@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CFG, Sim, type Ev, type Match, type Side } from '../../src/sim.ts';
+import { CFG, Sim, type Match, type Side } from '../../src/sim.ts';
 import {
   BLUFF,
   ENEMY,
@@ -8,7 +8,9 @@ import {
   LONGEST_TRIP_SECONDS,
   PLAYER,
   SIDES,
+  about,
   bringHome,
+  build,
   deliver,
   depot,
   frontSector,
@@ -20,27 +22,11 @@ import {
   place,
   quietMatch,
   strongpoints,
+  withCrate,
+  withGarrison,
 } from './kit.ts';
 
 const away = (side: Side, metres: number) => (side ? -metres : metres);
-function withCrate(side: Side, sector = homeSector(side)) {
-  const match = quietMatch();
-  deliver(match, side, sector);
-  bringHome(match, side);
-  Sim.recallTruck(match, side);
-  return { match, sector, crate: Sim.crateIn(match, sector)! };
-}
-function build(match: Match, side: Side, sector: number) {
-  const builder = place(match, side, 'inf', Sim.crateIn(match, sector)!);
-  const events = pass(match, CFG.garrison.buildSeconds + 1, () => !!Sim.garrisonIn(match, sector));
-  match.units = match.units.filter((u) => u !== builder);
-  return { garrison: Sim.garrisonIn(match, sector)!, events };
-}
-function withGarrison(side: Side, sector = homeSector(side)) {
-  const { match } = withCrate(side, sector);
-  return { match, sector, ...build(match, side, sector) };
-}
-const about = (events: Ev[], ...kinds: Ev['k'][]) => events.filter(({ k }) => kinds.includes(k));
 const keepAlive = (match: Match) =>
   match.units.forEach((u) => Object.assign(u, { hp: 100, sup: 0, st: 'idle', path: [] }));
 

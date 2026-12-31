@@ -17,7 +17,7 @@ const secondsToAfford = (G: Match, cost: number) =>
 function findSquads(G: Match) {
   const onFoot = G.units.filter((u) => u.s === MINE && isOnFoot(u));
   if (onFoot.some((u) => u.st !== 'retreat')) return null;
-  if (onFoot.length) return 'Tunggu regumu pulih di markas.';
+  if (onFoot.length) return 'Tunggu regumu pulih.';
   const { q } = G.sd[MINE];
   const next = q.findIndex(isOnFoot);
   if (next >= 0) {

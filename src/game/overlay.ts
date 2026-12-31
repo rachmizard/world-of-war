@@ -54,6 +54,7 @@ const IC = {
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
   flag: new Path2D('M6 3h2v18H6zM9 4h10l-3 4 3 4H9z'),
   lock: new Path2D('M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zM10 10h4V7a2 2 0 0 0-4 0z'),
+  house: new Path2D('M12 3L1 13h3v8h6v-6h4v6h6v-8h3z'),
   sh: new Path2D('M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'),
 };
 const MK = MARK.map((d) => new Path2D(d));
@@ -353,13 +354,16 @@ function crateLabel(crate: Crate) {
   if (isOnlyWrongKind(crate)) return 'Hanya infanteri yang bisa membangun';
   return built > 0 ? 'Berhenti dibangun. Kirim infanteri' : '';
 }
-function garrisonLabel({ s, isLocked, isDefended, razed }: Garrison) {
+const RALLY_LABEL = 'Titik kumpul';
+function garrisonLabel(garrison: Garrison) {
+  const { s, isLocked, isDefended, razed } = garrison;
   if (s) {
     if (razed > 0) return isDefended ? DRIVE_THEM_OFF : 'Menghancurkan';
     return '';
   }
   if (razed > 0 && !isDefended) return 'Sedang dihancurkan. Usir musuh';
-  return isLocked ? 'Terkunci. Usir musuh' : '';
+  if (isLocked) return 'Terkunci. Usir musuh';
+  return Sim.arrivalPoint(app.G, 0) === garrison ? RALLY_LABEL : '';
 }
 interface Work {
   side: number;
@@ -454,15 +458,30 @@ function drawBadge(
   icon(picture, badgeX, badgeY, SUPPLY_BADGE_PIXELS * 0.52, '#fff');
   return at;
 }
-const LOCK_TAG_PIXELS = 15;
-function drawLockTag(x: number, y: number) {
+const TAG_PIXELS = 15;
+function drawTag(picture: 'lock' | 'flag', x: number, y: number) {
   g2.fillStyle = '#fff';
-  g2.fillRect(x - LOCK_TAG_PIXELS / 2, y - LOCK_TAG_PIXELS / 2, LOCK_TAG_PIXELS, LOCK_TAG_PIXELS);
-  icon('lock', x, y, LOCK_TAG_PIXELS - 2, '#141a0e');
+  g2.fillRect(x - TAG_PIXELS / 2, y - TAG_PIXELS / 2, TAG_PIXELS, TAG_PIXELS);
+  icon(picture, x, y, TAG_PIXELS - 2, '#141a0e');
 }
 const CRATE_BADGE_METRES = 3;
+const HEADQUARTERS_BADGE = 0;
+const HEADQUARTERS_BADGE_METRES = 4;
+const CORNER_PIXELS = SUPPLY_BADGE_PIXELS / 2;
+const LABEL_BELOW_BADGE_PIXELS = 25;
+function drawHeadquartersBadge() {
+  const [headquarters] = field.headquarters;
+  const at = drawBadge(HEADQUARTERS_BADGE, 0, headquarters, HEADQUARTERS_BADGE_METRES, 'house');
+  if (!at || Sim.arrivalPoint(app.G, 0)) return;
+  const [x, y] = at;
+  drawTag('flag', x - CORNER_PIXELS, y - CORNER_PIXELS);
+  const isStandIn = !!Sim.rallyPoint(app.G, 0);
+  const label = isStandIn ? 'Regu baru tiba di sini' : RALLY_LABEL;
+  txt(label, keep(x, label.length * 3.6), y + LABEL_BELOW_BADGE_PIXELS, '#fff');
+}
 function drawSupplyBadges() {
   supplyBadges.clear();
+  drawHeadquartersBadge();
   for (const crate of app.G.crates)
     drawBadge(crate.id, app.G.sectors[crate.sector].own, crate, CRATE_BADGE_METRES, 'crate');
   for (const garrison of app.G.garrisons) {
@@ -471,7 +490,9 @@ function drawSupplyBadges() {
     const at = drawBadge(id, s, garrison, GARRISON_BADGE_METRES, picture);
     if (!at) continue;
     const [x, y] = at;
-    if (isLocked) drawLockTag(x + SUPPLY_BADGE_PIXELS / 2, y - SUPPLY_BADGE_PIXELS / 2);
+    if (isLocked) drawTag('lock', x + CORNER_PIXELS, y - CORNER_PIXELS);
+    if (Sim.arrivalPoint(app.G, 0) === garrison)
+      drawTag('flag', x - CORNER_PIXELS, y - CORNER_PIXELS);
     if (isDamaged(garrison)) drawHealth(x, y + 3, hp / C.garrison.hp);
   }
 }
@@ -787,6 +808,7 @@ function overlay(now: number, dt: number) {
 }
 
 export {
+  HEADQUARTERS_BADGE,
   STAT,
   supplyBadges,
   distanceFromCamera,

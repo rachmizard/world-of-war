@@ -66,7 +66,7 @@ test('without a squad that can capture, the goal is to get one', () => {
 test('squads that all retreat are left to recover', () => {
   const match = start();
   match.units.filter(({ s }) => s === MINE).forEach((unit) => Sim.retreat(match, unit));
-  assert.equal(goalOf(match), 'Tunggu regumu pulih di markas.');
+  assert.equal(goalOf(match), 'Tunggu regumu pulih.');
 });
 
 test('the end of the match asks only for what the clock allows', () => {

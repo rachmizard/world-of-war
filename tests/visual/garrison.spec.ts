@@ -108,7 +108,6 @@ test('every refusal gives the reason and the way out', async ({ page }) => {
   const G = quietMatch();
   putGarrison(G, 0);
   const refusals: [number, string, string][] = [
-    [0, 'Sudah ada', 'Pantai sudah punya garnisun. Satu sektor hanya bisa punya satu.'],
     [SEA_WALL, 'Butuh peti', 'Belum ada peti di Tembok laut. Kirim truk ke sana dulu.'],
     [VILLAGE, 'Rebut dulu', 'Garnisun hanya bisa dibangun di sektormu. Rebut dulu Tebing.'],
   ];
@@ -120,6 +119,12 @@ test('every refusal gives the reason and the way out', async ({ page }) => {
     await buildKey(page).click({ force: true });
     await expect(messages(page)).toContainText(reason);
   }
+  await sector(page, 0).click();
+  await expect(buildKey(page)).toHaveCount(0);
+  await page.keyboard.press('v');
+  await expect(messages(page)).toContainText(
+    'Pantai sudah punya garnisun. Satu sektor hanya bisa punya satu.',
+  );
 });
 
 test('without infantry the refusal says so, also for a machine gun beside the crate', async ({

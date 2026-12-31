@@ -64,7 +64,7 @@ function tipsRun() {
   if (a.some((u) => u.k !== 'tank' && u.hp < U[u.k].hp * 0.45 && u.st !== 'retreat'))
     tip(
       'back',
-      'Ada regumu yang hampir habis. Pilih regu itu, lalu tekan Mundur supaya pulih di markas.',
+      'Ada regumu yang hampir habis. Pilih regu itu, lalu tekan Mundur supaya pulih di markas atau garnisun.',
     );
   if (foe.some((u) => u.k === 'tank'))
     tip(

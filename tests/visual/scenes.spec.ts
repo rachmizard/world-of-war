@@ -81,6 +81,15 @@ const garrisons = () => {
   Sim.sendTruck(G, 0, 0);
   return { G, cam: { x, z, h: 36 } };
 };
+const rallyPoint = () => {
+  const G = quietBluff();
+  putGarrison(G, 1);
+  Sim.setRally(G, 0, 1);
+  const [x, z] = depotOf(G, 1, 0);
+  place(G, 0, 'inf', x - 3.5, z + 4);
+  place(G, 0, 'mg', x + 4, z + 5);
+  return { G, cam: { x, z, h: 36 } };
+};
 const raidOnGarrison = () => {
   const G = quietBluff();
   putGarrison(G, 1, { razed: 0.995 });
@@ -413,6 +422,26 @@ test.describe('laptop garrisons', () => {
     await shot(page, 'laptop-garrisons');
   });
 });
+const IPHONE = { width: 393, height: 852 };
+for (const [held, viewport] of [
+  ['upright', { width: IPHONE.width, height: 700 }],
+  ['sideways', { width: IPHONE.height, height: IPHONE.width }],
+] as const)
+  test.describe(`iPhone ${held}`, () => {
+    test.use({ viewport, isMobile: true, hasTouch: true });
+    test(`rally point ${held}`, async ({ page }) => {
+      await play(page, 'low', rallyPoint());
+      await page.tap('[data-sector="1"]');
+      await run(page, 2);
+      await shot(page, `rally-${held}`);
+    });
+    test(`rally point at headquarters ${held}`, async ({ page }) => {
+      const G = quietBluff();
+      putGarrison(G, 0);
+      await play(page, 'low', { G, cam: { x: 0, z: 74, h: 40 } });
+      await shot(page, `rally-headquarters-${held}`);
+    });
+  });
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('sideways garrisons', async ({ page }) => {
