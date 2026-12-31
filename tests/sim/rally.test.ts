@@ -355,19 +355,24 @@ test('a rally point is plain data, and a match with it repeats exactly after sav
   assert.equal(play(true), play(false));
 });
 
-test('the enemy keeps its rally point at headquarters and retreats there', () => {
+test('the enemy retreats to its open garrisons and headquarters, and rallies at a garrison', () => {
   const match = Sim.newGame(7919, 'normal', false);
-  let retreats = 0;
-  while (!match.over && match.t < 300) {
+  const refuges = new Set<string>();
+  let hasRallied = false;
+  while (!match.over && match.t < 600) {
+    const wasRetreating = new Set(match.units.filter(({ st }) => st === 'retreat'));
     Sim.ai(match, PLAYER, { think: 2, skill: 0.6 });
     Sim.step(match);
     match.ev.length = 0;
-    for (const u of squadsOf(match, ENEMY).filter(({ st }) => st === 'retreat')) {
-      retreats++;
+    hasRallied ||= !!Sim.arrivalPoint(match, ENEMY);
+    for (const u of squadsOf(match, ENEMY)) {
+      if (u.st !== 'retreat' || wasRetreating.has(u)) continue;
       const [x, z] = u.path.at(-1)!;
-      assert.ok(isNear({ x, z }, headquarters[ENEMY], 9));
+      const garrison = match.garrisons.find(({ id }) => id === u.refuge);
+      assert.ok(isNear({ x, z }, garrison ?? headquarters[ENEMY], 9));
+      refuges.add(garrison ? 'garrison' : 'headquarters');
     }
   }
-  assert.ok(retreats > 0);
-  assert.equal(Sim.rallyPoint(match, ENEMY), undefined);
+  assert.ok(hasRallied);
+  assert.ok(refuges.has('garrison'));
 });

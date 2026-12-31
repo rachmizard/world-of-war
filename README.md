@@ -85,6 +85,7 @@ Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
 - **Garnisun:** infanteri yang berdiri di samping peti di sektormu membangun garnisun dalam 10 detik. Pekerjaan berhenti kalau mereka pergi, lalu lanjut saat ada yang kembali. Satu sektor hanya bisa punya satu garnisun, dan selama garnisunnya berdiri, truk menunggu di markas.
 - **Garnisun terkunci dan hancur:** garnisun terkunci selama ada musuh dalam jarak 15 meter. Garnisun hancur kalau infanteri musuh sendirian di sana selama 8 detik, kalau ditembak tank, atau kalau sektornya jatuh.
 - **Titik kumpul:** tiap pihak punya satu, dan awalnya markas. Bendera di peta dan di medan menunjukkan tempat regu baru tiba. Kalau garnisun pilihanmu terkunci, regu tiba di markas sampai garnisun itu terbuka lagi. Kalau garnisunnya hancur, titik kumpul kembali ke markas. Regu yang sudah dipesan tetap datang dan tidak dibayar lagi.
+- **Musuh juga memasok:** musuh mengirim truk, membangun garnisun, dan mendatangkan regu di sana dengan aturan yang sama. Hancurkan truknya untuk menunda garnisun berikutnya. Musuh juga memburu truk, peti, dan garnisunmu: jarang di Mudah, sering di Sulit.
 
 ## Kembangkan
 
@@ -155,7 +156,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
 - `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
-  Baris *my truck* dan *both trucks* mengirim truk ke sektor terdepan. Baris *both build* juga menyuruh infanteri membangun garnisun dari petinya. Baris *both rally* dan *only I rally* juga memasang titik kumpul di garnisun terbuka yang paling depan.
+  Hasilnya juga memuat garnisun yang dibangun dan hancur, serta truk yang hilang, untuk kedua pihak. Bot di kedua pihak mengirim truk, membangun garnisun, dan memasang titik kumpul sendiri. Baris *only I supply*, *only it supplies*, dan *no supply* mengambil truk satu atau kedua pihak sepanjang match.
 
 ## Uji visual
 

@@ -66,6 +66,16 @@ const looting = () => {
   Sim.sendTruck(G, 0, 2);
   return { G, cam: { x, z: z + 4, h: 34 } };
 };
+const raid = () => {
+  const G = quietBluff();
+  const [x, z] = depotOf(G, 1, 0);
+  putGarrison(G, 1, { isLocked: true, razed: 0.4 });
+  putGarrison(G, 3);
+  place(G, 1, 'inf', x + 1.5, z - 1);
+  place(G, 0, 'inf', x - 12, z + 9);
+  putTruckOnTheRoad(G, 1, 0, 34);
+  return { G, cam: { x, z, h: 34 } };
+};
 const garrisons = () => {
   const G = quietBluff();
   putGarrison(G, 0);
@@ -434,6 +444,10 @@ for (const [held, viewport] of [
       await page.tap('[data-sector="1"]');
       await run(page, 2);
       await shot(page, `rally-${held}`);
+    });
+    test(`raid of the enemy ${held}`, async ({ page }) => {
+      await play(page, 'low', raid());
+      await shot(page, `raid-${held}`);
     });
     test(`rally point at headquarters ${held}`, async ({ page }) => {
       const G = quietBluff();

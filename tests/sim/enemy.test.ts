@@ -77,8 +77,11 @@ test('the enemy splits its squads over all strongpoints of the open sector', () 
   match.hold = 0;
   pass(match, 60, ({ k }) => k === 'sector');
   assert.equal(match.sectors[BLUFF].own, ENEMY);
-  const holders = match.units.map(({ pt }) => pt).sort((a, b) => a - b);
-  assert.deepEqual(holders.slice(0, 3), inSector(BLUFF));
+  const held = new Set(match.units.map(({ pt }) => pt));
+  assert.deepEqual(
+    inSector(BLUFF).filter((i) => !held.has(i)),
+    [],
+  );
 });
 
 test('the enemy saves a sector that is about to fall, and regains the strongpoint it lost there', () => {

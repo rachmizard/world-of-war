@@ -242,6 +242,17 @@ interface BotPriorities {
   tankPerEnemy: number;
   nestInSightMetres: number;
   nestGrenadeMetres: number;
+  sectorsToSupply: number;
+  buildMetres: number;
+  protectMetres: number;
+  mostProtectors: number;
+  huntTruckMetres: number;
+  raidMetres: number;
+  raidChance: number;
+  mostRaiders: number;
+  mostGuardsToRaid: number;
+  raiderHealth: number;
+  lootMetres: number;
 }
 interface Config {
   dt: number;
@@ -378,7 +389,7 @@ const CFG: Config = {
   pin: 90,
   diff: {
     easy: { n: 'Mudah', inc: 0.48, think: 5.2, skill: 0.1 },
-    normal: { n: 'Normal', inc: 0.79, think: 2.8, skill: 0.4 },
+    normal: { n: 'Normal', inc: 0.74, think: 2.8, skill: 0.4 },
     hard: { n: 'Sulit', inc: 0.96, think: 1.35, skill: 0.8 },
   },
   bot: {
@@ -408,6 +419,17 @@ const CFG: Config = {
     tankPerEnemy: 1.2,
     nestInSightMetres: 32,
     nestGrenadeMetres: 24,
+    sectorsToSupply: 2,
+    buildMetres: 45,
+    protectMetres: 40,
+    mostProtectors: 2,
+    huntTruckMetres: 30,
+    raidMetres: 45,
+    raidChance: 0.9,
+    mostRaiders: 1,
+    mostGuardsToRaid: 1,
+    raiderHealth: 0.6,
+    lootMetres: 25,
   },
 };
 
@@ -1799,6 +1821,101 @@ const Sim = (() => {
     return priority + D(u, place) * B.perMetre + rnd(G) * B.chance;
   }
 
+  const isNotRetreating = ({ st }: Unit) => st !== 'retreat';
+  const squadsAround = (squads: Unit[], place: Pos, metres: number) =>
+    squads.filter((u) => isNotRetreating(u) && D(u, place) < metres).length;
+  const endOfPath = ({ path: way, x, z }: Unit): Pos => {
+    const last = way.at(-1);
+    return last ? { x: last[0], z: last[1] } : { x, z };
+  };
+  const isBoundFor = (u: Unit, place: Pos, metres: number) =>
+    isNotRetreating(u) && D(endOfPath(u), place) < metres;
+  function ownSectorsFromTheFront(G: Match, s: Side) {
+    const sectors = G.sectors.flatMap(({ own }, i) => (own === s ? [i] : []));
+    return s ? sectors : sectors.reverse();
+  }
+  function directSupply(G: Match, s: Side, foe: Unit[]) {
+    const sectors = ownSectorsFromTheFront(G, s);
+    const isSafe = (sector: number) =>
+      !squadsAround(foe, fieldOf(G).sectors[sector].depots[s], C.garrison.lockMetres);
+    const needy = sectors
+      .slice(0, C.bot.sectorsToSupply)
+      .find((sector) => !isSupplied(G, sector) && isSafe(sector));
+    if (needy !== undefined) sendTruck(G, s, needy);
+    const rally = sectors.find((sector) => !rallyBlock(G, s, sector));
+    if (rally !== undefined) setRally(G, s, rally);
+  }
+  function buildNearby(G: Match, u: Unit, mine: Unit[], foe: Unit[]) {
+    if (u.k !== 'inf') return false;
+    const crate = G.crates.find(
+      (known) =>
+        !buildBlock(G, u.s, known.sector) &&
+        D(u, known) < C.bot.buildMetres &&
+        !squadsAround(foe, known, C.garrison.lockMetres),
+    );
+    if (!crate) return false;
+    const { reach } = C.crate;
+    if (isBoundFor(u, crate, reach)) return true;
+    const isTaken = mine.some((o) => o !== u && o.k === 'inf' && isBoundFor(o, crate, reach));
+    const isNearest = !mine.some(
+      (o) => o !== u && o.k === 'inf' && isNotRetreating(o) && D(o, crate) < D(u, crate),
+    );
+    if (isTaken || !isNearest || !workOn(G, u, crate)) return false;
+    u.pt = -1;
+    return true;
+  }
+  function protectGarrison(G: Match, u: Unit, mine: Unit[], foe: Unit[]) {
+    const { mostProtectors, protectMetres } = C.bot;
+    const { lockMetres, reach } = C.garrison;
+    const garrison = G.garrisons.find(
+      (known) => known.s === u.s && known.isLocked && D(u, known) < protectMetres,
+    );
+    if (!garrison) return false;
+    const raiders = foe
+      .filter((e) => isNotRetreating(e) && D(e, garrison) < lockMetres)
+      .sort((a, b) => D(u, a) - D(u, b));
+    const place = raiders[0] ?? garrison;
+    const isOnItsWay = u.am && isBoundFor(u, place, reach);
+    if (isOnItsWay || (u.tgt && isBoundFor(u, garrison, lockMetres))) return true;
+    const protectors = mine.filter((o) => o !== u && isBoundFor(o, garrison, lockMetres)).length;
+    if (protectors >= Math.min(raiders.length + 1, mostProtectors)) return false;
+    u.pt = -1;
+    return attackMove(G, u, place.x, place.z);
+  }
+  function huntSupply(G: Match, u: Unit, mine: Unit[], foe: Unit[], { skill }: Bot) {
+    const B = C.bot;
+    const enemy = 1 - u.s;
+    const dares = () => rnd(G) < skill * B.raidChance;
+    const isUnguarded = (place: Pos) =>
+      squadsAround(foe, place, C.garrison.lockMetres) <= B.mostGuardsToRaid;
+    const truck = G.trucks[enemy];
+    const isWithinHunt = isOnTheRoad(truck) && !!truck.vis && D(u, truck) < B.huntTruckMetres;
+    if (isWithinHunt && (u.focus === truck.id || dares())) {
+      u.pt = -1;
+      return attack(G, u, truck.id);
+    }
+    if (!canRaze(u) || u.hp < U[u.k].hp * B.raiderHealth) return false;
+    const garrison = G.garrisons.find(
+      (known) => known.s === enemy && D(u, known) < B.raidMetres && isUnguarded(known),
+    );
+    if (garrison && u.focus === garrison.id) return true;
+    const raiders = mine.filter((o) => garrison && o.focus === garrison.id).length;
+    if (garrison && raiders < B.mostRaiders && dares()) {
+      u.pt = -1;
+      return attack(G, u, garrison.id);
+    }
+    const crate = G.crates.find(
+      ({ sector, x, z }) =>
+        G.sectors[sector].own === enemy && D(u, { x, z }) < B.lootMetres && isUnguarded({ x, z }),
+    );
+    if (u.k !== 'inf' || !crate) return false;
+    if (isBoundFor(u, crate, C.crate.reach)) return true;
+    const isTaken = mine.some((o) => o !== u && isBoundFor(o, crate, C.crate.reach));
+    if (isTaken || !dares()) return false;
+    u.pt = -1;
+    return workOn(G, u, crate);
+  }
+
   // --- AI: used by the enemy, and by both sides in automated tests ---
   function ai(G: Match, s: Side, o: Bot) {
     const { halfWidth, headquarters, strongpoints } = fieldOf(G);
@@ -1820,6 +1937,7 @@ const Sim = (() => {
         return nk('tank') < 2 ? 'tank' : 'mg';
       };
       if (!sd.q.length) buy(G, s, nextKind());
+      directSupply(G, s, foe);
     }
     for (const u of mine) {
       if (u.st === 'retreat' || G.t < u.think) continue;
@@ -1914,6 +2032,12 @@ const Sim = (() => {
         }
       }
       if (u.k === 'mg' && u.set > 0 && u.tgt) continue;
+      if (
+        protectGarrison(G, u, mine, foe) ||
+        buildNearby(G, u, mine, foe) ||
+        huntSupply(G, u, mine, foe, o)
+      )
+        continue;
       let best = -1;
       let w = -1e9;
       G.pt.forEach(({ own }, i) => {
