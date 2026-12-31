@@ -116,6 +116,11 @@ export type Mover = Unit | Truck;
 export type Watcher = Mover | Nest;
 export type Target = Watcher | Garrison;
 export type TruckBlock = { why: 'notOurs'; takeFirst: number } | { why: 'fallen' };
+export type DropBlock =
+  | TruckBlock
+  | { why: 'alreadySupplied' }
+  | { why: 'coolingDown'; secondsLeft: number }
+  | { why: 'tooExpensive'; missing: number };
 export type BuildBlock = TruckBlock | { why: 'alreadyBuilt' } | { why: 'noCrate' };
 export type RallyBlock = TruckBlock | { why: 'noGarrison' } | { why: 'locked' };
 export interface Crate extends Pos {
@@ -124,6 +129,12 @@ export interface Crate extends Pos {
   looted: number;
   built: number;
   con: boolean;
+}
+export interface Drop extends Pos {
+  id: number;
+  s: Side;
+  sector: number;
+  landsIn: number;
 }
 interface Flight extends Pos {
   t: number;
@@ -154,7 +165,8 @@ export type Ev =
   | { k: 'sector'; s: Side; i: number }
   | { k: 'open'; i: number }
   | { k: 'throw'; s: Side }
-  | { k: 'crate' | 'looted' | 'truckTurned'; s: Side; i: number; x: number; z: number }
+  | { k: 'crate'; s: Side; i: number; x: number; z: number; isByAir?: true }
+  | { k: 'dropCalled' | 'looted' | 'truckTurned'; s: Side; i: number; x: number; z: number }
   | { k: 'truckLost'; s: Side; x: number; z: number; a: number }
   | { k: 'truckReady'; s: Side }
   | { k: 'nestLost'; s: Side; x: number; z: number }
@@ -185,13 +197,14 @@ export interface SideState {
   cap: number;
   ai: number;
   rally: number;
+  dropReadyAt: number;
 }
 export interface FrontMark {
   t: number;
   own: number[];
 }
 export interface Match {
-  v: 11;
+  v: 12;
   map: string;
   attacker: Side | null;
   rng: number;
@@ -203,6 +216,7 @@ export interface Match {
   trucks: [south: Truck, north: Truck];
   nests: Nest[];
   crates: Crate[];
+  drops: Drop[];
   garrisons: Garrison[];
   proj: Proj[];
   ev: Ev[];
@@ -281,6 +295,7 @@ interface Config {
     aimPenaltyMetres: number;
   };
   crate: { reach: number; lootSeconds: number; lootSupplies: number };
+  drop: { cost: number; fallSeconds: number; secondsBetween: number };
   nest: {
     hp: number;
     radius: number;
@@ -368,6 +383,7 @@ const CFG: Config = {
     aimPenaltyMetres: 8,
   },
   crate: { reach: 5, lootSeconds: 6, lootSupplies: 60 },
+  drop: { cost: 120, fallSeconds: 10, secondsBetween: 120 },
   nest: {
     hp: 140,
     radius: 1.5,
@@ -448,6 +464,7 @@ const Sim = (() => {
     if (v < a) return a;
     return v > b ? b : v;
   };
+  const lerp = (a: number, b: number, share: number) => a + (b - a) * share;
   const wrap = (a: number) => {
     let wrapped = a;
     while (wrapped > Math.PI) wrapped -= 2 * Math.PI;
@@ -737,7 +754,7 @@ const Sim = (() => {
   ): Match {
     const ownerOf = (sector: number) => firstOwner({ map, attacker }, sector);
     const G: Match = {
-      v: 11,
+      v: 12,
       map,
       attacker,
       rng: seed | 0,
@@ -749,6 +766,7 @@ const Sim = (() => {
       trucks: [newTruck(map, 0), newTruck(map, 1)],
       nests: newNests(map),
       crates: [],
+      drops: [],
       garrisons: [],
       proj: [],
       ev: [],
@@ -761,7 +779,16 @@ const Sim = (() => {
       })),
       sectors: field(map).sectors.map((_, i) => ({ own: ownerOf(i), opensAt: 0 })),
       front: [{ t: 0, own: field(map).sectors.map((_, i) => ownerOf(i)) }],
-      sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0, rally: 0 })),
+      sd: [0, 1].map(() => ({
+        sup: C.start,
+        q: [],
+        kill: 0,
+        lost: 0,
+        cap: 0,
+        ai: 0,
+        rally: 0,
+        dropReadyAt: 0,
+      })),
     };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
     if (attacker !== null) prepareLanding(G, attacker);
@@ -1249,7 +1276,46 @@ const Sim = (() => {
     return true;
   }
   const crateIn = (G: Match, sector: number) => G.crates.find((crate) => crate.sector === sector);
-  const isSupplied = (G: Match, sector: number) => !!(crateIn(G, sector) ?? garrisonIn(G, sector));
+  const dropInto = (G: Match, sector: number) => G.drops.find((drop) => drop.sector === sector);
+  const isSupplied = (G: Match, sector: number) =>
+    !!(crateIn(G, sector) ?? garrisonIn(G, sector) ?? dropInto(G, sector));
+  function dropBlock(G: Match, s: Side, sector: number): DropBlock | null {
+    const { sup, dropReadyAt } = G.sd[s];
+    const outOfRange = canAdvanceInto(G, s, sector) ? null : truckBlock(G, s, sector);
+    if (outOfRange) return outOfRange;
+    if (G.t < dropReadyAt) return { why: 'coolingDown', secondsLeft: dropReadyAt - G.t };
+    if (isSupplied(G, sector)) return { why: 'alreadySupplied' };
+    return sup < C.drop.cost ? { why: 'tooExpensive', missing: C.drop.cost - sup } : null;
+  }
+  function callDrop(G: Match, s: Side, sector: number) {
+    if (dropBlock(G, s, sector)) return false;
+    const { x, z } = fieldOf(G).sectors[sector].depots[s];
+    G.sd[s].sup -= C.drop.cost;
+    G.sd[s].dropReadyAt = G.t + C.drop.secondsBetween;
+    G.drops.push({ id: G.ids++, s, sector, x, z, landsIn: C.drop.fallSeconds });
+    G.ev.push({ k: 'dropCalled', s, i: sector, x, z });
+    return true;
+  }
+  const hasLanded = ({ landsIn }: Drop) => landsIn < C.dt / 2;
+  function fall(G: Match) {
+    for (const drop of G.drops) {
+      drop.landsIn -= C.dt;
+      if (!hasLanded(drop)) continue;
+      const { id, s, sector, x, z } = drop;
+      G.crates.push(newCrate(id, sector, { x, z }));
+      G.ev.push({ k: 'crate', s, i: sector, x, z, isByAir: true });
+    }
+    G.drops = G.drops.filter((drop) => !hasLanded(drop));
+  }
+  const newCrate = (id: number, sector: number, { x, z }: Pos): Crate => ({
+    id,
+    sector,
+    x,
+    z,
+    looted: 0,
+    built: 0,
+    con: false,
+  });
   const isWanted = (G: Match, { s, sector }: Truck) =>
     sector >= 0 && G.sectors[sector].own === s && !isSupplied(G, sector);
   const truckRoute = (G: Match, from: XZ, to: XZ) => path(fieldOf(G), 'tank', ...from, ...to);
@@ -1301,7 +1367,7 @@ const Sim = (() => {
     const { s, sector } = truck;
     const { x, z } = fieldOf(G).sectors[sector].depots[s];
     if (D(truck, { x, z }) > UNLOADING_METRES) return;
-    G.crates.push({ id: G.ids++, sector, x, z, looted: 0, built: 0, con: false });
+    G.crates.push(newCrate(G.ids++, sector, { x, z }));
     truck.loaded = false;
     G.ev.push({ k: 'crate', s, i: sector, x, z });
   }
@@ -1335,7 +1401,7 @@ const Sim = (() => {
     const beside = G.units.filter((u) => isBeside(u, crate, C.crate.reach));
     const raiders = beside.filter(({ s }) => s !== own);
     const owners = beside.filter(({ s }) => s === own);
-    crate.con = raiders.length > 0 && owners.length > 0;
+    crate.con = new Set(beside.map(({ s }) => s)).size > 1;
     if (crate.con) return;
     const share = C.dt / C.crate.lootSeconds;
     crate.looted = raiders.some(canWork) ? crate.looted + share : Math.max(0, crate.looted - share);
@@ -1400,6 +1466,7 @@ const Sim = (() => {
     G.ev.push({ k: 'rallyLost', s, i });
   }
   function runSupply(G: Match) {
+    fall(G);
     for (const truck of G.trucks) runTruck(G, truck);
     for (const crate of G.crates) tendCrate(G, crate);
     G.crates = G.crates.filter((crate) => crate.looted < 1 && crate.built < 1);
@@ -1884,6 +1951,41 @@ const Sim = (() => {
     const sectors = G.sectors.flatMap(({ own }, i) => (own === s ? [i] : []));
     return s ? sectors : sectors.reverse();
   }
+  function metresFromRoad(place: Pos, from: Pos, to: Pos) {
+    const length = D(from, to) || 1;
+    const along =
+      ((place.x - from.x) * (to.x - from.x) + (place.z - from.z) * (to.z - from.z)) / length;
+    const share = clamp(along / length, 0, 1);
+    return D(place, { x: lerp(from.x, to.x, share), z: lerp(from.z, to.z, share) });
+  }
+  function isRoadCut(G: Match, s: Side, sector: number, foe: Unit[]) {
+    const { headquarters, sectors } = fieldOf(G);
+    const depot = sectors[sector].depots[s];
+    return (
+      G.trucks[s].st === 'lost' ||
+      foe.some(
+        (e) =>
+          isNotRetreating(e) && metresFromRoad(e, headquarters[s], depot) < C.garrison.lockMetres,
+      )
+    );
+  }
+  function isBeachheadWon(G: Match, s: Side, sector: number) {
+    const { strongpoints } = fieldOf(G);
+    const inside = G.pt.filter((_, i) => strongpoints[i].sector === sector);
+    return inside.filter(({ own }) => own === s).length * 2 >= inside.length;
+  }
+  function directDrops(G: Match, s: Side, foe: Unit[], isSafe: (sector: number) => boolean) {
+    if (G.sd[s].sup < C.drop.cost) return;
+    const landing = held(G, s) ? -1 : nextToTake(G, s);
+    if (landing >= 0) {
+      if (isBeachheadWon(G, s, landing) && isSafe(landing)) callDrop(G, s, landing);
+      return;
+    }
+    const cutOff = ownSectorsFromTheFront(G, s)
+      .slice(0, C.bot.sectorsToSupply)
+      .find((sector) => !isSupplied(G, sector) && isSafe(sector) && isRoadCut(G, s, sector, foe));
+    if (cutOff !== undefined) callDrop(G, s, cutOff);
+  }
   function directSupply(G: Match, s: Side, foe: Unit[]) {
     const sectors = ownSectorsFromTheFront(G, s);
     const isSafe = (sector: number) =>
@@ -1894,6 +1996,7 @@ const Sim = (() => {
     const truck = G.trucks[s];
     if (needy !== undefined) sendTruck(G, s, needy);
     else if (isWanted(G, truck) && !isSafe(truck.sector)) recallTruck(G, s);
+    directDrops(G, s, foe, isSafe);
     const rally = sectors.find((sector) => !rallyBlock(G, s, sector));
     if (rally !== undefined) setRally(G, s, rally);
   }
@@ -1963,11 +2066,11 @@ const Sim = (() => {
     const { reach } = C.crate;
     const crate = G.crates.find(
       (known) =>
-        G.sectors[known.sector].own === 1 - u.s &&
+        G.sectors[known.sector].own !== u.s &&
         D(u, known) < C.bot.lootMetres &&
         isUnguarded(foe, known),
     );
-    if (u.k !== 'inf' || !crate) return false;
+    if (u.k !== 'inf' || !crate || !held(G, u.s)) return false;
     if (isBoundFor(u, crate, reach)) return true;
     if (comradesBoundFor(u, mine, crate, reach) || !daresToHunt(G, o)) return false;
     return workOn(G, u, crate);
@@ -2149,7 +2252,10 @@ const Sim = (() => {
     crateIn,
     nestsOf,
     garrisonIn,
+    dropInto,
     isSupplied,
+    dropBlock,
+    callDrop,
     buildBlock,
     rallyBlock,
     setRally,

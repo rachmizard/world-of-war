@@ -29,7 +29,6 @@ const VILLAGE = 3;
 test.use({ viewport: { width: 640, height: 600 } });
 
 const send = (page: Page) => page.locator('#truck-send');
-const recall = (page: Page) => page.locator('#truck-recall');
 const truck = async (page: Page) => (await snap(page)).G.trucks[0];
 test('mouse sends, redirects and recalls the truck', async ({ page }) => {
   const errors = await start(page, quietMatch());
@@ -50,7 +49,8 @@ test('mouse sends, redirects and recalls the truck', async ({ page }) => {
 
   await sector(page, BEACH).click();
   await expect(send(page)).toHaveAttribute('aria-pressed', 'true');
-  await recall(page).click();
+  await expect(send(page)).toContainText('Tarik');
+  await send(page).click();
   expect(await truck(page)).toMatchObject({ st: 'back', sector: -1 });
   await expect(messages(page)).toContainText('Truk kembali ke markas');
   expect(errors).toEqual([]);
@@ -83,8 +83,7 @@ test('a refusal gives the reason and the way out', async ({ page }) => {
   await send(page).click({ force: true });
   await expect(messages(page)).toContainText('Truk hanya melayani sektormu. Rebut dulu Tebing.');
   expect(await truck(page)).toMatchObject({ st: 'home', sector: -1 });
-  await expect(recall(page)).toHaveAttribute('aria-disabled', 'true');
-  await recall(page).click({ force: true });
+  await page.keyboard.press('y');
   await expect(messages(page)).toContainText('Pilih sektormu di peta untuk mengirimnya');
 });
 
@@ -99,7 +98,7 @@ test('the truck delivers a crate, returns and waits while the crate stands', asy
   expect(G.trucks[0]).toMatchObject({ st: 'home', sector: BEACH });
   await expect(sector(page, BEACH)).toHaveAttribute('aria-label', /ada petimu, tujuan truk/);
   await sector(page, BEACH).click();
-  await expect(send(page)).toContainText('Menunggu');
+  await expect(send(page)).toContainText('Tarik');
   await expect(page.locator('#supply')).toContainText('Peti siap jadi garnisun');
 });
 
@@ -271,7 +270,7 @@ test.describe('phone', () => {
     await send(page).tap();
     expect(await truck(page)).toMatchObject({ st: 'out', sector: BEACH });
     await sector(page, BEACH).tap();
-    await recall(page).tap();
+    await send(page).tap();
     expect(await truck(page)).toMatchObject({ st: 'back', sector: -1 });
     await sector(page, BEACH).tap();
     await page.locator('#supply-close').tap();

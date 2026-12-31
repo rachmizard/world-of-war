@@ -34,6 +34,18 @@ const takes: Record<string, AudioBuffer[]> = {};
 const lastS: Record<string, number> = {};
 const loops = new Map<string, Loop>();
 const tanks = new Map<number, { x: number; z: number; mv: boolean; t: number; pitch: number }>();
+interface Propeller {
+  oscillators: OscillatorNode[];
+  gain: GainNode;
+  pan: StereoPannerNode;
+}
+interface Aircraft {
+  x: number;
+  z: number;
+  secondsUnheard: number;
+  propeller: Propeller | null;
+}
+const aircraft = new Map<number, Aircraft>();
 const burning = { x: 0, z: 0, v: 0 };
 
 // --- music: streamed by an <audio> element, because decoded tracks would take about 80 MB ---
@@ -131,6 +143,8 @@ const SYN: Record<string, [number, number, number, number]> = {
   mg: [0.16, 2600, 0.09, 0.085],
   rifle: [0.12, 3400, 0.12, 0.07],
   boom: [0.5, 900, 0.8, 0.08],
+  parachute: [0.2, 1500, 0.45, 0.3],
+  landing: [0.35, 420, 0.3, 0.3],
 };
 function noise(k: string, x: number, z: number) {
   const n = SYN[k.replace(/\d$/, '')];
@@ -216,6 +230,50 @@ const fallen = (x: number, z: number) => {
 const engine = (id: number, x: number, z: number, mv: boolean, pitch = 1) => {
   tanks.set(id, { x, z, mv, t: 0, pitch });
 };
+const fly = (id: number, x: number, z: number) => {
+  aircraft.set(id, { propeller: aircraft.get(id)?.propeller ?? null, x, z, secondsUnheard: 0 });
+};
+const PROPELLER_HERTZ = [71, 74.5, 142];
+const PROPELLER_FILTER_HERTZ = 520;
+const PROPELLER_VOLUME = 0.11;
+const SECONDS_TO_FADE = 0.3;
+const SECONDS_UNTIL_SILENT = 2;
+function startPropeller(context: AudioContext): Propeller {
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  const pan = context.createStereoPanner();
+  filter.type = 'lowpass';
+  filter.frequency.value = PROPELLER_FILTER_HERTZ;
+  gain.gain.value = 0;
+  filter.connect(gain).connect(pan).connect(out.sfx);
+  const oscillators = PROPELLER_HERTZ.map((hertz) => {
+    const oscillator = context.createOscillator();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.value = hertz;
+    oscillator.connect(filter);
+    oscillator.start();
+    return oscillator;
+  });
+  return { oscillators, gain, pan };
+}
+function stopPropeller({ oscillators, pan }: Propeller) {
+  oscillators.forEach((oscillator) => oscillator.stop());
+  pan.disconnect();
+}
+function mixAircraft(context: AudioContext, seconds: number) {
+  for (const [id, plane] of aircraft) {
+    plane.secondsUnheard += seconds;
+    plane.propeller ??= startPropeller(context);
+    const { gain, pan } = plane.propeller;
+    const { v, p } = hear(plane.x, plane.z);
+    const isGone = plane.secondsUnheard > SECONDS_TO_FADE;
+    gain.gain.setTargetAtTime(isGone ? 0 : PROPELLER_VOLUME * v, context.currentTime, 0.2);
+    pan.pan.setTargetAtTime(p, context.currentTime, 0.1);
+    if (plane.secondsUnheard < SECONDS_UNTIL_SILENT) continue;
+    stopPropeller(plane.propeller);
+    aircraft.delete(id);
+  }
+}
 const burn = (x: number, z: number, k: number) => {
   const v = k * hear(x, z).v;
   if (v > burning.v) Object.assign(burning, { x, z, v });
@@ -287,6 +345,7 @@ function mix(dt: number) {
       tanks.delete(id);
     }
   }
+  mixAircraft(ac, d);
   loop('fire', 'fire', out.amb, burning.v * 0.2, burning.x, burning.z);
   burning.v = 0;
   const metresTowardsSea = cam.z * UU.uTurn.value;
@@ -336,4 +395,4 @@ function tone(fs: number[], v = 0.08) {
   });
 }
 
-export { burn, burst, engine, explode, fallen, mix, play, rifle, tone, wake };
+export { burn, burst, engine, explode, fallen, fly, mix, play, rifle, tone, wake };

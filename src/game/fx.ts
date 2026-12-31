@@ -47,10 +47,11 @@ import {
 import type { Corpse, Role, Soldier } from './soldier.ts';
 import { build, drive, shove, smoulder, tracks, wreck } from './tank.ts';
 import type { Tank } from './tank.ts';
+import { aircraftAt, drawDrops, isUnderParachute, layParachute } from './drop.ts';
 import { drawSupply, follow, truckWrecks, wreckTruck } from './truck.ts';
 import { drawGarrisons, garrisonRubble, leaveRubble } from './garrison.ts';
 import { drawNests, takeCrew } from './nest.ts';
-import { burn, burst, engine, explode, fallen, play, rifle, tone } from './audio.ts';
+import { burn, burst, engine, explode, fallen, fly, play, rifle, tone } from './audio.ts';
 
 // --- effects ---
 const crewRole = (place: number, deployed: number): Role => {
@@ -449,7 +450,11 @@ function events() {
       buryCrew(e.s, e);
       announceLostNest(e.s, e);
     } else if (e.k === 'crate') {
-      if (!e.s)
+      if (e.isByAir) {
+        layParachute(e.s, e);
+        play('landing', e.x, e.z, 0.4);
+        announceLanding(e.s, e.i, e);
+      } else if (!e.s)
         say(
           `Peti tiba di ${sectorName(e.i)}. Bangun garnisun dengan infanteri.`,
           e,
@@ -457,6 +462,8 @@ function events() {
           'crate',
         );
       settleDust(e);
+    } else if (e.k === 'dropCalled') {
+      announceDrop(e.s, e.i, e);
     } else if (e.k === 'looted') {
       announceLoot(e.s, e.i, e);
     } else if (e.k === 'built') {
@@ -540,9 +547,26 @@ function announceLostNest(side: Side, at: Pos) {
   say(`Senapan mesin ${headquarters} hancur. ${rest}`, at, !side, 'nest');
   tone(side ? [392, 523, 659] : [330, 247, 196]);
 }
+function announceDrop(side: Side, sector: number, at: Pos) {
+  const seconds = C.drop.fallSeconds;
+  const name = sectorName(sector);
+  if (side) say(`Musuh memanggil droping ke ${name}`, at, false, 'drop');
+  else say(`Droping menuju ${name}. Peti mendarat ${seconds} detik lagi.`, at, false, 'drop');
+  tone(side ? [523, 392] : [440, 554, 659]);
+}
+function announceLanding(side: Side, sector: number, at: Pos) {
+  const name = sectorName(sector);
+  const { own } = app.G.sectors[sector];
+  if (own === 0) {
+    const whose = side ? 'Peti musuh' : 'Peti';
+    say(`${whose} mendarat di ${name}. Bangun garnisun dengan infanteri.`, at, false, 'crate');
+  } else if (!side)
+    say(`Peti mendarat di ${name}. Rebut sektornya supaya petinya milikmu.`, at, false, 'crate');
+}
 function announceLoot(side: Side, sector: number, at: Pos) {
   const name = sectorName(sector);
-  if (side) say(`Musuh menjarah petimu di ${name}`, at, true, 'crate');
+  const isMine = app.G.sectors[sector].own === 0;
+  if (side) say(`Musuh menjarah ${isMine ? 'petimu' : 'peti'} di ${name}`, at, isMine, 'crate');
   else say(`Kamu menjarah peti di ${name}: +${C.crate.lootSupplies} pasokan`, at, false, 'crate');
   tone(side ? [330, 247] : [523, 659, 784]);
 }
@@ -724,6 +748,17 @@ function moveTruck(truck: Truck, dt: number, betweenSteps: number) {
     );
   if (truck.hp < C.truck.hp * SMOKING_BELOW_HEALTH && Rn() < dt * 9)
     part(0, x, y + 1.9, z, 0.4, 2, 0, 1.6, 0.4, 1.9, '#3a3632', 0.7);
+}
+const openedParachutes = new Set<number>();
+function hearDrops() {
+  for (const drop of app.G.drops) {
+    const { x, z } = aircraftAt(drop, drop.landsIn);
+    fly(drop.id, x, z);
+    if (!isUnderParachute(drop) || openedParachutes.has(drop.id)) continue;
+    openedParachutes.add(drop.id);
+    play('parachute', drop.x, drop.z, 0.3);
+  }
+  if (!app.G.drops.length) openedParachutes.clear();
 }
 const NEST_FIRE_SECONDS = 26;
 const SMOKE_PUFFS_PER_SECOND = 9;
@@ -1005,6 +1040,7 @@ function world(dt: number, al: number, now: number) {
     fire(x, hAt(x, z) + 0.7, z, 1.2, clamp(0.8 - seconds / 32, 0.1, 0.8));
   if (app.mode !== 'menu') {
     for (const truck of app.G.trucks) moveTruck(truck, dt, al);
+    hearDrops();
     for (const nest of app.G.nests) {
       smokeOverNest(nest, dt);
       const secondsBurning = app.G.t - nest.hit;
@@ -1018,6 +1054,7 @@ function world(dt: number, al: number, now: number) {
         );
     }
   }
+  drawDrops(dt, al);
   drawSupply(dt);
   drawGarrisons(dt);
   drawNests(dt, now);

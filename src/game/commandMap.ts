@@ -30,12 +30,12 @@ const garrisonMarks = () =>
     return { id: `garrison${id}`, kind, own: s, x, z, isRally };
   });
 const crateMarks = () =>
-  app.G.crates
-    .map(({ id, sector, x, z }): MapMark => {
-      const { own } = app.G.sectors[sector];
-      return { id: `crate${id}`, kind: 'crate', own, x, z };
-    })
-    .filter(({ own }) => own >= 0);
+  app.G.crates.map(({ id, sector, x, z }): MapMark => {
+    const { own } = app.G.sectors[sector];
+    return { id: `crate${id}`, kind: 'crate', own, x, z };
+  });
+const dropMarks = () =>
+  app.G.drops.map(({ id, s, x, z }): MapMark => ({ id: `drop${id}`, kind: 'drop', own: s, x, z }));
 const nestMarks = () =>
   [0, 1]
     .flatMap((side) => Sim.nestsOf(app.G, side))
@@ -69,6 +69,7 @@ const commandMapView = (): CommandMapView => ({
     ...headquartersMarks(),
     ...garrisonMarks(),
     ...crateMarks(),
+    ...dropMarks(),
     ...nestMarks(),
     ...truckMarks(),
     ...squadMarks(),

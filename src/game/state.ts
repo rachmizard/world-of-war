@@ -1,5 +1,14 @@
 import { createStore } from 'zustand/vanilla';
-import type { BuildBlock, Diff, FrontMark, Kind, Match, Pos, TruckState } from '../sim.ts';
+import type {
+  BuildBlock,
+  Diff,
+  DropBlock,
+  FrontMark,
+  Kind,
+  Match,
+  Pos,
+  TruckState,
+} from '../sim.ts';
 import { FIRST_BATTLE_MODE, fixedTeam, isBattleMode } from './operations.ts';
 import type { BattleMode, Team } from './operations.ts';
 
@@ -49,7 +58,7 @@ interface Queued {
   left: number;
   prog: number;
 }
-type MessageIcon = Kind | 'truck' | 'crate' | 'garrison' | 'nest' | 'i-flag';
+type MessageIcon = Kind | 'truck' | 'crate' | 'drop' | 'garrison' | 'nest' | 'i-flag';
 interface Msg {
   id: number;
   t: string;
@@ -80,6 +89,10 @@ interface GarrisonView {
   isRaided: boolean;
   isRally: boolean;
 }
+interface DropView {
+  side: number;
+  secondsLeft: number;
+}
 interface SectorView {
   own: number;
   hasCrate: boolean;
@@ -87,6 +100,8 @@ interface SectorView {
   hasBuilder: boolean;
   garrison: GarrisonView | null;
   buildBlock: BuildBlock['why'] | null;
+  drop: DropView | null;
+  dropBlock: DropBlock | null;
   isCrateContested: boolean;
   touchesFront: boolean;
   isFrontLineNorth: boolean;
@@ -94,7 +109,15 @@ interface SectorView {
   strongpoints: StrongpointView[];
 }
 type MarkKind =
-  Kind | 'truck' | 'crate' | 'garrison' | 'garrison-locked' | 'nest' | 'i-house' | 'strongpoint';
+  | Kind
+  | 'truck'
+  | 'crate'
+  | 'drop'
+  | 'garrison'
+  | 'garrison-locked'
+  | 'nest'
+  | 'i-house'
+  | 'strongpoint';
 interface MapMark extends Pos {
   id: string;
   kind: MarkKind;
@@ -281,6 +304,7 @@ export type {
   CommandMapView,
   Danger,
   End,
+  DropView,
   GarrisonView,
   HudView,
   MapMark,

@@ -1,6 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Sim } from '../../src/sim.ts';
-import { FRAME, open, putCrate, putGarrison, putTruckOnTheRoad, run, snap } from './harness.ts';
+import {
+  FRAME,
+  open,
+  putCrate,
+  putDrop,
+  putGarrison,
+  putTruckOnTheRoad,
+  run,
+  runUndrawn,
+  snap,
+} from './harness.ts';
 
 const VERSION_WITHOUT_FRONT_HISTORY = 5;
 const VERSION_WITHOUT_TRUCKS = 6;
@@ -133,7 +143,7 @@ test('nests, garrisons, the rally point, a crate and a truck on the road survive
   await reloadToMenu(page);
   await page.keyboard.press('Enter');
   await expect(title(page)).toHaveText('Jeda');
-  expect((await snap(page)).G).toMatchObject({ v: 11, nests, garrisons, crates, trucks });
+  expect((await snap(page)).G).toMatchObject({ v: 12, nests, garrisons, crates, trucks });
   await button(page, /^Lanjut$/).click();
   await run(page, 4);
   const { G: after } = await snap(page);
@@ -142,6 +152,29 @@ test('nests, garrisons, the rally point, a crate and a truck on the road survive
   expect(Sim.nestsOf(after, 1)).toHaveLength(1);
   expect(after.garrisons).toHaveLength(1);
   expect(Sim.arrivalPoint(after, 0)?.sector).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('a supply drop in the air survives a reload and lands', async ({ page }) => {
+  const errors = await startMatch(page);
+  await page.click('#pause');
+  await run(page, 2);
+  const { G } = await snap(page);
+  putDrop(G, 0, 1, 6);
+  const { drops, ids, sd } = G;
+  await changeStoredMatch(page, { drops, ids, sd });
+  await reloadToMenu(page);
+  await page.keyboard.press('Enter');
+  await expect(title(page)).toHaveText('Jeda');
+  const { G: restored } = await snap(page);
+  expect(restored).toMatchObject({ v: 12, drops });
+  expect(restored.sd[0].dropReadyAt).toBe(sd[0].dropReadyAt);
+  await button(page, /^Lanjut$/).click();
+  await runUndrawn(page, 7, FRAME);
+  await run(page, 2);
+  const { G: after } = await snap(page);
+  expect(after.drops).toEqual([]);
+  expect(after.crates).toMatchObject([{ sector: 1 }]);
   expect(errors).toEqual([]);
 });
 

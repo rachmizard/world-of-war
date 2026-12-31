@@ -30,6 +30,7 @@ import {
 } from './scenery/inlandGround.ts';
 import { supplyModels } from './supplyModels.ts';
 import { nestModels } from './nestModels.ts';
+import { dropModels } from './dropModels.ts';
 import { DECK_HEIGHT, landingSite, shingleBankHeight, shore, shoreModel } from './scenery/shore.ts';
 
 // ===== WORLD: contoured terrain and models =====
@@ -1144,7 +1145,7 @@ const M: Record<string, (halfWidth: number, halfDepth: number) => Part[]> = {
 };
 const sceneryKit = { P, at, on, box, cyl, rock, prof, rbox, lathe, sack, hAt, rr };
 Object.assign(M, inlandModels(sceneryKit));
-const modelKit = { ...sceneryKit, star, cross };
+const modelKit = { ...sceneryKit, limb, star, cross };
 const SCATTER_SEED = {
   shore: 1000,
   inland: 2000,
@@ -1152,6 +1153,7 @@ const SCATTER_SEED = {
   army: 4000,
   supply: 5000,
   nests: 6000,
+  drops: 7000,
 };
 type SceneryKit = typeof sceneryKit;
 type ModelKit = typeof modelKit;
@@ -2381,6 +2383,7 @@ const kits = (t: Team) =>
   }));
 const supplyParts = supplyModels(modelKit);
 const nestParts = nestModels(modelKit);
+const dropParts = dropModels(modelKit);
 function withSeed<Model>(seed: number, build: () => Model) {
   const seedOfTheArmy = reseed(seed);
   const model = build();
@@ -2401,6 +2404,13 @@ const nestKits = (t: Team) =>
     teamsOf(t).map((team, side) => ({
       intact: merge(nestParts.intact(team, side), { ao: 0.7 }),
       ruined: merge(nestParts.ruined(team), { ao: 0.5 }),
+    })),
+  );
+const dropKits = (t: Team) =>
+  withSeed(SCATTER_SEED.drops, () =>
+    teamsOf(t).map((team, side) => ({
+      parachute: merge(dropParts.parachute(side)),
+      aircraft: merge(dropParts.aircraft(team, side)),
     })),
   );
 let worn = app.team;
@@ -2447,6 +2457,10 @@ const truckWheelI = inst(
 const NEST_KIT = nestKits(worn);
 const nestI = NEST_KIT.map(({ intact }) => inst(intact, VM, MOST_NESTS));
 const ruinedNestI = NEST_KIT.map(({ ruined }) => inst(ruined, VM, MOST_NESTS));
+const DROP_KIT = dropKits(worn);
+const MOST_PARACHUTES = 4;
+const parachuteI = DROP_KIT.map(({ parachute }) => inst(parachute, VS, MOST_PARACHUTES));
+const aircraftI = DROP_KIT.map(({ aircraft }) => inst(aircraft, VS, 1));
 const WRECK = uber({ mud: 1, rim: 0.02 });
 WRECK.color.setRGB(0.13, 0.11, 0.1);
 // Swap the models of both sides. Instanced meshes take the new geometry at once, tanks from their next build
@@ -2462,6 +2476,10 @@ function dress(t: Team) {
     swap(garrisonFlagI[side], flag);
     swap(truckI[side], truck);
     swap(crateI[side], crate);
+  });
+  dropKits(t).forEach(({ parachute, aircraft }, side) => {
+    swap(parachuteI[side], parachute);
+    swap(aircraftI[side], aircraft);
   });
   nestKits(t).forEach(({ intact, ruined }, side) => {
     swap(nestI[side], intact);
@@ -2588,6 +2606,8 @@ export {
   truckWheelI,
   nestI,
   ruinedNestI,
+  parachuteI,
+  aircraftI,
   teamsOf,
   trackPath,
   barG,

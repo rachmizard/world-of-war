@@ -2,6 +2,7 @@ import { Sim } from '../sim.ts';
 import type {
   CaptureBlock,
   Crate,
+  Drop,
   Garrison,
   Nest,
   Pos,
@@ -12,6 +13,7 @@ import type {
 } from '../sim.ts';
 import {
   C,
+  DROP_SHAPE,
   FREE,
   GARRISON_SHAPE,
   LOCKED_GARRISON_SHAPE,
@@ -50,6 +52,7 @@ const IC = {
   nest: new Path2D(
     'M2 3h4l2 2h7V3h7v2h-4v3h-4v4H9V8H5L3 6zM1 13.5h7v4H1zM9 13.5h6v4H9zM16 13.5h7v4h-7zM4 18.5h7.5v4H4zM12.5 18.5H20v4h-7.5z',
   ),
+  drop: new Path2D(DROP_SHAPE),
   garrison: new Path2D(GARRISON_SHAPE),
   lockedGarrison: new Path2D(LOCKED_GARRISON_SHAPE),
   tank: new Path2D('M7 6h7l1 2h8v2h-8v2h4l3 4-3 4H5l-3-4 3-4h1z'),
@@ -344,10 +347,11 @@ const isOnlyWrongKind = (place: Pos) => {
 const DRIVE_THEM_OFF = 'Diperebutkan. Usir musuh dulu';
 function enemyCrateLabel(crate: Crate) {
   if (crate.con) return DRIVE_THEM_OFF;
-  if (crate.looted > 0) return 'Menjarah';
+  if (crate.looted > 0) return looterOf(crate) ? 'Musuh menjarah' : 'Menjarah';
   if (crate.built > 0) return 'Musuh membangun';
   return isOnlyWrongKind(crate) ? 'Hanya infanteri yang bisa menjarah' : '';
 }
+const looterOf = (crate: Crate) => (Sim.workersAt(app.G, 0, crate).length ? 0 : 1);
 function crateLabel(crate: Crate) {
   const { looted, built, con } = crate;
   if (con) return DRIVE_THEM_OFF;
@@ -401,7 +405,7 @@ function drawWork(place: Pos, own: number, work: Work | null, label: string) {
   );
   if (isWatched) {
     ring(x, z, C.crate.reach);
-    g2.strokeStyle = SC[own];
+    g2.strokeStyle = own < 0 ? '#ffffff' : SC[own];
     g2.globalAlpha = 0.75;
     g2.lineWidth = 2;
     g2.stroke();
@@ -417,8 +421,9 @@ function drawWork(place: Pos, own: number, work: Work | null, label: string) {
   }
   if (label) drawLabelBeside(place, label);
 }
-function workOnCrate({ looted, built }: Crate, own: number): Work | null {
-  if (looted > 0) return { side: 1 - own, share: looted };
+function workOnCrate(crate: Crate, own: number): Work | null {
+  const { looted, built } = crate;
+  if (looted > 0) return { side: own < 0 ? looterOf(crate) : 1 - own, share: looted };
   return built > 0 ? { side: own, share: built } : null;
 }
 const LOCK_RING_DASH = [3, 7];
@@ -444,7 +449,7 @@ function drawBadge(
 ) {
   const [badgeX, badgeY] = scr(x, height, z);
   const isOnScreen = badgeX > 0 && badgeX < vw && badgeY > 0 && badgeY < vh;
-  if (own < 0 || !isOnScreen || !isMarkerFree(badgeX, badgeY)) return null;
+  if (!isOnScreen || !isMarkerFree(badgeX, badgeY)) return null;
   const at: [number, number] = [badgeX, badgeY];
   supplyBadges.set(id, at);
   const scale = SUPPLY_BADGE_PIXELS / MARKER_BOX;
@@ -453,7 +458,7 @@ function drawBadge(
   g2.scale(scale, scale);
   g2.lineWidth = 2.5;
   g2.strokeStyle = '#fff';
-  g2.fillStyle = SD[own];
+  g2.fillStyle = own < 0 ? FREE : SD[own];
   g2.fill(MK[mark(own)]);
   g2.stroke(MK[mark(own)]);
   g2.restore();
@@ -481,11 +486,27 @@ function drawHeadquartersBadge() {
   const label = isStandIn ? 'Regu baru tiba di sini' : RALLY_LABEL;
   txt(label, keep(x, label.length * 3.6), y + LABEL_BELOW_BADGE_PIXELS, '#fff');
 }
+const LANDING_RING_DASH = [6, 5];
+function drawLanding(drop: Drop) {
+  const { s, x, z, landsIn } = drop;
+  ring(x, z, C.crate.reach);
+  g2.setLineDash(LANDING_RING_DASH);
+  g2.lineWidth = 2.5;
+  g2.strokeStyle = SC[s];
+  g2.stroke();
+  g2.setLineDash([]);
+  ring(x, z, C.crate.reach * (landsIn / C.drop.fallSeconds));
+  g2.lineWidth = 2;
+  g2.stroke();
+  const whose = s ? 'Peti musuh' : 'Peti';
+  drawLabelBeside(drop, `${whose} mendarat ${Math.ceil(landsIn)} dtk`);
+}
 function drawSupplyBadges() {
   supplyBadges.clear();
   drawHeadquartersBadge();
   for (const crate of app.G.crates)
     drawBadge(crate.id, app.G.sectors[crate.sector].own, crate, CRATE_BADGE_METRES, 'crate');
+  for (const drop of app.G.drops) drawBadge(drop.id, drop.s, drop, CRATE_BADGE_METRES, 'drop');
   for (const garrison of app.G.garrisons) {
     const { id, s, isLocked, hp } = garrison;
     const picture = isLocked ? 'lockedGarrison' : 'garrison';
@@ -624,10 +645,10 @@ function overlay(now: number, dt: number) {
   });
   for (const crate of app.G.crates) {
     const { own } = app.G.sectors[crate.sector];
-    if (own < 0) continue;
     const label = own ? enemyCrateLabel(crate) : crateLabel(crate);
     drawWork(crate, own, workOnCrate(crate, own), label);
   }
+  for (const drop of app.G.drops) drawLanding(drop);
   for (const garrison of app.G.garrisons) drawGarrisonRings(garrison);
   // Shields mark cover only where they help: around a selected squad, where it is going, and near the mouse
   if (foot)

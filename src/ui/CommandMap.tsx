@@ -2,31 +2,26 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { FREE, MARK, SD, field, mark as shapeOf, sectorName } from '../game/core.ts';
 import { placeMarks } from '../game/commandMap.ts';
-import {
-  HOME_SECTOR,
-  chooseSector,
-  closeCommandMap,
-  lastAlert,
-  toggleRally,
-  toggleTruck,
-} from '../game/hud.ts';
+import { HOME_SECTOR, chooseSector, closeCommandMap, lastAlert, toggleRally } from '../game/hud.ts';
 import { ui } from '../game/state.ts';
-import type { CommandMapView, HudView, MapMark, SectorView, TruckView } from '../game/state.ts';
+import type { CommandMapView, HudView, MapMark, SectorView } from '../game/state.ts';
 import { Cap } from './Cap.tsx';
 import {
   Clock,
   News,
   OwnerMark,
   PRESS,
+  DropKey,
   SupplyKey,
   SupplyMarks,
+  TruckKey,
+  isCountingDown,
   describeHurt,
   describeSector,
   describeSupply,
   holderOf,
   nameOfHurt,
   noteOnRallying,
-  noteOnSending,
   pct,
   sentence,
 } from './hudKit.tsx';
@@ -44,7 +39,7 @@ const MINE = 0;
 const PLATE = { width: 32, height: 19 };
 const LARGE_BADGE = { width: 24, height: 24 };
 const SMALL_BADGE = { width: 17, height: 17 };
-const BADGE_KINDS = ['crate', 'garrison', 'garrison-locked', 'i-house'];
+const BADGE_KINDS = ['crate', 'drop', 'garrison', 'garrison-locked', 'i-house'];
 function sizeOf({ kind }: MapMark) {
   if (kind === 'strongpoint' || kind === 'nest') return SMALL_BADGE;
   return BADGE_KINDS.includes(kind) ? LARGE_BADGE : PLATE;
@@ -57,6 +52,7 @@ const NAMES: Record<MapMark['kind'], string> = {
   tank: 'tank',
   truck: 'truk',
   crate: 'peti',
+  drop: 'peti berparasut',
   garrison: 'garnisun terbuka',
   'garrison-locked': 'garnisun terkunci',
   nest: 'sarang senapan mesin',
@@ -310,11 +306,6 @@ function Paper({ h, map }: { h: HudView; map: CommandMapView }) {
   );
 }
 
-function describeDuty({ st, replacedIn }: TruckView) {
-  if (st === 'lost') return `Truk baru siap ${replacedIn} dtk, lalu ke sini`;
-  if (st === 'out') return 'Truk di jalan ke sini';
-  return st === 'back' ? 'Truk pulang dulu, lalu ke sini' : 'Truk segera berangkat';
-}
 function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarters: boolean) {
   const isMine = own === MINE;
   if (isMine && garrison) {
@@ -336,11 +327,11 @@ function Orders({ h }: { h: HudView }) {
   if (!sector)
     return (
       <p id="map-hint" className="self-center px-2 text-center text-[15px]/[1.3] text-balance">
-        {touch ? 'Ketuk' : 'Klik'} sektor untuk mengirim truk atau memasang titik kumpul.
+        {touch ? 'Ketuk' : 'Klik'} sektor untuk mengirim truk, memanggil Droping, atau memasang
+        titik kumpul.
       </p>
     );
   const isServed = truck.sector === index;
-  const isWaitingForCrate = isServed && !sector.garrison && !sector.hasCrate;
   const rally = rallyKeyOf(sector, index, h.arrivesAtHeadquarters);
   return (
     <>
@@ -348,29 +339,21 @@ function Orders({ h }: { h: HudView }) {
         <OwnerMark own={sector.own} number={index + 1} className="block size-7 flex-none" />
         <p
           className="min-w-0 flex-1 text-[14px]/[1.1] text-mute"
-          aria-live={truck.st === 'lost' ? 'off' : 'polite'}
+          aria-live={isCountingDown(sector, truck) ? 'off' : 'polite'}
         >
           <b className="block truncate text-[16px]/[1.15] font-bold text-ink">
             {sectorName(index)}
           </b>
-          {isWaitingForCrate ? describeDuty(truck) : describeSupply(sector, isServed)}
+          {describeSupply(sector, truck, isServed)}
         </p>
       </div>
       <div className="flex h-[50px] gap-1">
-        <SupplyKey
-          id="truck-send"
-          icon="truck"
-          name="Truk"
-          shortcut="T"
-          note={isServed ? 'Tarik' : noteOnSending(truck, sector.own, isServed)}
-          isOn={isServed}
-          isBlocked={sector.own !== MINE && !isServed}
-          go={() => toggleTruck(index)}
-        />
+        <TruckKey sector={sector} index={index} truck={truck} />
+        <DropKey sector={sector} index={index} />
         <SupplyKey
           id="rally"
-          icon="i-flag"
           name="Titik kumpul"
+          shortName="Kumpul"
           shortcut="K"
           {...rally}
           go={() => toggleRally(index)}

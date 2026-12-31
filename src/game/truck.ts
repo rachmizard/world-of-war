@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { Truck } from '../sim.ts';
+import type { Pos, Truck } from '../sim.ts';
 import { TAU, clamp, hyp, lerp, wrap } from './core.ts';
 import { app } from './state.ts';
 import type { Team } from './state.ts';
+import { cratesInTheAir } from './drop.ts';
 import { AXLES, BED, TRACK_HALF_WIDTH, WHEEL_RADIUS } from './supplyModels.ts';
 import {
   TRUCKS_AND_WRECKS,
@@ -54,6 +55,7 @@ const part = new T.Matrix4();
 const slope = new T.Vector3();
 const turned = new T.Quaternion();
 const drawn = { trucks: [0, 0], crates: [0, 0], wheels: 0 };
+const PLAIN_CRATE = 0;
 
 const isTruckVisible = (truck: Truck) => {
   if (app.mode === 'menu' || truck.st === 'lost') return false;
@@ -140,18 +142,22 @@ function addLoad(side: number) {
   place.updateMatrix();
   crateI[side].setMatrixAt(drawn.crates[side]++, part.multiplyMatrices(body, place.matrix));
 }
+function addCrate(side: number, id: number, { x, y, z }: Pos & { y: number }) {
+  place.position.set(x, y, z);
+  place.rotation.set(0, Math.sin(id) * 0.4 + 0.3, 0);
+  place.scale.setScalar(1.15);
+  place.updateMatrix();
+  crateI[side].setMatrixAt(drawn.crates[side]++, place.matrix);
+}
 function addCrates() {
   if (app.mode === 'menu') return;
   for (const { id, x, z, sector } of app.G.crates) {
     const { own } = app.G.sectors[sector];
     const y = foot(x, z);
-    if (own < 0 || !isInView(x, y, z, REACH_WITH_SHADOW_METRES)) continue;
-    place.position.set(x, y, z);
-    place.rotation.set(0, Math.sin(id) * 0.4 + 0.3, 0);
-    place.scale.setScalar(1.15);
-    place.updateMatrix();
-    crateI[own].setMatrixAt(drawn.crates[own]++, place.matrix);
+    if (isInView(x, y, z, REACH_WITH_SHADOW_METRES))
+      addCrate(own < 0 ? PLAIN_CRATE : own, id, { x, y, z });
   }
+  for (const crate of cratesInTheAir) addCrate(crate.side, crate.id, crate);
 }
 function wreckTruck(side: number, x: number, z: number, heading: number) {
   truckWrecks.push({ side, x, z, heading, seconds: 0 });

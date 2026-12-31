@@ -8,6 +8,7 @@ import {
   open,
   depotOf,
   putCrate,
+  putDrop,
   putGarrison,
   putTruckOnTheRoad,
   siegeOfHeadquarters,
@@ -67,6 +68,16 @@ const looting = () => {
   place(G, 0, 'mg', x - 9, z + 9);
   Sim.sendTruck(G, 0, 2);
   return { G, cam: { x, z: z + 4, h: 34 } };
+};
+const drops = () => {
+  const G = quietBluff();
+  putDrop(G, 0, 2, 5.2);
+  putDrop(G, 1, 3, 6.4);
+  const [x, z] = depotOf(G, 2, 0);
+  place(G, 0, 'inf', x - 6, z + 4);
+  place(G, 0, 'mg', x + 6, z + 6);
+  place(G, 1, 'inf', x + 2, z - 22);
+  return { G, cam: { x, z: z - 6, h: 34 } };
 };
 const raid = () => {
   const G = quietBluff();
@@ -245,6 +256,11 @@ for (const team of ['america', 'germany'] as const)
     await shot(page, `supply-truck-${team}`);
   });
 
+for (const team of ['america', 'germany'] as const)
+  test(`supply drop for ${team}`, async ({ page }) => {
+    await play(page, 'low', { ...drops(), team }, 6, ONLY3D);
+    await shot(page, `supply-drop-${team}`);
+  });
 for (const team of ['america', 'germany'] as const)
   test(`nests of the enemy headquarters for ${team}`, async ({ page }) => {
     await play(page, 'mid', { ...siege(), team }, 6, ONLY3D);
@@ -532,6 +548,12 @@ test.describe('phone', () => {
   test('a locked garrison beside the own nests', async ({ page }) => {
     await play(page, 'low', guardedHome());
     await shot(page, 'phone-guarded-home');
+  });
+  test('supply drop', async ({ page }) => {
+    await play(page, 'low', drops());
+    await page.tap('[data-sector="2"]');
+    await run(page, 2);
+    await shot(page, 'phone-supply-drop');
   });
   test('supply orders', async ({ page }) => {
     await play(page, 'low', delivery());

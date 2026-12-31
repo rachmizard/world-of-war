@@ -15,11 +15,13 @@ import {
   back,
   buildGarrison,
   buildNearestGarrison,
+  callDrop,
   closeCommandMap,
   hasSelection,
   hud,
   lastAlert,
   openCommandMap,
+  openNearestDrop,
   openNearestSupply,
   order,
   pickAll,
@@ -29,7 +31,6 @@ import {
   recallTruck,
   retreat,
   save,
-  sendTruck,
   stepSector,
   stop,
   toggleNearestRally,
@@ -356,11 +357,19 @@ function openShopByKey() {
 }
 function chooseSupplyByKey() {
   if (app.supplySector >= 0) {
-    sendTruck(app.supplySector);
+    toggleTruck(app.supplySector);
     return;
   }
   openNearestSupply();
   setTimeout(() => document.getElementById('truck-send')?.focus());
+}
+function callDropByKey() {
+  if (app.supplySector >= 0) {
+    callDrop(app.supplySector);
+    return;
+  }
+  openNearestDrop();
+  setTimeout(() => document.getElementById('drop-call')?.focus());
 }
 const isMapKey = (key: string) => Object.hasOwn(KEY_ON_COMMAND_MAP, key);
 function sendFromMap() {
@@ -375,6 +384,7 @@ const KEY_ON_COMMAND_MAP: Record<string, () => void> = {
   m: closeCommandMap,
   escape: closeCommandMap,
   t: sendFromMap,
+  p: callDropByKey,
   y: recallTruck,
   k: rallyFromMap,
   arrowup: () => stepSector(1),
@@ -392,6 +402,7 @@ function rallyByKey() {
 const KEY: Record<string, () => void> = {
   m: openCommandMap,
   t: chooseSupplyByKey,
+  p: callDropByKey,
   y: recallTruck,
   v: buildByKey,
   k: rallyByKey,

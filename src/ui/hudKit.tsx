@@ -1,5 +1,6 @@
 import { useStore } from 'zustand';
-import { FREE, MARK, SD, U, mark } from '../game/core.ts';
+import { C, FREE, MARK, SD, U, mark } from '../game/core.ts';
+import { callDrop, minutesAndSeconds, toggleTruck } from '../game/hud.ts';
 import { ui } from '../game/state.ts';
 import type {
   Danger,
@@ -46,15 +47,17 @@ function OwnerMark({ own, className, number }: OwnerMarkProps) {
     </svg>
   );
 }
+const CRATE_OF = ['ada petimu', 'ada peti musuh', 'ada peti tanpa pemilik'];
 function describeSector(sector: SectorView, name: string, isServed: boolean) {
-  const { own, touchesFront, opensIn, strongpoints, hasCrate, garrison, built } = sector;
+  const { own, touchesFront, opensIn, strongpoints, hasCrate, garrison, built, drop } = sector;
   const facts = [`${name}, ${holderOf(own)}`];
   if (garrison) {
     const state = garrison.isLocked ? 'terkunci' : 'terbuka';
     facts.push(`${own ? 'garnisun musuh' : 'garnisunmu'} ${state}`);
     if (garrison.isRally) facts.push(garrison.isLocked ? 'titik kumpul tertutup' : 'titik kumpul');
   }
-  if (hasCrate) facts.push(own ? 'ada peti musuh' : 'ada petimu');
+  if (hasCrate) facts.push(CRATE_OF[mark(own)]);
+  if (drop) facts.push(drop.side ? 'peti musuh sedang jatuh' : 'droping sedang jatuh');
   if (built > 0) facts.push(`garnisun ${percent(built)} jadi`);
   if (isServed) facts.push('tujuan truk');
   if (!touchesFront) return facts.join(', ');
@@ -92,8 +95,8 @@ interface SupplyMarksProps {
   isOnPaper?: boolean;
 }
 function SupplyMarks({ sector, isServed, isOnPaper }: SupplyMarksProps) {
-  const { hasCrate, built, garrison } = sector;
-  if (!hasCrate && !isServed && !garrison) return null;
+  const { hasCrate, built, garrison, drop } = sector;
+  if (!hasCrate && !isServed && !garrison && !drop) return null;
   const isBuilding = built > 0;
   return (
     <span className={`flex items-center gap-1 ${isOnPaper ? '' : 'drop-shadow-[0_0_1.5px_#000]'}`}>
@@ -101,6 +104,12 @@ function SupplyMarks({ sector, isServed, isOnPaper }: SupplyMarksProps) {
         <span className="flex items-center">
           {!garrison && <Icon k="i-prev" className="size-[11px] rotate-180" />}
           <Icon k="truck" className="size-[15px] desk:size-[18px]" />
+        </span>
+      )}
+      {drop && (
+        <span className="flex items-center gap-0.5" data-drop={drop.side ? 'enemy' : 'mine'}>
+          <OwnerMark own={drop.side} className="size-[12px] desk:size-[14px]" />
+          <Icon k="drop" className="size-[15px] desk:size-[18px]" />
         </span>
       )}
       {hasCrate && (
@@ -154,13 +163,21 @@ function describeCrate({ own, isCrateContested, built, hasBuilder }: SectorView)
   if (isCrateContested) return 'Peti diperebutkan. Usir musuh';
   if (built > 0)
     return `${own ? 'Garnisun musuh' : 'Garnisun'} ${percent(built)} jadi${hasBuilder ? '' : ', berhenti'}`;
+  if (own < 0) return 'Peti tanpa pemilik. Rebut sektornya';
   return own ? 'Peti musuh. Jarah dengan infanteri' : 'Peti siap jadi garnisun';
 }
-function describeSupply(sector: SectorView, isServed: boolean) {
-  const { own, hasCrate, garrison } = sector;
+function describeDuty({ st, replacedIn }: TruckView) {
+  if (st === 'lost') return `Truk baru siap ${replacedIn} dtk, lalu ke sini`;
+  if (st === 'out') return 'Truk di jalan ke sini';
+  return st === 'back' ? 'Truk pulang dulu, lalu ke sini' : 'Truk segera berangkat';
+}
+const isCountingDown = ({ drop }: SectorView, { st }: TruckView) => !!drop || st === 'lost';
+function describeSupply(sector: SectorView, truck: TruckView, isServed: boolean) {
+  const { own, hasCrate, garrison, drop } = sector;
+  if (drop) return `${drop.side ? 'Peti musuh' : 'Droping'} tiba ${drop.secondsLeft} dtk`;
   if (garrison) return describeGarrison(garrison, own);
   if (hasCrate) return describeCrate(sector);
-  if (own === 0) return isServed ? 'Truk melayani sektor ini' : 'Belum ada peti';
+  if (own === 0) return isServed ? describeDuty(truck) : 'Belum ada peti';
   return own ? 'Milik musuh' : 'Belum dikuasai';
 }
 function noteOnRallying({ isLocked, isRally }: GarrisonView) {
@@ -168,11 +185,26 @@ function noteOnRallying({ isLocked, isRally }: GarrisonView) {
   return isRally ? 'Dipakai' : 'Pasang';
 }
 function noteOnSending({ st, sector, replacedIn }: TruckView, own: number, isServed: boolean) {
+  if (isServed) return 'Tarik';
   if (own !== 0) return 'Rebut dulu';
   if (st === 'lost') return `Siap ${replacedIn} dtk`;
-  if (!isServed) return sector < 0 ? 'Kirim' : 'Alihkan';
-  if (st === 'out') return 'Di jalan';
-  return st === 'back' ? 'Pulang' : 'Menunggu';
+  return sector < 0 ? 'Kirim' : 'Alihkan';
+}
+function noteOnDrop({ drop, dropBlock }: SectorView) {
+  if (drop && !drop.side) return `Tiba ${drop.secondsLeft} dtk`;
+  if (!dropBlock) return `Biaya ${C.drop.cost}`;
+  switch (dropBlock.why) {
+    case 'coolingDown':
+      return `Siap ${minutesAndSeconds(dropBlock.secondsLeft)}`;
+    case 'tooExpensive':
+      return `Kurang ${Math.ceil(dropBlock.missing)}`;
+    case 'alreadySupplied':
+      return 'Sudah ada';
+    case 'fallen':
+      return 'Sudah jatuh';
+    default:
+      return 'Terlalu jauh';
+  }
 }
 interface SupplyKey {
   id: string;
@@ -194,24 +226,57 @@ function SupplyKey({ id, icon, name, shortName, note, shortcut, isOn, isBlocked,
       aria-disabled={isBlocked || undefined}
       aria-keyshortcuts={shortcut}
       onClick={go}
-      className={`grid min-w-0 flex-1 content-center justify-items-center gap-y-px px-0.5 py-0 text-[14.5px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink ${
+      className={`@container grid min-w-0 flex-1 content-center justify-items-center gap-y-px px-0.5 py-0 text-[14.5px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink ${
         PRESS
       }${OFF}`}
     >
       <span className="flex items-center gap-1">
-        {icon && <Icon k={icon} className="size-[18px] max-[340px]:hidden" />}
+        {icon && <Icon k={icon} className="size-[18px] @max-[76px]:hidden" />}
         {shortName ? (
           <>
-            <span className="whitespace-nowrap max-[374px]:hidden">{name}</span>
-            <span className="hidden max-[374px]:inline">{shortName}</span>
+            <span className="whitespace-nowrap @max-[86px]:hidden">{name}</span>
+            <span className="hidden @max-[86px]:inline">{shortName}</span>
           </>
         ) : (
           name
         )}
-        <Cap k={shortcut} className="short:hidden max-[480px]:hidden" />
+        <Cap k={shortcut} className="@max-[106px]:hidden" />
       </span>
       <small className="text-[12.5px]/[1.1] font-medium whitespace-nowrap">{note}</small>
     </button>
+  );
+}
+interface CallKey {
+  sector: SectorView;
+  index: number;
+}
+function TruckKey({ sector, index, truck }: CallKey & { truck: TruckView }) {
+  const isServed = truck.sector === index;
+  return (
+    <SupplyKey
+      id="truck-send"
+      icon="truck"
+      name="Truk"
+      shortcut="T"
+      note={noteOnSending(truck, sector.own, isServed)}
+      isOn={isServed}
+      isBlocked={sector.own !== 0 && !isServed}
+      go={() => toggleTruck(index)}
+    />
+  );
+}
+function DropKey({ sector, index }: CallKey) {
+  return (
+    <SupplyKey
+      id="drop-call"
+      icon="drop"
+      name="Droping"
+      shortcut="P"
+      note={noteOnDrop(sector)}
+      isOn={sector.drop?.side === 0}
+      isBlocked={!!sector.dropBlock}
+      go={() => callDrop(index)}
+    />
   );
 }
 function Clock({ h, id }: { h: HudView; id: string }) {
@@ -255,6 +320,8 @@ export {
   describeSector,
   describeSupply,
   noteOnRallying,
-  noteOnSending,
+  isCountingDown,
   SupplyKey,
+  TruckKey,
+  DropKey,
 };
