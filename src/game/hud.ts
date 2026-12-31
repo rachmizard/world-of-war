@@ -137,6 +137,18 @@ function warnOfContestedCrates() {
   for (const crate of app.G.crates.filter(isInMySector))
     if (crate.con && crate.built > 0) warnOfContest(crate, 'Musuh menghentikan pembangunan');
 }
+const SECONDS_BETWEEN_SIGHTINGS = 60;
+let sightedTruckAt = -Infinity;
+function reportEnemyTruck() {
+  const { t, trucks } = app.G;
+  const [, truck] = trucks;
+  if (sightedTruckAt > t) sightedTruckAt = -Infinity;
+  const isSeenWithCrate = truck.st === 'out' && truck.vis;
+  if (!isSeenWithCrate || t - sightedTruckAt < SECONDS_BETWEEN_SIGHTINGS) return;
+  sightedTruckAt = t;
+  say('Truk musuh terlihat. Hancurkan sebelum garnisunnya berdiri', truck, false, 'truck');
+  tone([523, 392], 0.04);
+}
 let warnedOfNestsAt = -Infinity;
 function warnOfAttackOnHeadquarters() {
   const { t } = app.G;
@@ -222,6 +234,7 @@ function hud() {
     warnOfAttackOnHeadquarters();
     warnOfRaids();
     warnOfContestedCrates();
+    reportEnemyTruck();
     if (isEnding) warnOfEnding();
   }
   const buyable = KS.map((k) => {

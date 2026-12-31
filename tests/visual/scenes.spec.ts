@@ -31,7 +31,7 @@ const boom = (G: Match) => {
   return G;
 };
 const SCENE = {
-  firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },
+  firefight: { G: state(424242, 18), cam: { x: 0, z: 3, h: 30 } },
   tank: { G: state(101, 297), cam: { x: 0, z: 5, h: 34 } },
   explosion: { G: boom(state(101, 297)), cam: { x: 1, z: 7, h: 26 } },
   beach: { G: state(101, 297), cam: { x: 4, z: 84, h: 24 } },
@@ -40,7 +40,9 @@ const SCENE = {
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const quietBluff = () => {
   const G = state(75, 40);
-  G.units = [];
+  const { trucks } = Sim.newGame(75, 'normal', 0);
+  Object.assign(G, { units: [], crates: [], garrisons: [], trucks });
+  G.sd.forEach((side) => Object.assign(side, { rally: 0 }));
   takeBluff(G);
   return G;
 };
@@ -65,6 +67,15 @@ const looting = () => {
   place(G, 0, 'mg', x - 9, z + 9);
   Sim.sendTruck(G, 0, 2);
   return { G, cam: { x, z: z + 4, h: 34 } };
+};
+const raid = () => {
+  const G = quietBluff();
+  const [x, z] = depotOf(G, 1, 0);
+  putGarrison(G, 1, { isLocked: true, razed: 0.4 });
+  putGarrison(G, 3);
+  place(G, 1, 'inf', x + 1.5, z - 1);
+  place(G, 0, 'inf', x - 12, z + 9);
+  return { G, cam: { x, z, h: 34 } };
 };
 const garrisons = () => {
   const G = quietBluff();
@@ -124,7 +135,7 @@ const guardedHome = () => {
   place(G, 1, 'mg', x, z - 13);
   return { G, cam: { x: 0, z: 68, h: 44 } };
 };
-const WON: Scene = { G: state(501, 492.3), cam: { x: 0, z: -60, h: 40 } };
+const WON: Scene = { G: state(501, 470.1), cam: { x: 0, z: -60, h: 40 } };
 const [MINE, ENEMY, NOBODY] = [0, 1, -1];
 const timeUp = (front: FrontMark[]): Scene => {
   const G = state(424242, 16);
@@ -336,7 +347,7 @@ test.describe('UI', () => {
     await expect(page.locator('#mt')).toHaveText('Menang');
     await expect(page.locator('#ms')).toHaveText('Kamu menguasai kelima sektor.');
     await expect(page.locator('#turn')).toHaveText(
-      'Kamu unggul terus sejak merebut Tebing di 4:10.',
+      'Kamu unggul terus sejak merebut Tebing di 0:48.',
     );
     await shot(page, 'ui-win');
   });
@@ -434,6 +445,10 @@ for (const [held, viewport] of [
       await page.tap('[data-sector="1"]');
       await run(page, 2);
       await shot(page, `rally-${held}`);
+    });
+    test(`raid of the enemy ${held}`, async ({ page }) => {
+      await play(page, 'low', raid());
+      await shot(page, `raid-${held}`);
     });
     test(`rally point at headquarters ${held}`, async ({ page }) => {
       const G = quietBluff();

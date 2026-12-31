@@ -12,9 +12,7 @@ interface Row {
   player: Bot | null;
   timesMatches?: number;
   isEven?: boolean;
-  trucksOf?: Side[];
-  buildersOf?: Side[];
-  ralliesOf?: Side[];
+  withoutTruck?: Side[];
 }
 const novice = { think: 4, skill: 0.2 };
 const average = { think: 2, skill: 0.6 };
@@ -41,78 +39,37 @@ const ROWS: Row[] = [
     isEven: true,
   },
   {
-    name: 'same bot, my truck',
+    name: 'same bot, only I supply',
     diff: 'normal',
     player: average,
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
-    trucksOf: [0],
+    withoutTruck: [1],
   },
   {
-    name: 'same bot, both trucks',
+    name: 'same bot, only it supplies',
     diff: 'normal',
     player: average,
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
-    trucksOf: [0, 1],
+    withoutTruck: [0],
   },
   {
-    name: 'same bot, both build',
+    name: 'same bot, no supply',
     diff: 'normal',
     player: average,
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
-    trucksOf: [0, 1],
-    buildersOf: [0, 1],
-  },
-  {
-    name: 'same bot, both rally',
-    diff: 'normal',
-    player: average,
-    timesMatches: MATCHES_FOR_A_TARGET,
-    isEven: true,
-    trucksOf: [0, 1],
-    buildersOf: [0, 1],
-    ralliesOf: [0, 1],
-  },
-  {
-    name: 'same bot, only I rally',
-    diff: 'normal',
-    player: average,
-    timesMatches: MATCHES_FOR_A_TARGET,
-    isEven: true,
-    trucksOf: [0],
-    buildersOf: [0],
-    ralliesOf: [0],
+    withoutTruck: [0, 1],
   },
 ];
-function sendTruckToTheFront(G: Match, side: Side) {
-  const owners = G.sectors.map(({ own }) => own);
-  const front = side ? owners.indexOf(side) : owners.lastIndexOf(side);
-  if (front >= 0) Sim.sendTruck(G, side, front);
+function takeTruckAway(G: Match, side: Side) {
+  Object.assign(G.trucks[side], { st: 'lost', hp: 0, replacedIn: Infinity });
 }
 
-const STEPS_BETWEEN_BUILD_ORDERS = 20;
-const SECONDS_LEFT_TO_BUILD = 14;
-function sendBuilder(G: Match, side: Side) {
-  const crate = G.crates.find(({ sector }) => !Sim.buildBlock(G, side, sector));
-  if (!crate) return;
-  const [builder] = G.units
-    .filter((u) => u.s === side && u.k === 'inf' && u.st !== 'retreat')
-    .sort((a, b) => Sim.D(a, crate) - Sim.D(b, crate));
-  if (!builder || Sim.D(builder, crate) < C.crate.reach) return;
-  if (Sim.workOn(G, builder, crate)) builder.think = G.t + SECONDS_LEFT_TO_BUILD;
-}
-
-function rallyAtTheFront(G: Match, side: Side) {
-  const sectors = G.sectors.map((_, i) => i);
-  const fromTheFront = side ? sectors : sectors.toReversed();
-  const nearest = fromTheFront.find((sector) => !Sim.rallyBlock(G, side, sector));
-  if (nearest !== undefined) Sim.setRally(G, side, nearest);
-}
-
-function play(seed: number, { diff, player, trucksOf = [], buildersOf = [], ralliesOf = [] }: Row) {
+function play(seed: number, { diff, player, withoutTruck = [] }: Row) {
   const G = Sim.newGame(seed, diff, 0);
+  for (const side of withoutTruck) takeTruckAway(G, side);
   const { halfWidth, halfDepth } = Sim.field(G.map);
   let prone = 0;
   let broken = 0;
@@ -129,10 +86,6 @@ function play(seed: number, { diff, player, trucksOf = [], buildersOf = [], rall
   while (!G.over) {
     const ownersBefore = G.sectors.map(({ own }) => own);
     if (player) Sim.ai(G, 0, player);
-    for (const side of trucksOf) sendTruckToTheFront(G, side);
-    if (steps % STEPS_BETWEEN_BUILD_ORDERS === 0)
-      for (const side of buildersOf) sendBuilder(G, side);
-    for (const side of ralliesOf) rallyAtTheFront(G, side);
     Sim.step(G);
     for (const event of G.ev) {
       if (event.k === 'crate') crates[event.s]++;
@@ -198,7 +151,7 @@ function report(name: string, matches: Result[]) {
     [0, 1].map((side) => mean((match) => value(match)[side]).toFixed(1)).join('/');
   const minutes = matches.map((match) => match.minutes).sort((a, b) => a - b);
   console.log(
-    name.padEnd(23),
+    name.padEnd(26),
     'matches',
     String(count).padStart(3),
     'wins',
