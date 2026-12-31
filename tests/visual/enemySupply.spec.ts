@@ -69,7 +69,7 @@ for (const [held, viewport] of [
       letTheEnemyAct(G);
       await start(page, G, x, z);
       await passUntil(page, 30, ({ garrisons }) => garrisons.length > 0);
-      expect(await visibleText(page)).toContain('Musuh membangun garnisun di Vierville');
+      expect(await visibleText(page)).toContain('Musuh membangun garnisun di Desa Vierville');
       await expect(sector(page, VILLAGE)).toHaveAttribute('aria-label', /garnisun musuh terbuka/);
       await runUndrawn(page, SECONDS_TO_REACT, FRAME);
       expect((await snap(page)).G.sd[1].rally).toBeGreaterThan(0);
