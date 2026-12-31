@@ -21,6 +21,7 @@ export interface Road {
   bends: RoadBend[];
 }
 export interface BattleMap {
+  attackingTeam: 'america' | 'germany';
   width: number;
   depth: number;
   headquarters: [south: Pos, north: Pos];
@@ -170,6 +171,7 @@ const southernNests: Pos[] = [
 ];
 
 const omaha: BattleMap = {
+  attackingTeam: 'america',
   width: 60,
   depth: 180,
   headquarters: [

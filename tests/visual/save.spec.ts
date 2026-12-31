@@ -7,6 +7,7 @@ const VERSION_WITHOUT_TRUCKS = 6;
 const VERSION_WITHOUT_GARRISONS = 7;
 const VERSION_WITHOUT_NESTS = 8;
 const VERSION_WITHOUT_RALLY_POINT = 9;
+const VERSION_WITHOUT_ATTACKER = 10;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
@@ -132,7 +133,7 @@ test('nests, garrisons, the rally point, a crate and a truck on the road survive
   await reloadToMenu(page);
   await page.keyboard.press('Enter');
   await expect(title(page)).toHaveText('Jeda');
-  expect((await snap(page)).G).toMatchObject({ v: 10, nests, garrisons, crates, trucks });
+  expect((await snap(page)).G).toMatchObject({ v: 11, nests, garrisons, crates, trucks });
   await button(page, /^Lanjut$/).click();
   await run(page, 4);
   const { G: after } = await snap(page);
@@ -193,6 +194,7 @@ for (const v of [
   VERSION_WITHOUT_GARRISONS,
   VERSION_WITHOUT_NESTS,
   VERSION_WITHOUT_RALLY_POINT,
+  VERSION_WITHOUT_ATTACKER,
 ])
   test(`a save from version ${v} is dropped with a message`, async ({ page }) => {
     const errors = await startMatch(page);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { C } from '../../game/core.ts';
 import { begin, demo } from '../../game/menu.ts';
+import { BATTLE_MODES } from '../../game/operations.ts';
 import type { End, Outcome } from '../../game/state.ts';
 import { FrontChart } from './FrontChart.tsx';
 import { clock, MenuItem, MenuList } from './kit.tsx';
@@ -9,9 +10,21 @@ import { HEADING } from './Pause.tsx';
 const EARLY_TAP_MS = 1000;
 const TITLE: Record<Outcome, string> = { win: 'Menang', loss: 'Kalah', draw: 'Seri' };
 
-function reasonFor({ outcome, timeUp, held: [mine, enemy] }: End) {
+function reasonForOffensive({ outcome, held: [mine, enemy], secondsLeft }: End) {
+  if (outcome === 'win')
+    return `Kamu merebut kelima sektor dengan sisa waktu ${clock(secondsLeft)}.`;
+  return `Waktu habis. Kamu merebut ${mine} dari ${mine + enemy} sektor.`;
+}
+function reasonFor(end: End) {
+  const {
+    outcome,
+    battleMode,
+    secondsLeft,
+    held: [mine, enemy],
+  } = end;
+  if (battleMode === 'offensive') return reasonForOffensive(end);
   if (outcome === 'draw') return `Waktu habis. Kamu dan musuh sama-sama memegang ${mine} sektor.`;
-  if (timeUp) return `Waktu habis. Kamu memegang ${mine} sektor, musuh ${enemy}.`;
+  if (!secondsLeft) return `Waktu habis. Kamu memegang ${mine} sektor, musuh ${enemy}.`;
   return outcome === 'win' ? 'Kamu menguasai kelima sektor.' : 'Musuh menguasai kelima sektor.';
 }
 
@@ -39,7 +52,11 @@ function Result({ end }: { end: End }) {
         </p>
       </div>
       <div className="relative my-3 w-full max-w-[400px] animate-deal bg-paper px-4 py-2.5 text-print shadow-[0_18px_36px_-6px_#000a] short:col-start-2 short:row-span-2 short:row-start-1 short:my-0 short:py-1 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:my-0">
-        <FrontChart front={end.front} endsAt={end.t} />
+        <FrontChart
+          front={end.front}
+          endsAt={end.t}
+          attacker={BATTLE_MODES[end.battleMode].attacker}
+        />
         <dl className="mt-2 grid">
           <div className="hidden justify-between gap-4 border-t border-dashed border-print/35 py-0.5 text-[15px] text-pale row:flex short:hidden">
             <dt>Tingkat {C.diff[end.diff].n}</dt>

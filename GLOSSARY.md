@@ -102,6 +102,10 @@ _Avoid_: Attack (an order), Assault
 The same battle as Offensive, with the player on the holding side.
 _Avoid_: Survival, waves, horde
 
+**Breakthrough**:
+The rules that Offensive and Defence share: one side attacks, and the other holds every sector at the start.
+_Avoid_: Assault, attack (an order)
+
 **Title**:
 The first screen, showing the logo while loading starts.
 _Avoid_: Intro, intro screen, landing
@@ -135,7 +139,7 @@ The screen after a match: win, loss or draw, the reason, and the front line over
 _Avoid_: Score screen, summary
 
 **Turning point**:
-The last moment the winner took the lead in sectors and kept it to the end. A draw has none.
+The last moment the winner took the lead in sectors and kept it to the end. A draw has none. In a failed attack, the moment the last sector fell.
 _Avoid_: Climax, comeback
 
 ### Sound
