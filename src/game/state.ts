@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import type { BuildBlock, Diff, FrontMark, Kind, Match, Pos, TruckState } from '../sim.ts';
-import { FIRST_BATTLE_MODE, isBattleMode } from './operations.ts';
-import type { BattleMode } from './operations.ts';
+import { FIRST_BATTLE_MODE, fixedTeam, isBattleMode } from './operations.ts';
+import type { BattleMode, Team } from './operations.ts';
 
 const store = {
   get<V>(k: string): V | null {
@@ -29,7 +29,6 @@ type Mode = 'menu' | 'play' | 'pause' | 'over';
 type Screen =
   'title' | 'root' | 'operation' | 'setup' | 'settings' | 'manual' | 'credits' | 'leave';
 type Tier = 'low' | 'mid' | 'high';
-type Team = 'america' | 'germany'; // the army the player fights as: looks only, never rules
 type Aim = '' | 'gren' | 'go'; // the next click throws a grenade, or gives an attack-move
 type Txt = string | [mouse: string, touch: string]; // instructions differ: a mouse clicks, a finger taps
 
@@ -89,7 +88,6 @@ interface SectorView {
   garrison: GarrisonView | null;
   buildBlock: BuildBlock['why'] | null;
   isCrateContested: boolean;
-  takeFirst: number;
   touchesFront: boolean;
   isFrontLineNorth: boolean;
   opensIn: number;
@@ -118,8 +116,9 @@ interface HudView {
 }
 type Outcome = 'win' | 'loss' | 'draw';
 interface End {
+  battleMode: BattleMode;
   outcome: Outcome;
-  timeUp: boolean;
+  secondsLeft: number;
   held: [mine: number, enemy: number];
   diff: Diff;
   t: number;
@@ -160,12 +159,14 @@ const startDiff = (): Diff => {
   return savedDiff || 'easy';
 };
 const savedBattleMode = store.get('battleMode');
+const startMode = isBattleMode(savedBattleMode) ? savedBattleMode : FIRST_BATTLE_MODE;
+const chosenTeam = (): Team => (store.get('team') === 'germany' ? 'germany' : 'america');
 const savedLevel = (k: string) => Number(store.get<number | boolean>(k) ?? 1);
 const ui = createStore<Ui>(() => ({
   mode: 'menu',
   screen: 'title',
-  battleMode: isBattleMode(savedBattleMode) ? savedBattleMode : FIRST_BATTLE_MODE,
-  team: store.get('team') === 'germany' ? 'germany' : 'america',
+  battleMode: startMode,
+  team: fixedTeam(startMode) ?? chosenTeam(),
   guided: store.get('guided') ?? true,
   edgeScroll: store.get('edgeScroll') ?? true,
   cameraSpeed: store.get('cameraSpeed') ?? 1,
@@ -253,7 +254,7 @@ for (const k of LIVE)
     set: (v) => ui.setState({ [k]: v }),
   });
 
-export { app, store, ui };
+export { app, chosenTeam, store, ui };
 export type {
   Card,
   Danger,

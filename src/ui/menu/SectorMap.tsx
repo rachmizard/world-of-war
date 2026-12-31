@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
+import { useStore } from 'zustand';
 import { FREE, MARK, SD, field, mark } from '../../game/core.ts';
 import { sandEdge } from '../../game/materials.ts';
+import { BATTLE_MODES } from '../../game/operations.ts';
+import type { BattleMode } from '../../game/operations.ts';
+import { ui } from '../../game/state.ts';
 import type { Team } from '../../game/state.ts';
 import type { Road } from '../../maps.ts';
 import { Sim } from '../../sim.ts';
+import type { Point } from '../../sim.ts';
 
 const { width, depth, halfWidth, halfDepth } = field;
 const [mine, enemy] = field.headquarters;
@@ -12,7 +17,17 @@ const SEA_DEPTH = 4.5;
 const WAVES = [1.3, 2.9];
 
 const outline = ({ from, bends }: Road) => `M${from}${bends.map((bend) => `Q${bend}`).join('')}`;
-const START = Sim.newGame(1, 'normal', true, field.id);
+const startOf = (mode: BattleMode) =>
+  Sim.newGame(1, 'normal', true, field.id, BATTLE_MODES[mode].attacker).pt;
+const START: Record<BattleMode, Point[]> = {
+  territory: startOf('territory'),
+  offensive: startOf('offensive'),
+};
+const WHO_HOLDS_WHAT: Record<BattleMode, string> = {
+  territory:
+    'Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai.',
+  offensive: 'Kamu mendarat di bawah. Musuh memegang kelima sektor, dan markasnya di atas.',
+};
 const borders = field.sectors.slice(1).map(({ south }) => south);
 
 function Label({ x, y, children }: { x: number; y: number; children: string }) {
@@ -58,12 +73,13 @@ interface MapDrawingProps {
   children?: ReactNode;
 }
 function MapDrawing({ team, className, children }: MapDrawingProps) {
+  const battleMode = useStore(ui, (state) => state.battleMode);
   return (
     <svg
       viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
       className={className}
       role="img"
-      aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai."
+      aria-label={`Peta medan. ${WHO_HOLDS_WHAT[battleMode]}`}
     >
       <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
       <g
@@ -106,7 +122,7 @@ function MapDrawing({ team, className, children }: MapDrawingProps) {
         />
       ))}
       {field.strongpoints.map(({ x, z }, i) => {
-        const { own } = START.pt[i];
+        const { own } = START[battleMode][i];
         return (
           <path
             key={`${x},${z}`}

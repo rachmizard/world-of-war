@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CFG, Sim, type Kind, type Match } from '../../src/sim.ts';
+import { CFG, Sim, type Bot, type Diff, type Kind, type Match, type Side } from '../../src/sim.ts';
 import { nextGoal } from '../../src/game/goal.ts';
 
 const MINE = 0;
@@ -120,6 +120,27 @@ test('without a tank or grenades the goal is to buy them, or to take what is pos
   assert.equal(goalOf(match), 'Rebut 2 titik di Jalan pedalaman.');
 });
 
+const landing = () => Sim.newGame(5, 'normal', true, 'omaha', MINE);
+test('an attack starts at the beach, and never asks to hold the front until the end', () => {
+  const match = landing();
+  assert.equal(goalOf(match), 'Rebut 2 titik di Pantai.');
+  match.left = 100;
+  assert.equal(goalOf(match), 'Rebut 2 titik di Pantai sebelum waktu habis.');
+  for (const sector of [0, SEA_WALL, BLUFF]) give(match, sector, MINE);
+  assert.equal(goalOf(match), 'Rebut 2 titik di Desa Vierville sebelum waktu habis.');
+  match.left = CFG.capTime - 1;
+  assert.equal(goalOf(match), 'Waktu tidak cukup lagi untuk merebut Desa Vierville.');
+});
+
+test('a strongpoint won in the attack must be held until its sector falls', () => {
+  const match = landing();
+  const [first] = pointsOf(0);
+  match.pt[first] = { own: MINE, by: ENEMY, p: 0.2 };
+  assert.equal(goalOf(match), 'Pertahankan titik di Pantai.');
+  match.pt[first] = { own: ENEMY, by: -1, p: 0 };
+  assert.equal(goalOf(match), 'Rebut 2 titik di Pantai.');
+});
+
 const canCaptureNow = ({ units }: Match) =>
   units.some(({ s, k, st }) => s === MINE && k !== 'tank' && st !== 'retreat');
 const canBreakNests = ({ units }: Match) =>
@@ -145,14 +166,21 @@ const isPossible = (match: Match, goal: string) => {
 const STEPS_PER_SECOND = Math.round(1 / CFG.dt);
 const SKILLED = { bot: { think: 1.3, skill: 0.9 }, diff: 'hard' } as const;
 const NOVICE = { bot: { think: 4, skill: 0.2 }, diff: 'normal' } as const;
-const MATCHES = [
+const MATCHES: {
+  seed: number;
+  bot: Bot;
+  diff: Diff;
+  attacker?: Side;
+}[] = [
   ...[11, 12, 13, 14].map((seed) => ({ seed, ...SKILLED })),
   ...[12, 14].map((seed) => ({ seed, ...NOVICE })),
+  ...[11, 12].map((seed) => ({ seed, ...SKILLED, attacker: MINE })),
+  ...[12, 14].map((seed) => ({ seed, ...NOVICE, attacker: MINE })),
 ];
 test('over whole matches the goal always names something possible', () => {
   const seen = new Set<string>();
-  for (const { seed, bot, diff } of MATCHES) {
-    const match = Sim.newGame(seed, diff, false);
+  for (const { seed, bot, diff, attacker } of MATCHES) {
+    const match = Sim.newGame(seed, diff, false, 'omaha', attacker);
     for (let step = 0; !match.over; step++) {
       Sim.ai(match, MINE, bot);
       Sim.step(match);

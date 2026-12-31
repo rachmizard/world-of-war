@@ -115,14 +115,9 @@ export interface Garrison extends Pos {
 export type Mover = Unit | Truck;
 export type Watcher = Mover | Nest;
 export type Target = Watcher | Garrison;
-export interface TruckBlock {
-  why: 'notOurs';
-  takeFirst: number;
-}
-export type BuildBlock =
-  { why: 'notOurs'; takeFirst: number } | { why: 'alreadyBuilt' } | { why: 'noCrate' };
-export type RallyBlock =
-  { why: 'notOurs'; takeFirst: number } | { why: 'noGarrison' } | { why: 'locked' };
+export type TruckBlock = { why: 'notOurs'; takeFirst: number } | { why: 'fallen' };
+export type BuildBlock = TruckBlock | { why: 'alreadyBuilt' } | { why: 'noCrate' };
+export type RallyBlock = TruckBlock | { why: 'noGarrison' } | { why: 'locked' };
 export interface Crate extends Pos {
   id: number;
   sector: number;
@@ -179,7 +174,9 @@ export interface SectorState {
   opensAt: number;
 }
 export type CaptureBlock =
-  { why: 'behindFront'; takeFirst: number } | { why: 'notYetOpen'; secondsLeft: number };
+  | { why: 'behindFront'; takeFirst: number }
+  | { why: 'notYetOpen'; secondsLeft: number }
+  | { why: 'fallen' };
 export interface SideState {
   sup: number;
   q: { k: Kind; t: number }[];
@@ -194,8 +191,9 @@ export interface FrontMark {
   own: number[];
 }
 export interface Match {
-  v: 10;
+  v: 11;
   map: string;
+  attacker: Side | null;
   rng: number;
   t: number;
   diff: Diff;
@@ -259,6 +257,7 @@ interface Config {
   dt: number;
   matchSeconds: number;
   sectorPauseSeconds: number;
+  assault: { startSeconds: number; secondsPerSector: number };
   capTime: number;
   capR: number;
   popMax: number;
@@ -317,6 +316,7 @@ const CFG: Config = {
   dt: 0.05,
   matchSeconds: 1200,
   sectorPauseSeconds: 45,
+  assault: { startSeconds: 480, secondsPerSector: 240 },
   capTime: 12,
   capR: 6,
   popMax: 8,
@@ -683,15 +683,21 @@ const Sim = (() => {
   }
 
   const NOBODY = -1;
-  function firstOwner(map: string, sector: number) {
+  function firstOwner({ map, attacker }: Pick<Match, 'map' | 'attacker'>, sector: number) {
+    if (attacker !== null) return 1 - attacker;
     const middle = (field(map).sectors.length - 1) / 2;
     if (sector === middle) return NOBODY;
     return sector < middle ? 0 : 1;
   }
   const forward = (s: Side) => (s ? -1 : 1);
   const held = (G: Match, s: Side) => G.sectors.filter(({ own }) => own === s).length;
-  const canAdvanceInto = (G: Match, s: Side, sector: number) =>
-    G.sectors[sector].own !== s && G.sectors[sector - forward(s)]?.own === s;
+  const isDefender = (G: Match, s: Side) => G.attacker === 1 - s;
+  function canAdvanceInto(G: Match, s: Side, sector: number) {
+    if (G.sectors[sector].own === s || isDefender(G, s)) return false;
+    const behind = G.sectors[sector - forward(s)];
+    return behind ? behind.own === s : G.attacker === s;
+  }
+  const nextToTake = (G: Match, s: Side) => G.sectors.findIndex((_, i) => canAdvanceInto(G, s, i));
   const touchesFront = (G: Match, sector: number) =>
     canAdvanceInto(G, 0, sector) || canAdvanceInto(G, 1, sector);
   const isOpen = (G: Match, sector: number) =>
@@ -701,8 +707,8 @@ const Sim = (() => {
     if (G.sectors[sector].own === s || isOpen(G, sector)) return null;
     if (touchesFront(G, sector))
       return { why: 'notYetOpen', secondsLeft: G.sectors[sector].opensAt - G.t };
-    const takeFirst = G.sectors.findIndex((_, i) => canAdvanceInto(G, s, i));
-    return { why: 'behindFront', takeFirst };
+    if (isDefender(G, s)) return { why: 'fallen' };
+    return { why: 'behindFront', takeFirst: nextToTake(G, s) };
   }
 
   const isOnTheRoad = ({ st }: Truck) => st === 'out' || st === 'back';
@@ -718,10 +724,18 @@ const Sim = (() => {
   const targets = (G: Match): Watcher[] => [...G.units, ...fixturesAndTrucks(G)];
 
   // --- state ---
-  function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
+  function newGame(
+    seed: number,
+    diff: Diff,
+    guide: number | boolean,
+    map = FIRST_MAP,
+    attacker: Side | null = null,
+  ): Match {
+    const ownerOf = (sector: number) => firstOwner({ map, attacker }, sector);
     const G: Match = {
-      v: 10,
+      v: 11,
       map,
+      attacker,
       rng: seed | 0,
       t: 0,
       diff,
@@ -735,18 +749,36 @@ const Sim = (() => {
       proj: [],
       ev: [],
       over: null,
-      left: C.matchSeconds,
+      left: attacker === null ? C.matchSeconds : C.assault.startSeconds,
       pt: field(map).strongpoints.map(({ sector }) => ({
-        own: firstOwner(map, sector),
+        own: ownerOf(sector),
         by: -1,
         p: 0,
       })),
-      sectors: field(map).sectors.map((_, i) => ({ own: firstOwner(map, i), opensAt: 0 })),
-      front: [{ t: 0, own: field(map).sectors.map((_, i) => firstOwner(map, i)) }],
+      sectors: field(map).sectors.map((_, i) => ({ own: ownerOf(i), opensAt: 0 })),
+      front: [{ t: 0, own: field(map).sectors.map((_, i) => ownerOf(i)) }],
       sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0, rally: 0 })),
     };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
+    if (attacker !== null) prepareLanding(G, attacker);
     return G;
+  }
+  const FOOT_STAND_OFF = 4;
+  const TANK_STAND_OFF = 8;
+  function prepareLanding(G: Match, attacker: Side) {
+    const { strongpoints } = fieldOf(G);
+    const defender = 1 - attacker;
+    const front = strongpoints.filter(({ sector }) => sector === nextToTake(G, attacker));
+    G.units
+      .filter(({ s }) => s === defender)
+      .forEach((u, i) => digIn(G, u, front[i % front.length]));
+    for (const nest of nestsOf(G, attacker)) nest.hp = 0;
+  }
+  function digIn(G: Match, u: Unit, place: Pos) {
+    const behind = place.z + forward(u.s) * FOOT_STAND_OFF;
+    const cover = slotNear(G, u, place.x, behind, C.capR, homeFace(u.s));
+    const { x, z } = cover ?? { x: place.x, z: behind };
+    Object.assign(u, { x, z, px: x, pz: z, cov: cover?.id ?? -1 });
   }
   const TRUCK_ID: Record<Side, number> = [-1, -2];
   const FIRST_NEST_ID = -3;
@@ -1133,13 +1165,17 @@ const Sim = (() => {
       const crate = crateIn(G, i);
       if (crate) Object.assign(crate, { looted: 0, built: 0 });
       const next = G.sectors[i + forward(s)];
-      if (next && next.own !== s) next.opensAt = G.t + C.sectorPauseSeconds;
+      if (next && next.own !== s) {
+        next.opensAt = G.t + C.sectorPauseSeconds;
+        if (G.attacker === s) G.left += C.assault.secondsPerSector;
+      }
       G.ev.push({ k: 'sector', s, i });
     });
   }
   function truckBlock(G: Match, s: Side, sector: number): TruckBlock | null {
     if (G.sectors[sector].own === s) return null;
-    return { why: 'notOurs', takeFirst: G.sectors.findIndex((_, i) => canAdvanceInto(G, s, i)) };
+    if (isDefender(G, s)) return { why: 'fallen' };
+    return { why: 'notOurs', takeFirst: nextToTake(G, s) };
   }
   const garrisonIn = (G: Match, sector: number) =>
     G.garrisons.find((garrison) => garrison.sector === sector);
@@ -1375,11 +1411,17 @@ const Sim = (() => {
     const isRoundingRest = left < C.dt / 2;
     G.left = isRoundingRest ? 0 : left;
   }
-  function judge(G: Match) {
+  function winnerOnTime(G: Match) {
+    if (G.attacker !== null) return 1 - G.attacker;
     const [south, north] = [held(G, 0), held(G, 1)];
-    const leader = south > north ? 0 : 1;
-    if (Math.max(south, north) === G.sectors.length) G.over = { win: leader, t: G.t };
-    else if (!G.left) G.over = { win: south === north ? null : leader, t: G.t };
+    if (south === north) return null;
+    return south > north ? 0 : 1;
+  }
+  const conquerors = (G: Match) => (G.attacker === null ? [0, 1] : [G.attacker]);
+  function judge(G: Match) {
+    const conqueror = conquerors(G).find((s) => held(G, s) === G.sectors.length);
+    if (conqueror !== undefined) G.over = { win: conqueror, t: G.t };
+    else if (!G.left) G.over = { win: winnerOnTime(G), t: G.t };
   }
 
   // --- one simulation step ---
@@ -1793,7 +1835,7 @@ const Sim = (() => {
     const isOurSector = G.sectors[place.sector].own === u.s;
     const enemy = 1 - u.s;
     const isEnemyGain =
-      !isOurSector && point.own === enemy && firstOwner(G.map, place.sector) !== enemy;
+      !isOurSector && point.own === enemy && firstOwner(G, place.sector) !== enemy;
     const enemiesNear = foe.filter((e) => D(e, place) < B.enemyNearMetres).length;
     const isThreatened = isOurs && (enemiesNear > 0 || (point.by === enemy && point.p > 0));
     const isQuiet = isOurs && !foe.some((e) => D(e, place) < B.enemyInSightMetres);
@@ -1933,6 +1975,15 @@ const Sim = (() => {
     );
   }
 
+  const isInSector = (G: Match, { z }: Pos, sector: number) => {
+    const { south, north } = fieldOf(G).sectors[sector];
+    return z <= south && z > north;
+  };
+  function mustFallBack(G: Match, u: Unit, seen: Unit[]) {
+    if (!isDefender(G, u.s) || !seen.length || target(G, u.focus)?.k === 'garrison') return false;
+    return G.sectors.some(({ own }, i) => own !== u.s && isInSector(G, u, i));
+  }
+
   // --- AI: used by the enemy, and by both sides in automated tests ---
   function ai(G: Match, s: Side, o: Bot) {
     const { halfWidth, headquarters, strongpoints } = fieldOf(G);
@@ -1974,6 +2025,10 @@ const Sim = (() => {
       }
       if (D(u, b) < 11 && h < 0.85 && sd.sup > 20) continue;
       const seen = foe.filter((e) => D(e, u) < 30);
+      if (mustFallBack(G, u, seen)) {
+        retreat(G, u);
+        continue;
+      }
       const [nest] = nestsOf(G, 1 - s)
         .filter((guard) => D(guard, u) < C.bot.nestInSightMetres)
         .sort((a, c) => D(a, u) - D(c, u));
@@ -2073,8 +2128,8 @@ const Sim = (() => {
       const c = strongpoints[best];
       if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue;
       u.pt = best;
-      const standOff = u.k === 'tank' ? 8 : 4;
-      move(G, u, c.x, c.z + (s ? -standOff : standOff));
+      const standOff = u.k === 'tank' ? TANK_STAND_OFF : FOOT_STAND_OFF;
+      move(G, u, c.x, c.z + forward(s) * standOff);
     }
   }
   return {
@@ -2082,6 +2137,7 @@ const Sim = (() => {
     held,
     isOpen,
     touchesFront,
+    nextToTake,
     captureBlock,
     truckBlock,
     sendTruck,

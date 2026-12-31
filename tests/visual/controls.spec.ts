@@ -988,8 +988,10 @@ test('keyboard alone reaches a match', async ({ page }) => {
   await key('Enter');
   await key('ArrowUp');
   await key('ArrowUp');
+  await key('ArrowUp');
   await expect(focused).toContainText('Wilayah');
   await key('Space');
+  await key('ArrowDown');
   await key('ArrowDown');
   await key('ArrowDown');
   await key('Enter');
@@ -1019,20 +1021,18 @@ test('keyboard alone reaches a match', async ({ page }) => {
 const screenTitle = (page: Page) => page.locator('#mt');
 const menuButton = (page: Page, name: string | RegExp) =>
   page.locator('#menu').getByRole('button', { name });
-test('only the finished mode and map are listed, with the goal of the mode', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wow.battleMode', '"offensive"'));
+test('only the finished modes and map are listed, with the goal of each mode', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('wow.battleMode', '"defence"'));
   const err = await open(page, 'low');
   await page.click('#b1');
   await page.click('#b1');
   await expect(screenTitle(page)).toHaveText('Pilih operasi');
   const modes = page.getByRole('group', { name: 'Mode' }).getByRole('button');
-  await expect(modes).toHaveCount(1);
-  await expect(modes).toHaveAttribute('aria-pressed', 'true');
-  await expect(modes).toContainText('Wilayah');
-  await expect(modes).toContainText('Rebut semua sektor');
+  await expect(modes).toHaveText([/^Wilayah.*Rebut semua sektor/, /^Serang.*sebelum waktu habis/]);
+  await expect(modes.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#battlefield')).toContainText('Pantai Omaha');
   await expect(page.locator('#menu').getByRole('img', { name: /^Peta medan/ })).toBeVisible();
-  await modes.click();
+  await modes.first().click();
   expect(await page.evaluate(() => localStorage.getItem('wow.battleMode'))).toBe('"territory"');
   expect(err).toEqual([]);
 });
@@ -1120,6 +1120,11 @@ test('choosing an operation and Persiapan fit every phone without scrolling', as
     await menuButton(page, level).click();
     await expectFit();
   }
+  await menuButton(page, 'Kembali').click();
+  await menuButton(page, /^Serang/).click();
+  await expectFit();
+  await menuButton(page, 'Lanjut').click();
+  await expectFit();
   expect(err).toEqual([]);
 });
 test('a restored match keeps its team', async ({ page }) => {

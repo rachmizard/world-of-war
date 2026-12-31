@@ -1,4 +1,4 @@
-import type { FrontMark } from '../sim.ts';
+import type { FrontMark, Side } from '../sim.ts';
 
 const MINE = 0;
 const ENEMY = 1;
@@ -28,7 +28,13 @@ const advancesAt = (front: FrontMark[], at: number): Advance[] =>
         side === front[at - 1].own[sector] ? [] : [{ t: front[at].t, side, sector }],
       );
 
-function turningPoint(front: FrontMark[]): Advance | null {
+const isBrokenThrough = (front: FrontMark[], attacker: Side) =>
+  front.at(-1)!.own.every((own) => own === attacker);
+const isStopped = (front: FrontMark[], attacker: Side | null): attacker is Side =>
+  attacker !== null && !isBrokenThrough(front, attacker);
+
+function turningPoint(front: FrontMark[], attacker: Side | null = null): Advance | null {
+  if (isStopped(front, attacker)) return advancesAt(front, front.length - 1)[0] ?? null;
   const leader = leaderOf(front.at(-1)!);
   if (!leader) return null;
   const lastOtherwise = front.findLastIndex((mark) => leaderOf(mark) !== leader);
@@ -36,7 +42,18 @@ function turningPoint(front: FrontMark[]): Advance | null {
   return advancesAt(front, lastOtherwise + 1).find(({ side }) => side === winner) ?? null;
 }
 
-function tellTurn(front: FrontMark[], nameOf: NameOf) {
+function tellStop(front: FrontMark[], nameOf: NameOf, attacker: Side) {
+  const { own } = front.at(-1)!;
+  const inOrder = own.map((_, sector) => sector);
+  if (attacker === ENEMY) inOrder.reverse();
+  const heldAt = nameOf(inOrder.find((sector) => own[sector] !== attacker)!);
+  const last = turningPoint(front, attacker);
+  const since = last ? `sejak ${clockOf(last.t)}` : 'sejak awal';
+  return `${attacker === MINE ? 'Seranganmu' : 'Serangan musuh'} tertahan di ${heldAt} ${since}.`;
+}
+
+function tellTurn(front: FrontMark[], nameOf: NameOf, attacker: Side | null = null) {
+  if (isStopped(front, attacker)) return tellStop(front, nameOf, attacker);
   if (front.length < 2) return 'Garis depan tidak pernah bergerak.';
   const turn = turningPoint(front);
   if (!turn) return 'Tidak ada pihak yang unggul sampai akhir.';

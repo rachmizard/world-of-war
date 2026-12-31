@@ -498,7 +498,8 @@ function announceSector(side: Side, sector: number) {
   const next = sector + (side ? -1 : 1);
   const name = sectorName(sector);
   const isLast = !field.sectors[next];
-  const minePause = `. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
+  const gained = app.G.attacker === side ? `: +${C.assault.secondsPerSector / 60} menit` : '';
+  const minePause = `${gained}. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
   const enemyPause = `. Siapkan pertahanan di ${sectorName(next)}.`;
   if (side) say(`Musuh merebut ${name}${isLast ? '' : enemyPause}`, centreOf(sector), true);
   else say(`Kamu merebut ${name}${isLast ? '' : minePause}`, centreOf(sector));

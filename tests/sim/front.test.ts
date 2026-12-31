@@ -78,6 +78,27 @@ test('a draw has no turning point', () => {
   assert.equal(tellTurn([START], nameOf), 'Garis depan tidak pernah bergerak.');
 });
 
+const LANDING: FrontMark = { t: 0, own: [ENEMY, ENEMY, ENEMY, ENEMY, ENEMY] };
+const fallen = (t: number, sectors: number): FrontMark => ({
+  t,
+  own: LANDING.own.map((own, sector) => (sector < sectors ? MINE : own)),
+});
+test('an attack that fails is told by where and since when it stopped', () => {
+  assert.equal(tellTurn([LANDING], nameOf, MINE), 'Seranganmu tertahan di Pantai sejak awal.');
+  assert.equal(turningPoint([LANDING], MINE), null);
+  const stopped = [LANDING, ...[1, 2, 3, 4].map((sectors) => fallen(sectors * 150, sectors))];
+  assert.equal(
+    tellTurn(stopped, nameOf, MINE),
+    'Seranganmu tertahan di Jalan pedalaman sejak 10:00.',
+  );
+  assert.deepEqual(turningPoint(stopped, MINE), { t: 600, side: MINE, sector: VILLAGE });
+});
+
+test('an attack that breaks through is told by when the attacker took the lead', () => {
+  const won = [LANDING, ...[1, 2, 3, 4, 5].map((sectors) => fallen(sectors * 100, sectors))];
+  assert.equal(tellTurn(won, nameOf, MINE), 'Kamu unggul terus sejak merebut Tebing di 5:00.');
+});
+
 test('the text names every change and the sectors held after it', () => {
   assert.deepEqual(tellHistory([START, BLUFF_MINE, VILLAGE_TAKEN], 1200, nameOf), [
     '0:00: pertempuran mulai. Kamu 2 sektor, musuh 2, 1 belum dikuasai.',

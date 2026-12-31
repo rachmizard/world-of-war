@@ -124,10 +124,12 @@ function keyTargets() {
     .sort((a, b) => a.x - b.x)
     .map((place, i) => ({ key: 'zxc'[i], place }));
 }
-const wayOut = (block: CaptureBlock) =>
-  block.why === 'behindFront'
+function wayOut(block: CaptureBlock) {
+  if (block.why === 'fallen') return 'Tahan sektor berikutnya';
+  return block.why === 'behindFront'
     ? `Rebut dulu ${sectorName(block.takeFirst)}`
     : `Terbuka ${Math.ceil(block.secondsLeft)} detik lagi`;
+}
 const moved: ([number, number] | null)[] = [];
 const SPOTS: [number, number][] = [
   [0, -34],

@@ -4,6 +4,7 @@ import type { Match, Unit } from '../sim.ts';
 const MINE = 0;
 const ENEMY = 1;
 const ENDING_SECONDS = 120;
+const MINUTES_PER_SECTOR = CFG.assault.secondsPerSector / 60;
 const UNTIL_THE_END = 'Tahan garis depan sampai waktu habis.';
 
 type NameOf = (sector: number) => string;
@@ -58,7 +59,7 @@ function hasTimeToCapture(G: Match, sector: number) {
 
 function keepLead(G: Match) {
   const lead = Sim.held(G, MINE) - Sim.held(G, ENEMY);
-  return G.left <= ENDING_SECONDS && lead > 0
+  return G.attacker === null && G.left <= ENDING_SECONDS && lead > 0
     ? `Tahan garis depan. Kamu unggul ${lead} sektor.`
     : null;
 }
@@ -83,8 +84,11 @@ function breakNests(G: Match, sector: number) {
 
 function attack(G: Match, nameOf: NameOf) {
   const target = G.sectors.findIndex(({ own }) => own !== MINE);
-  if (target < 0 || !hasTimeToCapture(G, target)) return UNTIL_THE_END;
+  const isAssault = G.attacker === MINE;
+  if (target < 0) return UNTIL_THE_END;
   const name = nameOf(target);
+  if (!hasTimeToCapture(G, target))
+    return isAssault ? `Waktu tidak cukup lagi untuk merebut ${name}.` : UNTIL_THE_END;
   if (!Sim.isOpen(G, target)) {
     const seconds = Math.ceil(G.sectors[target].opensAt - G.t);
     return `Siapkan regumu. ${name} terbuka ${seconds} detik lagi.`;
@@ -93,10 +97,11 @@ function attack(G: Match, nameOf: NameOf) {
   if (siege) return siege;
   const points = pointsIn(G, target);
   const left = points.filter(({ own }) => own !== MINE).length;
-  return `Rebut ${left} titik ${left < points.length ? 'lagi ' : ''}di ${name}.`;
+  const deadline = isAssault && G.left <= ENDING_SECONDS ? ' sebelum waktu habis' : '';
+  return `Rebut ${left} titik ${left < points.length ? 'lagi ' : ''}di ${name}${deadline}.`;
 }
 
 const nextGoal = (G: Match, nameOf: NameOf) =>
   G.over ? null : (findSquads(G) ?? defend(G, nameOf) ?? keepLead(G) ?? attack(G, nameOf));
 
-export { ENDING_SECONDS, income, nextGoal, secondsToAfford };
+export { ENDING_SECONDS, MINUTES_PER_SECTOR, income, nextGoal, secondsToAfford };

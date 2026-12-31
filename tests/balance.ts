@@ -1,9 +1,11 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { FIRST_MAP } from '../src/maps.ts';
 import { CFG as C, Sim, type Bot, type Diff, type Match, type Side } from '../src/sim.ts';
 
 const SAMPLE_EVERY_STEPS = 20;
 const SEED_STEP = 7919;
 const CORES = 2;
+const NAME_WIDTH = 30;
 const MATCHES_FOR_A_TARGET = 8;
 
 interface Row {
@@ -13,10 +15,31 @@ interface Row {
   timesMatches?: number;
   isEven?: boolean;
   withoutTruck?: Side[];
+  attacker?: Side;
 }
+const PLAYER = 0;
 const novice = { think: 4, skill: 0.2 };
 const average = { think: 2, skill: 0.6 };
 const expert = { think: 1.1, skill: 1 };
+const OFFENSIVE_ROWS = (Object.keys(C.diff) as Diff[]).flatMap((diff): Row[] =>
+  Object.entries({ 'novice (4s)': novice, 'average (2s)': average, 'expert (1s)': expert }).map(
+    ([who, player]) => ({
+      name: `attack: ${who} vs ${diff}`,
+      diff,
+      player,
+      timesMatches: MATCHES_FOR_A_TARGET,
+      attacker: PLAYER,
+    }),
+  ),
+);
+const EVEN_ATTACK: Row = {
+  name: 'attack: same bot and income',
+  diff: 'normal',
+  player: average,
+  timesMatches: MATCHES_FOR_A_TARGET,
+  isEven: true,
+  attacker: PLAYER,
+};
 const ROWS: Row[] = [
   { name: 'idle vs easy', diff: 'easy', player: null },
   { name: 'novice (4s) vs easy', diff: 'easy', player: novice },
@@ -62,13 +85,15 @@ const ROWS: Row[] = [
     isEven: true,
     withoutTruck: [0, 1],
   },
+  ...OFFENSIVE_ROWS,
+  EVEN_ATTACK,
 ];
 function takeTruckAway(G: Match, side: Side) {
   Object.assign(G.trucks[side], { st: 'lost', hp: 0, replacedIn: Infinity });
 }
 
-function play(seed: number, { diff, player, withoutTruck = [] }: Row) {
-  const G = Sim.newGame(seed, diff, 0);
+function play(seed: number, { diff, player, withoutTruck = [], attacker }: Row) {
+  const G = Sim.newGame(seed, diff, 0, FIRST_MAP, attacker);
   for (const side of withoutTruck) takeTruckAway(G, side);
   const { halfWidth, halfDepth } = Sim.field(G.map);
   let prone = 0;
@@ -118,6 +143,7 @@ function play(seed: number, { diff, player, withoutTruck = [] }: Row) {
     broken,
     frontMoves,
     retaken,
+    sectorsHeld: [0, 1].map((side) => Sim.held(G, side)),
     crates,
     trucksLost,
     looted,
@@ -151,7 +177,7 @@ function report(name: string, matches: Result[]) {
     [0, 1].map((side) => mean((match) => value(match)[side]).toFixed(1)).join('/');
   const minutes = matches.map((match) => match.minutes).sort((a, b) => a - b);
   console.log(
-    name.padEnd(26),
+    name.padEnd(NAME_WIDTH),
     'matches',
     String(count).padStart(3),
     'wins',
@@ -166,6 +192,8 @@ function report(name: string, matches: Result[]) {
     mean(({ frontMoves }) => frontMoves).toFixed(1),
     'retaken',
     mean(({ retaken }) => retaken).toFixed(1),
+    'sectors held',
+    ofBothSides(({ sectorsHeld }) => sectorsHeld),
     'kill/lost',
     mean(({ kill }) => kill).toFixed(1),
     mean(({ lost }) => lost).toFixed(1),
@@ -191,8 +219,9 @@ function report(name: string, matches: Result[]) {
 async function main() {
   const matchesPerRow = Number(process.argv[2]) || 24;
   const firstSeed = Number(process.argv[3]) || 0;
-  const jobs = ROWS.flatMap(({ timesMatches = 1 }, row) =>
-    Array.from({ length: matchesPerRow * timesMatches }, (_, i) => ({
+  const wanted = process.argv[4] ?? '';
+  const jobs = ROWS.flatMap(({ name, timesMatches = 1 }, row) =>
+    Array.from({ length: name.includes(wanted) ? matchesPerRow * timesMatches : 0 }, (_, i) => ({
       row,
       seed: firstSeed + (i + 1) * SEED_STEP,
     })),
@@ -210,12 +239,10 @@ async function main() {
     ),
   );
   const played = shares.flat();
-  ROWS.forEach(({ name }, row) =>
-    report(
-      name,
-      played.filter((match) => match.row === row).map(({ result }) => result),
-    ),
-  );
+  ROWS.forEach(({ name }, row) => {
+    const results = played.filter((match) => match.row === row).map(({ result }) => result);
+    if (results.length) report(name, results);
+  });
 }
 
 if (isMainThread) await main();
