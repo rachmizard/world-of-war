@@ -7,7 +7,7 @@ import { float, view, vis } from './fx.ts';
 import { truckViews } from './truck.ts';
 import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
 import type { GroundSpot } from './camera.ts';
-import { supplyBadges, keyTargets, markers, nestPlates } from './overlay.ts';
+import { HEADQUARTERS_BADGE, supplyBadges, keyTargets, markers, nestPlates } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
@@ -15,17 +15,22 @@ import {
   back,
   buildGarrison,
   buildNearestGarrison,
+  hasSelection,
   hud,
   lastAlert,
   openNearestSupply,
   order,
   pickAll,
+  rallyAtGarrison,
+  rallyAtHeadquarters,
   recall,
   recallTruck,
   retreat,
   save,
   sendTruck,
   stop,
+  toggleNearestRally,
+  toggleRally,
   toggleShop,
   toss,
 } from './hud.ts';
@@ -72,6 +77,26 @@ function enemyPostUnder(x: number, y: number) {
     .filter(({ pixels, reach }) => pixels < reach)
     .sort((a, b) => a.pixels - b.pixels);
   return nearest?.target ?? null;
+}
+const HEADQUARTERS_BODY_METRES = 1.5;
+const OWN_POST_REACH_PIXELS = 24;
+function ownPostUnder(x: number, y: number) {
+  const pixelsTo = (id: number, { x: postX, z }: Pos, height: number) => {
+    const [bodyX, bodyY] = scr(postX, height, z);
+    return Math.min(hyp(bodyX - x, bodyY - y), pixelsToBadge(id, x, y));
+  };
+  const garrisons = app.G.garrisons
+    .filter(({ s }) => !s)
+    .map((garrison) => ({
+      pixels: pixelsTo(garrison.id, garrison, 1),
+      choose: () => rallyAtGarrison(garrison.sector),
+    }));
+  const headquarters = {
+    pixels: pixelsTo(HEADQUARTERS_BADGE, field.headquarters[0], HEADQUARTERS_BODY_METRES),
+    choose: rallyAtHeadquarters,
+  };
+  const [nearest] = [...garrisons, headquarters].sort((a, b) => a.pixels - b.pixels);
+  return nearest.pixels < OWN_POST_REACH_PIXELS ? nearest : null;
 }
 function under(x: number, y: number): Target | null {
   let hit: Unit | null = null;
@@ -128,14 +153,18 @@ function tap(x: number, y: number) {
   wake();
   const { p, hit } = aimAt(x, y);
   if (aimed(p, hit)) return;
+  const post = hit || hasSelection() ? null : ownPostUnder(x, y);
   if (isMine(hit)) choose(hit);
+  else if (post) post.choose();
   else if (hit ?? p) order((hit ?? p)!, hit);
 }
 // Mouse: left selects, right gives orders
 function click(x: number, y: number) {
   const { p, hit } = aimAt(x, y);
   if (aimed(p, hit)) return;
+  const post = hit ? null : ownPostUnder(x, y);
   if (isMine(hit)) choose(hit);
+  else if (post) post.choose();
   else if (p && app.sel.size)
     float(hit ? 'Klik kanan untuk menyerang' : 'Klik kanan untuk bergerak', p.x, p.z);
 }
@@ -332,10 +361,15 @@ function buildByKey() {
   if (app.supplySector >= 0) buildGarrison(app.supplySector);
   else buildNearestGarrison();
 }
+function rallyByKey() {
+  if (app.supplySector >= 0) toggleRally(app.supplySector);
+  else toggleNearestRally();
+}
 const KEY: Record<string, () => void> = {
   t: chooseSupplyByKey,
   y: recallTruck,
   v: buildByKey,
+  k: rallyByKey,
   e: aimGo,
   f: stop,
   g: aimGren,

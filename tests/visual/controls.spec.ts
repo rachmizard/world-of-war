@@ -540,7 +540,7 @@ test('answers to orders', async ({ page }) => {
   await page.mouse.click(200, 120, { button: 'right' });
   await run(page, 1);
   expect(await said()).toContain('Sedang mundur');
-  await expect(page.locator('#msg')).toContainText('Tunggu sampai pulih di markas');
+  await expect(page.locator('#msg')).toContainText('Tunggu sampai pulih');
   expect((await snap(page)).G.units.find((v) => v.id === u.id)!.want).toBeNull();
 });
 test('markers are targets', async ({ page }) => {

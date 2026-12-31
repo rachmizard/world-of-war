@@ -50,7 +50,7 @@ interface Queued {
   left: number;
   prog: number;
 }
-type MessageIcon = Kind | 'truck' | 'crate' | 'garrison' | 'nest';
+type MessageIcon = Kind | 'truck' | 'crate' | 'garrison' | 'nest' | 'i-flag';
 interface Msg {
   id: number;
   t: string;
@@ -79,6 +79,7 @@ interface TruckView {
 interface GarrisonView {
   isLocked: boolean;
   isRaided: boolean;
+  isRally: boolean;
 }
 interface SectorView {
   own: number;
@@ -113,6 +114,7 @@ interface HudView {
   danger: Danger | null;
   truck: TruckView;
   supplySector: number;
+  arrivesAtHeadquarters: boolean;
 }
 type Outcome = 'win' | 'loss' | 'draw';
 interface End {

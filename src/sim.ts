@@ -73,6 +73,7 @@ export interface Unit extends Pos {
   rp?: number;
   turn?: number;
   am?: XZ; // attack-move target, absent without that order
+  refuge?: number;
 }
 export type TruckState = 'home' | 'out' | 'back' | 'lost';
 export interface Truck extends Pos {
@@ -120,6 +121,8 @@ export interface TruckBlock {
 }
 export type BuildBlock =
   { why: 'notOurs'; takeFirst: number } | { why: 'alreadyBuilt' } | { why: 'noCrate' };
+export type RallyBlock =
+  { why: 'notOurs'; takeFirst: number } | { why: 'noGarrison' } | { why: 'locked' };
 export interface Crate extends Pos {
   id: number;
   sector: number;
@@ -151,7 +154,7 @@ export type Ev =
   | { k: 'boom'; x: number; z: number; r: number; hit?: number }
   | { k: 'die'; id: number; s: Side; x: number; z: number; n: number }
   | { k: 'gone'; id: number; s: Side; u: Kind; x: number; z: number; a: number }
-  | { k: 'spawn'; s: Side; u: Kind }
+  | { k: 'spawn'; s: Side; u: Kind; i?: number }
   | { k: 'cap'; s: Side; i: number }
   | { k: 'sector'; s: Side; i: number }
   | { k: 'open'; i: number }
@@ -161,7 +164,9 @@ export type Ev =
   | { k: 'truckReady'; s: Side }
   | { k: 'nestLost'; s: Side; x: number; z: number }
   | { k: 'built' | 'locked' | 'unlocked'; s: Side; i: number; x: number; z: number }
-  | { k: 'garrisonLost'; s: Side; i: number; x: number; z: number; why: GarrisonLoss };
+  | { k: 'garrisonLost'; s: Side; i: number; x: number; z: number; why: GarrisonLoss }
+  | { k: 'rallyLost'; s: Side; i: number }
+  | { k: 'rerouted'; s: Side; id: number; i?: number };
 export type GarrisonLoss = 'raid' | 'shells' | 'sector';
 export interface Point {
   own: number;
@@ -182,13 +187,14 @@ export interface SideState {
   lost: number;
   cap: number;
   ai: number;
+  rally: number;
 }
 export interface FrontMark {
   t: number;
   own: number[];
 }
 export interface Match {
-  v: 9;
+  v: 10;
   map: string;
   rng: number;
   t: number;
@@ -281,6 +287,13 @@ interface Config {
     razeSeconds: number;
     hp: number;
   };
+  recover: {
+    reach: number;
+    secondsSinceHit: number;
+    footPerSecond: number;
+    tankPerSecond: number;
+    suppliesPerHealth: number;
+  };
   prone: number;
   pin: number;
   diff: Record<Diff, Bot & { n: string; inc: number }>;
@@ -354,6 +367,13 @@ const CFG: Config = {
     aimPenaltyMetres: 60,
   },
   garrison: { buildSeconds: 10, lockMetres: 15, reach: 5, razeSeconds: 8, hp: 100 },
+  recover: {
+    reach: 10,
+    secondsSinceHit: 2.5,
+    footPerSecond: 9,
+    tankPerSecond: 16,
+    suppliesPerHealth: 0.25,
+  },
   prone: 45,
   pin: 90,
   diff: {
@@ -676,7 +696,7 @@ const Sim = (() => {
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 9,
+      v: 10,
       map,
       rng: seed | 0,
       t: 0,
@@ -699,7 +719,7 @@ const Sim = (() => {
       })),
       sectors: field(map).sectors.map((_, i) => ({ own: firstOwner(map, i), opensAt: 0 })),
       front: [{ t: 0, own: field(map).sectors.map((_, i) => firstOwner(map, i)) }],
-      sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0 })),
+      sd: [0, 1].map(() => ({ sup: C.start, q: [], kill: 0, lost: 0, cap: 0, ai: 0, rally: 0 })),
     };
     for (const s of [0, 1]) for (const dx of [-4, 4]) spawn(G, s, 'inf', dx);
     return G;
@@ -752,17 +772,25 @@ const Sim = (() => {
       replacedIn: 0,
     };
   }
-  function spawn(G: Match, s: Side, k: Kind, dx = 0) {
-    const b = fieldOf(G).headquarters[s];
-    const z = b.z + (s ? 5 : -5);
-    const a = s ? 0 : Math.PI;
+  const IN_FRONT_OF_HEADQUARTERS = 5;
+  const BEHIND_GARRISON = 4;
+  function arrivalSpot(G: Match, s: Side, k: Kind, dx: number, garrison?: Garrison): XZ {
+    const battlefield = fieldOf(G);
+    if (garrison)
+      return nearFree(battlefield, k, garrison.x + dx, garrison.z + forward(s) * BEHIND_GARRISON);
+    const { x, z } = battlefield.headquarters[s];
+    return [x + dx, z - forward(s) * IN_FRONT_OF_HEADQUARTERS];
+  }
+  function spawn(G: Match, s: Side, k: Kind, dx = 0, garrison?: Garrison) {
+    const [x, z] = arrivalSpot(G, s, k, dx, garrison);
+    const a = homeFace(s);
     G.units.push({
       id: G.ids++,
       s,
       k,
-      x: b.x + dx,
+      x,
       z,
-      px: b.x + dx,
+      px: x,
       pz: z,
       a,
       ta: a,
@@ -877,8 +905,29 @@ const Sim = (() => {
     delete u.am;
     return true;
   }
+  const openGarrisons = (G: Match, s: Side) =>
+    G.garrisons.filter((garrison) => garrison.s === s && !garrison.isLocked && garrison.hp > 0);
+  function nearestRefuge(G: Match, u: Unit): Garrison | undefined {
+    const [nearest] = openGarrisons(G, u.s).sort((a, b) => D(u, a) - D(u, b));
+    const isNearer = nearest && D(u, nearest) < D(u, fieldOf(G).headquarters[u.s]);
+    return isNearer ? nearest : undefined;
+  }
+  const METRES_BETWEEN_RETREATED = 2.4;
+  function runToRefuge(G: Match, u: Unit) {
+    const refuge = nearestRefuge(G, u);
+    if (refuge) u.refuge = refuge.id;
+    else delete u.refuge;
+    const dx = ((u.id % 5) - 2) * METRES_BETWEEN_RETREATED;
+    u.path = path(fieldOf(G), u.k, u.x, u.z, ...arrivalSpot(G, u.s, u.k, dx, refuge));
+    return refuge;
+  }
+  function pickRefugeAgain(G: Match, u: Unit) {
+    if (u.st !== 'retreat' || !u.refuge) return;
+    if (openGarrisons(G, u.s).some(({ id }) => id === u.refuge)) return;
+    const refuge = runToRefuge(G, u);
+    G.ev.push({ k: 'rerouted', s: u.s, id: u.id, ...(refuge && { i: refuge.sector }) });
+  }
   function retreat(G: Match, u: Unit) {
-    const b = fieldOf(G).headquarters[u.s];
     u.focus = 0;
     u.want = null;
     u.goal = -1;
@@ -887,7 +936,7 @@ const Sim = (() => {
     u.sup = 0;
     delete u.am;
     u.st = 'retreat';
-    u.path = path(fieldOf(G), u.k, u.x, u.z, b.x + ((u.id % 5) - 2) * 2.4, b.z + (u.s ? 5 : -5));
+    runToRefuge(G, u);
   }
   function grenade(G: Match, u: Unit, x: number, z: number) {
     if (u.k !== 'inf' || u.gcd > 0 || u.st === 'retreat') return false;
@@ -1076,6 +1125,24 @@ const Sim = (() => {
     if (garrisonIn(G, sector)) return { why: 'alreadyBuilt' };
     return crateIn(G, sector) ? null : { why: 'noCrate' };
   }
+  function rallyBlock(G: Match, s: Side, sector: number): RallyBlock | null {
+    const notOurs = truckBlock(G, s, sector);
+    if (notOurs) return notOurs;
+    const garrison = garrisonIn(G, sector);
+    if (!garrison) return { why: 'noGarrison' };
+    return garrison.isLocked ? { why: 'locked' } : null;
+  }
+  function setRally(G: Match, s: Side, sector: number) {
+    if (rallyBlock(G, s, sector)) return false;
+    G.sd[s].rally = garrisonIn(G, sector)!.id;
+    return true;
+  }
+  function clearRally(G: Match, s: Side) {
+    G.sd[s].rally = 0;
+  }
+  const rallyPoint = (G: Match, s: Side) => G.garrisons.find(({ id }) => id === G.sd[s].rally);
+  const arrivalPoint = (G: Match, s: Side) =>
+    openGarrisons(G, s).find(({ id }) => id === G.sd[s].rally);
   const BESIDE_METRES = 2.8;
   const PLACES_AROUND = 6;
   const ROOM_FOR_A_SQUAD = 2.6;
@@ -1261,8 +1328,12 @@ const Sim = (() => {
       return;
     }
     const { s, sector: i, x, z } = garrison;
+    const wasRallyPoint = rallyPoint(G, s) === garrison;
     G.garrisons = G.garrisons.filter((other) => other !== garrison);
     G.ev.push({ k: 'garrisonLost', s, i, x, z, why });
+    if (!wasRallyPoint) return;
+    clearRally(G, s);
+    G.ev.push({ k: 'rallyLost', s, i });
   }
   function runSupply(G: Match) {
     for (const truck of G.trucks) runTruck(G, truck);
@@ -1308,8 +1379,9 @@ const Sim = (() => {
       if (q) q.t -= dt;
       if (q && q.t <= 0) {
         sd.q.shift();
-        spawn(G, s, q.k, ((G.ids % 3) - 1) * 3.5);
-        G.ev.push({ k: 'spawn', s, u: q.k });
+        const garrison = arrivalPoint(G, s);
+        spawn(G, s, q.k, ((G.ids % 3) - 1) * 3.5, garrison);
+        G.ev.push({ k: 'spawn', s, u: q.k, ...(garrison && { i: garrison.sector }) });
       }
     }
     if (tk % 4 === 0) look(G);
@@ -1427,19 +1499,29 @@ const Sim = (() => {
     return u.rp <= 0;
   };
   const RAZING_METRES = 2.5;
+  const isAtRefuge = (G: Match, u: Unit) =>
+    [fieldOf(G).headquarters[u.s], ...openGarrisons(G, u.s)].some(
+      (place) => D(u, place) < C.recover.reach,
+    );
+  function recover(G: Match, u: Unit) {
+    const { secondsSinceHit, footPerSecond, tankPerSecond, suppliesPerHealth } = C.recover;
+    const mostHealth = U[u.k].hp;
+    const side = G.sd[u.s];
+    const isDue = u.hp < mostHealth && G.t - u.hit > secondsSinceHit && side.sup > 1;
+    if (!isDue || !isAtRefuge(G, u)) return;
+    const health = (u.k === 'tank' ? tankPerSecond : footPerSecond) * C.dt;
+    u.hp = Math.min(mostHealth, u.hp + health);
+    side.sup -= health * suppliesPerHealth;
+  }
   function unit(G: Match, u: Unit, dt: number, tk: number) {
     const S = U[u.k];
     const battlefield = fieldOf(G);
-    const b = battlefield.headquarters[u.s];
     for (const k of ['cd', 'cx', 'gcd', 'acd'] as const) if (u[k] > 0) u[k] -= dt;
     if (G.t - u.sh > 1.2) u.sup = Math.max(0, u.sup - 17 * dt);
     const pinned = u.sup >= C.pin && u.st !== 'retreat';
     const prone = u.sup >= C.prone && u.st !== 'retreat';
-    if (D(u, b) < 10 && G.t - u.hit > 2.5 && u.hp < S.hp && G.sd[u.s].sup > 1) {
-      const h = (u.k === 'tank' ? 16 : 9) * dt;
-      u.hp = Math.min(S.hp, u.hp + h);
-      G.sd[u.s].sup -= h * 0.25;
-    }
+    recover(G, u);
+    pickRefugeAgain(G, u);
     if (u.focus && !target(G, u.focus)) u.focus = 0;
     throwAtFocusedNest(G, u, pinned);
     if (u.want) {
@@ -1544,6 +1626,7 @@ const Sim = (() => {
           u.goal = -1;
           u.st = 'idle';
           delete u.am;
+          delete u.refuge;
         }
       }
     }
@@ -1743,7 +1826,7 @@ const Sim = (() => {
       u.think = G.t + o.think * (0.7 + rnd(G) * 0.6);
       const S = U[u.k];
       const h = u.hp / S.hp;
-      const b = headquarters[s];
+      const b = nearestRefuge(G, u) ?? headquarters[s];
       const hot = G.t - u.hit < 3;
       if (
         hot &&
@@ -1866,6 +1949,12 @@ const Sim = (() => {
     garrisonIn,
     isSupplied,
     buildBlock,
+    rallyBlock,
+    setRally,
+    clearRally,
+    rallyPoint,
+    arrivalPoint,
+    nearestRefuge,
     workOn,
     workersAt,
     canRaze,

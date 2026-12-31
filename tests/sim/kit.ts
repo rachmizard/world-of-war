@@ -54,3 +54,22 @@ export const bringHome = (match: Match, side: Side) =>
   pass(match, LONGEST_TRIP_SECONDS, () => match.trucks[side].st === 'home');
 export const kindsOf = (events: Ev[]) => events.map(({ k }) => k);
 export const isNear = (a: Pos, b: Pos, metres: number) => Math.hypot(a.x - b.x, a.z - b.z) < metres;
+export const about = (events: Ev[], ...kinds: Ev['k'][]) =>
+  events.filter(({ k }) => kinds.includes(k));
+export function withCrate(side: Side, sector = homeSector(side)) {
+  const match = quietMatch();
+  deliver(match, side, sector);
+  bringHome(match, side);
+  Sim.recallTruck(match, side);
+  return { match, sector, crate: Sim.crateIn(match, sector)! };
+}
+export function build(match: Match, side: Side, sector: number) {
+  const builder = place(match, side, 'inf', Sim.crateIn(match, sector)!);
+  const events = pass(match, CFG.garrison.buildSeconds + 1, () => !!Sim.garrisonIn(match, sector));
+  match.units = match.units.filter((u) => u !== builder);
+  return { garrison: Sim.garrisonIn(match, sector)!, events };
+}
+export function withGarrison(side: Side, sector = homeSector(side)) {
+  const { match } = withCrate(side, sector);
+  return { match, sector, ...build(match, side, sector) };
+}

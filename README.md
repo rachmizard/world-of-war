@@ -30,6 +30,7 @@ Internet hanya dipakai untuk memuat font.
 | Kirim atau alihkan truk | Ketuk sektormu di peta, lalu **Truk** | Klik sektornya, lalu **Truk**. Atau `T` untuk sektormu yang terdekat, lalu `T` lagi |
 | Tarik truk | Ketuk satu sektor di peta, lalu **Tarik** | `Y` |
 | Bangun garnisun | Pilih infanteri, lalu ketuk petinya. Atau ketuk sektornya di peta, lalu **Bangun** | Pilih infanteri, lalu klik kanan petinya. Atau `V` untuk infanteri terdekat |
+| Pasang titik kumpul | Tanpa regu terpilih, ketuk garnisun atau markasmu. Atau ketuk sektornya di peta, lalu **Titik kumpul** | Klik garnisun atau markasmu. Atau `K` untuk yang terdekat |
 | Simpan grup | – | `Shift`+`1`–`8` atau `Ctrl`+`1`–`8` |
 | Pilih grup | – | `1`–`8`, tekan lagi untuk melihatnya |
 | Kamera | Geser, cubit | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll |
@@ -49,7 +50,7 @@ Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu h
 - Sektor jatuh kalau semua titiknya dipegang satu pihak. Sektor berikutnya terbuka 45 detik kemudian, dan sektor yang hilang bisa direbut lagi.
 - Titik di sektor yang tidak lagi di garis depan kembali ke pemilik sektornya.
 - Tiap sektor menambah pasokan.
-- Regu baru tiba di markas sampai sektor markas itu jatuh.
+- Regu baru tiba di titik kumpul: markas, atau garnisun yang kamu pilih.
 - Musuh membagi regunya ke beberapa titik, menjaga sektornya, dan merebut kembali sektor yang hilang. Regu musuh yang terluka mundur dulu ke markas.
 - Match berlangsung paling lama 20 menit. Kalau jumlah sektor sama saat waktu habis, hasilnya seri.
 - Layar **Hasil** menjelaskan alasan match berakhir dan menggambar garis depan dari awal sampai akhir. Garis putus-putus menandai saat pemenang mulai unggul terus.
@@ -77,12 +78,13 @@ Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
 - **Tiarap:** infanteri yang terus ditembaki senapan mesin akan tiarap, lalu tertahan.
 - **Serangan samping:** tembakan infanteri ke senapan mesin 2,2 kali lebih kuat dari luar kipas tembaknya.
 - **Tank:** pelat belakangnya paling tipis. Tank tidak bisa merebut titik.
-- **Mundur:** regu lari ke markas dan pulih di sana.
+- **Mundur:** regu lari ke tempat terdekat di antara markas dan garnisunmu yang terbuka, lalu pulih di sana. Kalau garnisun tujuannya terkunci atau hancur di tengah jalan, regu memilih lagi.
 - **Truk pasokan:** truk mengantar satu peti ke satu sektormu, lalu pulang. Selama petinya masih ada, truk menunggu di markas. Truk bukan regu, jadi tidak memakan tempat. Kalau hancur, penggantinya siap 45 detik kemudian. Kalau sektor tujuannya jatuh di tengah jalan, truk berbalik.
 - **Senapan mesin markas:** dua sarang menjaga tiap markas dan menembaki regu yang mendekat. Tandanya menunjukkan HP. Peluru hampir tidak mempan, jadi pakai tank atau granat. Infanteri yang disuruh menyerang sarang mendekat dan melempar granat sendiri. Sarang yang hancur tidak kembali.
 - **Peti:** peti ikut pemilik sektornya. Infanteri yang berdiri di samping peti musuh menjarahnya dalam 6 detik dan mendapat 60 pasokan. Kalau kedua pihak ada di sana, tidak ada yang bisa menjarah atau membangun.
 - **Garnisun:** infanteri yang berdiri di samping peti di sektormu membangun garnisun dalam 10 detik. Pekerjaan berhenti kalau mereka pergi, lalu lanjut saat ada yang kembali. Satu sektor hanya bisa punya satu garnisun, dan selama garnisunnya berdiri, truk menunggu di markas.
-- **Garnisun terkunci dan hancur:** garnisun terkunci selama ada musuh dalam jarak 15 meter. Garnisun hancur kalau infanteri musuh sendirian di sana selama 8 detik, kalau ditembak tank, atau kalau sektornya jatuh. Untuk saat ini garnisun belum mendatangkan regu.
+- **Garnisun terkunci dan hancur:** garnisun terkunci selama ada musuh dalam jarak 15 meter. Garnisun hancur kalau infanteri musuh sendirian di sana selama 8 detik, kalau ditembak tank, atau kalau sektornya jatuh.
+- **Titik kumpul:** tiap pihak punya satu, dan awalnya markas. Bendera di peta dan di medan menunjukkan tempat regu baru tiba. Kalau garnisun pilihanmu terkunci, regu tiba di markas sampai garnisun itu terbuka lagi. Kalau garnisunnya hancur, titik kumpul kembali ke markas. Regu yang sudah dipesan tetap datang dan tidak dibayar lagi.
 
 ## Kembangkan
 
@@ -153,7 +155,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
 - `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
-  Baris *my truck* dan *both trucks* mengirim truk ke sektor terdepan. Baris *both build* juga menyuruh infanteri membangun garnisun dari petinya.
+  Baris *my truck* dan *both trucks* mengirim truk ke sektor terdepan. Baris *both build* juga menyuruh infanteri membangun garnisun dari petinya. Baris *both rally* dan *only I rally* juga memasang titik kumpul di garnisun terbuka yang paling depan.
 
 ## Uji visual
 

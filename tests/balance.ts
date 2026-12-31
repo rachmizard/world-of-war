@@ -14,6 +14,7 @@ interface Row {
   isEven?: boolean;
   trucksOf?: Side[];
   buildersOf?: Side[];
+  ralliesOf?: Side[];
 }
 const novice = { think: 4, skill: 0.2 };
 const average = { think: 2, skill: 0.6 };
@@ -64,6 +65,26 @@ const ROWS: Row[] = [
     trucksOf: [0, 1],
     buildersOf: [0, 1],
   },
+  {
+    name: 'same bot, both rally',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    trucksOf: [0, 1],
+    buildersOf: [0, 1],
+    ralliesOf: [0, 1],
+  },
+  {
+    name: 'same bot, only I rally',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    trucksOf: [0],
+    buildersOf: [0],
+    ralliesOf: [0],
+  },
 ];
 function sendTruckToTheFront(G: Match, side: Side) {
   const owners = G.sectors.map(({ own }) => own);
@@ -83,7 +104,14 @@ function sendBuilder(G: Match, side: Side) {
   if (Sim.workOn(G, builder, crate)) builder.think = G.t + SECONDS_LEFT_TO_BUILD;
 }
 
-function play(seed: number, { diff, player, trucksOf = [], buildersOf = [] }: Row) {
+function rallyAtTheFront(G: Match, side: Side) {
+  const sectors = G.sectors.map((_, i) => i);
+  const fromTheFront = side ? sectors : sectors.toReversed();
+  const nearest = fromTheFront.find((sector) => !Sim.rallyBlock(G, side, sector));
+  if (nearest !== undefined) Sim.setRally(G, side, nearest);
+}
+
+function play(seed: number, { diff, player, trucksOf = [], buildersOf = [], ralliesOf = [] }: Row) {
   const G = Sim.newGame(seed, diff, 0);
   const { halfWidth, halfDepth } = Sim.field(G.map);
   let prone = 0;
@@ -96,6 +124,7 @@ function play(seed: number, { diff, player, trucksOf = [], buildersOf = [] }: Ro
   const looted = [0, 0];
   const garrisonsBuilt = [0, 0];
   const garrisonsLost = [0, 0];
+  const arrivedAtGarrison = [0, 0];
   const lostBy = G.sectors.map(() => new Set<number>());
   while (!G.over) {
     const ownersBefore = G.sectors.map(({ own }) => own);
@@ -103,6 +132,7 @@ function play(seed: number, { diff, player, trucksOf = [], buildersOf = [] }: Ro
     for (const side of trucksOf) sendTruckToTheFront(G, side);
     if (steps % STEPS_BETWEEN_BUILD_ORDERS === 0)
       for (const side of buildersOf) sendBuilder(G, side);
+    for (const side of ralliesOf) rallyAtTheFront(G, side);
     Sim.step(G);
     for (const event of G.ev) {
       if (event.k === 'crate') crates[event.s]++;
@@ -110,6 +140,7 @@ function play(seed: number, { diff, player, trucksOf = [], buildersOf = [] }: Ro
       if (event.k === 'looted') looted[event.s]++;
       if (event.k === 'built') garrisonsBuilt[event.s]++;
       if (event.k === 'garrisonLost') garrisonsLost[event.s]++;
+      if (event.k === 'spawn' && event.i !== undefined) arrivedAtGarrison[event.s]++;
       if (event.k === 'sector') {
         frontMoves++;
         if (lostBy[event.i].has(event.s)) retaken++;
@@ -139,6 +170,7 @@ function play(seed: number, { diff, player, trucksOf = [], buildersOf = [] }: Ro
     looted,
     garrisonsBuilt,
     garrisonsLost,
+    arrivedAtGarrison,
   };
 }
 type Result = ReturnType<typeof play>;
@@ -196,6 +228,8 @@ function report(name: string, matches: Result[]) {
     ofBothSides(({ garrisonsBuilt }) => garrisonsBuilt),
     'lost',
     ofBothSides(({ garrisonsLost }) => garrisonsLost),
+    'arrived at garrisons',
+    ofBothSides(({ arrivedAtGarrison }) => arrivedAtGarrison),
     'broken',
     matches.reduce((sum, { broken }) => sum + broken, 0),
   );

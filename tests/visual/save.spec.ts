@@ -6,6 +6,7 @@ const VERSION_WITHOUT_FRONT_HISTORY = 5;
 const VERSION_WITHOUT_TRUCKS = 6;
 const VERSION_WITHOUT_GARRISONS = 7;
 const VERSION_WITHOUT_NESTS = 8;
+const VERSION_WITHOUT_RALLY_POINT = 9;
 
 test.use({ viewport: { width: 640, height: 600 } });
 
@@ -111,7 +112,7 @@ test('a new match replaces the saved one after a warning', async ({ page }) => {
   expect((await snap(page)).G.t).toBeLessThan(0.5);
 });
 
-test('nests, garrisons, a crate and a truck on the road survive a reload together', async ({
+test('nests, garrisons, the rally point, a crate and a truck on the road survive a reload together', async ({
   page,
 }) => {
   const errors = await startMatch(page);
@@ -119,18 +120,19 @@ test('nests, garrisons, a crate and a truck on the road survive a reload togethe
   await run(page, 2);
   const { G } = await snap(page);
   putGarrison(G, 0);
+  Sim.setRally(G, 0, 0);
   putCrate(G, 1);
   putTruckOnTheRoad(G, 0, 2, 40);
   const [damaged] = Sim.nestsOf(G, 0);
   const [destroyed] = Sim.nestsOf(G, 1);
   damaged.hp = 50;
   Object.assign(destroyed, { hp: 0, hit: 0 });
-  const { nests, garrisons, crates, trucks, ids } = G;
-  await changeStoredMatch(page, { nests, garrisons, crates, trucks, ids });
+  const { nests, garrisons, crates, trucks, ids, sd } = G;
+  await changeStoredMatch(page, { nests, garrisons, crates, trucks, ids, sd });
   await reloadToMenu(page);
   await page.keyboard.press('Enter');
   await expect(title(page)).toHaveText('Jeda');
-  expect((await snap(page)).G).toMatchObject({ v: 9, nests, garrisons, crates, trucks });
+  expect((await snap(page)).G).toMatchObject({ v: 10, nests, garrisons, crates, trucks });
   await button(page, /^Lanjut$/).click();
   await run(page, 4);
   const { G: after } = await snap(page);
@@ -138,6 +140,7 @@ test('nests, garrisons, a crate and a truck on the road survive a reload togethe
   expect(Sim.nestsOf(after, 0).map(({ hp }) => hp)).toContain(50);
   expect(Sim.nestsOf(after, 1)).toHaveLength(1);
   expect(after.garrisons).toHaveLength(1);
+  expect(Sim.arrivalPoint(after, 0)?.sector).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -189,6 +192,7 @@ for (const v of [
   VERSION_WITHOUT_TRUCKS,
   VERSION_WITHOUT_GARRISONS,
   VERSION_WITHOUT_NESTS,
+  VERSION_WITHOUT_RALLY_POINT,
 ])
   test(`a save from version ${v} is dropped with a message`, async ({ page }) => {
     const errors = await startMatch(page);

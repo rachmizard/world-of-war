@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
-import type { GarrisonLoss, Nest, Pos, Proj, Side, Truck, Unit } from '../sim.ts';
+import type { GarrisonLoss, Kind, Nest, Pos, Proj, Side, Truck, Unit } from '../sim.ts';
 import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
 import { app, ui } from './state.ts';
 import type { MessageIcon } from './state.ts';
@@ -456,6 +456,8 @@ function events() {
       announceLostGarrison(e.s, e.i, e, e.why);
     } else if ((e.k === 'locked' || e.k === 'unlocked') && !e.s) {
       announceLock(e.k === 'locked', e.i, e);
+    } else if (e.k === 'rerouted' && !e.s) {
+      announceReroute(e.i);
     } else if (e.k === 'truckTurned' && !e.s) {
       say(`${sectorName(e.i)} jatuh. Truk kembali, pilih sektor lain.`, e, false, 'truck');
       tone([392, 330]);
@@ -469,8 +471,7 @@ function events() {
     } else if (e.k === 'open' && app.mode !== 'menu') {
       announceOpening(e.i);
     } else if (e.k === 'spawn' && !e.s && app.mode !== 'menu') {
-      say(`${U[e.u].n} siap di markas`, field.headquarters[0]);
-      tone([523]);
+      announceArrival(e.u, e.i);
     }
     if (e.k === 'gone' && !e.s && app.mode !== 'menu')
       say(`Kamu kehilangan ${U[e.u].n.toLowerCase()}`, e, true, e.u);
@@ -533,9 +534,41 @@ function announceLoot(side: Side, sector: number, at: Pos) {
 }
 function announceGarrison(side: Side, sector: number, at: Pos) {
   const name = sectorName(sector);
+  const choose = app.touch ? 'Ketuk' : 'Klik';
   if (side) say(`Musuh membangun garnisun di ${name}`, at, false, 'garrison');
-  else say(`Garnisunmu berdiri di ${name}`, at, false, 'garrison');
+  else
+    say(
+      `Garnisunmu berdiri di ${name}. ${choose} sektornya di peta, lalu Titik kumpul.`,
+      at,
+      false,
+      'garrison',
+    );
   tone(side ? [392, 330] : [392, 523, 659]);
+}
+const BACK_TO_HEADQUARTERS = 'Regu baru tiba di markas.';
+const sentence = (words: string) => words[0].toUpperCase() + words.slice(1);
+const nameOfRefuge = (sector?: number) =>
+  sector === undefined ? 'markas' : `garnisun ${sectorName(sector)}`;
+const lockedRallySector = () => {
+  const rally = Sim.rallyPoint(app.G, 0);
+  return rally?.isLocked ? rally.sector : undefined;
+};
+function announceArrival(kind: Kind, sector?: number) {
+  const garrison = sector === undefined ? undefined : Sim.garrisonIn(app.G, sector);
+  const locked = sector === undefined ? lockedRallySector() : undefined;
+  const reason = locked === undefined ? '' : `. ${sentence(nameOfRefuge(locked))} terkunci.`;
+  say(`${U[kind].n} siap di ${nameOfRefuge(sector)}${reason}`, garrison ?? field.headquarters[0]);
+  tone([523]);
+}
+let reroutedAt = -1;
+function announceReroute(sector?: number) {
+  const together = app.G.ev.flatMap((e) =>
+    e.k === 'rerouted' && !e.s && e.i === sector ? [app.slots.indexOf(e.id) + 1] : [],
+  );
+  const numbers = together.join(', ');
+  say(`Garnisun tujuan tertutup. Regu ${numbers} mundur ke ${nameOfRefuge(sector)}.`);
+  if (reroutedAt !== app.G.t) tone([330, 294]);
+  reroutedAt = app.G.t;
 }
 const LOST_TO: Record<GarrisonLoss, string> = {
   raid: 'dihancurkan infanteri musuh',
@@ -545,7 +578,9 @@ const LOST_TO: Record<GarrisonLoss, string> = {
 function announceLostGarrison(side: Side, sector: number, at: Pos, why: GarrisonLoss) {
   const name = sectorName(sector);
   if (!side) {
-    say(`Garnisunmu di ${name} ${LOST_TO[why]}`, at, true, 'garrison');
+    const wasRallyPoint = app.G.ev.some((e) => e.k === 'rallyLost' && !e.s && e.i === sector);
+    const loss = `Garnisunmu di ${name} ${LOST_TO[why]}`;
+    say(wasRallyPoint ? `${loss}. ${BACK_TO_HEADQUARTERS}` : loss, at, true, 'garrison');
     tone([330, 247, 196]);
   } else if (why !== 'sector') {
     say(`Kamu menghancurkan garnisun musuh di ${name}`, at, false, 'garrison');
@@ -562,14 +597,19 @@ function announceLock(isLocked: boolean, sector: number, at: Pos) {
     isLockUntold = [];
   }
   const name = sectorName(sector);
+  const isRallyPoint = Sim.rallyPoint(app.G, 0)?.sector === sector;
   if (!isLocked) {
-    if (!isLockUntold[sector]) say(`Garnisun di ${name} terbuka lagi`, at, false, 'garrison');
+    const news = `Garnisun di ${name} terbuka lagi`;
+    if (!isLockUntold[sector])
+      say(isRallyPoint ? `${news}. Regu baru tiba di sana.` : news, at, false, 'garrison');
     return;
   }
   isLockUntold[sector] = t - (lockedNewsAt[sector] ?? -Infinity) < SECONDS_BETWEEN_LOCK_NEWS;
   if (isLockUntold[sector]) return;
   lockedNewsAt[sector] = t;
-  say(`Garnisun di ${name} terkunci. Usir musuh di dekatnya.`, at, false, 'garrison');
+  if (isRallyPoint)
+    say(`Garnisun di ${name} terkunci. ${BACK_TO_HEADQUARTERS}`, at, true, 'garrison');
+  else say(`Garnisun di ${name} terkunci. Usir musuh di dekatnya.`, at, false, 'garrison');
   tone([330, 294]);
 }
 function settleDust({ x, z }: Pos) {
@@ -1099,6 +1139,7 @@ function world(dt: number, al: number, now: number) {
 }
 
 export {
+  nameOfRefuge,
   centreOf,
   j2,
   view,
