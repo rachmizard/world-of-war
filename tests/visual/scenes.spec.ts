@@ -72,13 +72,12 @@ const looting = () => {
 const drops = () => {
   const G = quietBluff();
   putDrop(G, 0, 2, 6.8);
-  putDrop(G, 1, 3, 5);
+  putDrop(G, 1, 3, 6.8);
   const [x, z] = depotOf(G, 2, 0);
-  const [, enemyZ] = depotOf(G, 3, 1);
   place(G, 0, 'inf', x - 6, z + 4);
   place(G, 0, 'mg', x + 6, z + 6);
   place(G, 1, 'inf', x + 2, z - 22);
-  return { G, cam: { x, z: (z + enemyZ) / 2 + 4, h: 44 } };
+  return { G, cam: { x, z: z - 6, h: 34 } };
 };
 const raid = () => {
   const G = quietBluff();
@@ -262,6 +261,13 @@ for (const team of ['america', 'germany'] as const)
     await play(page, 'low', { ...drops(), team }, 6, ONLY3D);
     await shot(page, `supply-drop-${team}`);
   });
+test('supply drop of the enemy in the fog', async ({ page }) => {
+  const { G } = drops();
+  G.units = [];
+  const [x, z] = depotOf(G, 3, 1);
+  await play(page, 'low', { G, cam: { x, z, h: 34 } }, 6);
+  await shot(page, 'supply-drop-enemy');
+});
 for (const team of ['america', 'germany'] as const)
   test(`nests of the enemy headquarters for ${team}`, async ({ page }) => {
     await play(page, 'mid', { ...siege(), team }, 6, ONLY3D);
