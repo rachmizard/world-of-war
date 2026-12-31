@@ -38,7 +38,7 @@ import { isDamaged } from './garrison.ts';
 import { floats, view, vis } from './fx.ts';
 import { covered, dpr, g2, ov, scr, vh, vw } from './camera.ts';
 import type { FieldTarget } from './lessons.ts';
-import { isInView } from './steps.ts';
+import { isTappable } from './steps.ts';
 
 // --- helpers drawn over the 3D view ---
 const IC = {
@@ -591,6 +591,9 @@ const ARROW_EDGE_PIXELS = 34;
 const LOWEST_TOP_ARROW = 190;
 const BESIDE_DOCK_PIXELS = 90;
 const DOWN = Math.PI / 2;
+const PLATE_AND_SQUAD_HALF_WIDTH = 40;
+const PLATE_AND_SQUAD_HALF_HEIGHT = 34;
+const BADGE_HALF_PIXELS = 26;
 interface Mark {
   x: number;
   y: number;
@@ -627,10 +630,15 @@ function markOf({ kind, id, x, z }: FieldTarget): Mark | null {
   if (kind === 'squad' || kind === 'truck')
     return plate?.sx === undefined
       ? null
-      : { x: plate.sx, y: plate.sy!, halfWidth: 40, halfHeight: 34 };
+      : {
+          x: plate.sx,
+          y: plate.sy!,
+          halfWidth: PLATE_AND_SQUAD_HALF_WIDTH,
+          halfHeight: PLATE_AND_SQUAD_HALF_HEIGHT,
+        };
   const badge = kind === 'strongpoint' ? markers[id] : supplyBadges.get(id);
-  const at = badge ?? (isInView({ x, z }) ? scr(x, 0, z) : null);
-  return at ? { x: at[0], y: at[1], halfWidth: 26, halfHeight: 26 } : null;
+  const [left, top] = badge ?? scr(x, 0, z);
+  return { x: left, y: top, halfWidth: BADGE_HALF_PIXELS, halfHeight: BADGE_HALF_PIXELS };
 }
 function placeOf(target: FieldTarget): Pos {
   if (target.kind === 'truck') return app.G.trucks[0];
@@ -675,7 +683,7 @@ function drawGuideArrow(now: number) {
   g2.strokeStyle = '#ffcf3a';
   g2.lineWidth = 5;
   g2.stroke();
-  const targetMark = markOf(target);
+  const targetMark = isTappable(place) ? markOf(target) : null;
   drawArrow(
     (targetMark && arrowBeside(targetMark, swing * ARROW_BOB_PIXELS)) ?? arrowTowards(place),
   );

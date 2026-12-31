@@ -1,5 +1,6 @@
 import type { Diff, Match } from '../sim.ts';
 import { cam, field } from './core.ts';
+import type { Lesson } from './lessons.ts';
 import { modeOf } from './operations.ts';
 import { app, store, ui } from './state.ts';
 import type { Team } from './state.ts';
@@ -11,7 +12,7 @@ import { begin, clearMatch, demo, pause, play } from './menu.ts';
 interface Save {
   G: Match;
   step: number;
-  learned: string[];
+  learned: Lesson[];
   tips: string[];
   tipEnd: number;
   cam: typeof cam;

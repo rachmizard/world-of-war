@@ -146,6 +146,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/ui/Hud.tsx` | Peta garis depan, tujuan, kartu regu, pembelian, perintah, panduan, pesan |
 | `src/ui/CommandMap.tsx` | Peta komando |
 | `src/ui/GuideArrow.tsx` | Panah dan bingkai panduan di HUD dan Peta komando |
+| `src/ui/SkipGuide.tsx` | Tombol **Lewati panduan** |
 | `src/ui/hudKit.tsx` | Bagian yang dipakai HUD dan Peta komando |
 | `src/ui/Menu.tsx` | Kerangka menu: latar, papan ketik, dan pilihan layar |
 | `src/ui/menu/` | Satu berkas per layar menu, plus `kit.tsx` untuk bagian yang dipakai bersama |

@@ -37,11 +37,12 @@ import {
   toggleRally,
   toggleShop,
 } from '../game/hud.ts';
-import { endTip, skipGuide } from '../game/tutorial.ts';
+import { endTip } from '../game/tutorial.ts';
 import { mute, pause } from '../game/menu.ts';
 import { Cap } from './Cap.tsx';
 import { CommandMap } from './CommandMap.tsx';
 import { GuideArrow } from './GuideArrow.tsx';
+import { SkipGuide, useGuideSentence } from './SkipGuide.tsx';
 import {
   Clock,
   pct,
@@ -238,9 +239,7 @@ function Rail({ h }: { h: HudView }) {
 }
 
 function Goal({ goal }: { goal: string | null }) {
-  const guide = useStore(ui, (s) => s.guide);
-  const touch = useStore(ui, (s) => s.touch);
-  const step = guide && !guide.tip ? guide : null;
+  const step = useGuideSentence();
   if (!step && !goal) return null;
   return (
     <div
@@ -254,19 +253,8 @@ function Goal({ goal }: { goal: string | null }) {
         <Icon k="i-go" className="size-4 rotate-90" />
       </i>
       <div className="pt-0.5">
-        {step ? word(step.t, touch) : goal}
-        {step && (
-          <button
-            type="button"
-            id="skip"
-            aria-keyshortcuts="L"
-            className="-mb-2 flex items-center gap-1.5 border-0 bg-transparent p-0 text-[14.5px] font-medium text-pale"
-            onClick={skipGuide}
-          >
-            <span className="underline">Lewati panduan</span>
-            <Cap k="L" className="" />
-          </button>
-        )}
+        {step ?? goal}
+        {step && <SkipGuide id="skip" className="-mb-2" />}
       </div>
     </div>
   );

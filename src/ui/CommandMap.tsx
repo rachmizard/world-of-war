@@ -29,9 +29,9 @@ import {
   noteOnSending,
   pct,
   sentence,
-  word,
 } from './hudKit.tsx';
 import { Icon } from './Icon.tsx';
+import { SkipGuide, useGuideSentence } from './SkipGuide.tsx';
 import { Terrain } from './menu/SectorMap.tsx';
 
 const { halfWidth, halfDepth, width: metresWide, depth: metresDeep } = field;
@@ -334,8 +334,7 @@ function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarte
 }
 function Orders({ h }: { h: HudView }) {
   const touch = useStore(ui, (state) => state.touch);
-  const guide = useStore(ui, (state) => state.guide);
-  const step = guide && !guide.tip ? word(guide.t, touch) : null;
+  const step = useGuideSentence();
   const { truck, supplySector: index } = h;
   const sector = h.sectors[index];
   if (!sector)
@@ -412,6 +411,7 @@ function UnderFire({ h }: { h: HudView }) {
 
 function CommandMap({ h, map }: { h: HudView; map: CommandMapView }) {
   const sheet = useRef<HTMLDivElement>(null);
+  const isGuided = !!useGuideSentence();
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     sheet.current!.focus();
@@ -428,17 +428,25 @@ function CommandMap({ h, map }: { h: HudView; map: CommandMapView }) {
       className="absolute inset-0 z-10 grid touch-none grid-rows-[48px_minmax(0,1fr)_110px] gap-1.5 bg-paper p-1.5 text-print outline-none short:grid-cols-[minmax(0,1fr)_clamp(228px,36vw,300px)] short:grid-rows-[48px_minmax(0,1fr)_110px] short:gap-x-3 desk:grid-cols-[minmax(0,1fr)_360px] desk:gap-x-6 desk:p-4"
     >
       <header className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 pl-1 short:col-start-2 desk:col-start-2">
-        <h2
-          id="map-title"
-          className="min-w-0 flex-1 font-stencil text-[21px]/none font-normal max-[374px]:text-[18px]/none short:text-[18px]/none desk:text-[26px]/none"
-        >
-          Peta komando
-          {map.isSlowed && (
-            <span id="slowed" className="mt-1 block font-sans text-[13px]/none font-semibold">
-              Waktu melambat
-            </span>
+        <div className="min-w-0 flex-1">
+          <h2
+            id="map-title"
+            className="font-stencil text-[21px]/none font-normal max-[374px]:text-[18px]/none short:text-[18px]/none desk:text-[26px]/none"
+          >
+            Peta komando
+            {map.isSlowed && !isGuided && (
+              <span id="slowed" className="mt-1 block font-sans text-[13px]/none font-semibold">
+                Waktu melambat
+              </span>
+            )}
+          </h2>
+          {isGuided && (
+            <SkipGuide
+              id="map-skip"
+              className="relative mt-1 min-h-0 before:absolute before:-inset-x-1 before:-top-3 before:-bottom-2"
+            />
           )}
-        </h2>
+        </div>
         <span className={h.isEnding ? 'rounded-[2px] bg-bad px-2 py-1 text-white' : ''}>
           <Clock h={h} id="map-clock" />
         </span>

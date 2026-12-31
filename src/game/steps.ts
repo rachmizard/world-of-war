@@ -9,7 +9,7 @@ const FIELD_CANVASES = ['gl', 'ov'];
 const isFieldAt = (x: number, y: number) =>
   FIELD_CANVASES.includes(document.elementFromPoint(x, y)?.id ?? '');
 const bottomOfGuide = () => document.getElementById('guide')?.getBoundingClientRect().bottom ?? 0;
-function isInView({ x, z }: Pos) {
+function isTappable({ x, z }: Pos) {
   const [left, top] = scr(x, 0, z);
   return (
     left > VIEW_MARGIN_PIXELS &&
@@ -25,7 +25,7 @@ const situation = (): Situation => ({
   supplySector: app.supplySector,
   isShopOpen: app.isShopOpen,
   isCommandMapOpen: app.isCommandMapOpen,
-  isInView,
+  isTappable,
 });
 
-export { isInView, mine, situation };
+export { isTappable, mine, situation };

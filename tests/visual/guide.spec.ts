@@ -62,21 +62,32 @@ async function press(page: Page, gesture: Gesture, x: number, y: number, isOrder
   if (gesture === 'touch') await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y, { button: isOrder ? 'right' : 'left' });
 }
-async function dragDown(page: Page) {
+async function dragAgainstArrow(page: Page) {
+  const { angle } = (await fieldArrow(page))!;
+  const { width, height } = page.viewportSize()!;
+  const start = { x: width * 0.4, y: height * 0.45 };
+  const reach = height * 0.25;
   const client = await page.context().newCDPSession(page);
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y: number) =>
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', share: number) =>
     client.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: type === 'touchEnd' ? [] : [{ x: 120, y }],
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [
+              {
+                x: start.x - Math.cos(angle) * reach * share,
+                y: start.y - Math.sin(angle) * reach * share,
+              },
+            ],
     });
-  const { height } = page.viewportSize()!;
-  await send('touchStart', height * 0.4);
-  for (const share of [0.5, 0.6, 0.7]) await send('touchMove', height * share);
+  await send('touchStart', 0);
+  for (const share of [0.33, 0.66, 1]) await send('touchMove', share);
   await send('touchEnd', 0);
 }
 async function moveCamera(page: Page, gesture: Gesture) {
   if (gesture === 'touch') {
-    await dragDown(page);
+    await dragAgainstArrow(page);
     return;
   }
   await page.keyboard.down('w');
@@ -250,6 +261,25 @@ test.describe('phone', () => {
     await run(page, 4);
     await expect(page.locator('#command-map')).toHaveCount(0);
     expect(await words(page)).toBe('Tunggu truk menurunkan peti di sektor 2.');
+  });
+  test('the guide can be skipped on Peta komando', async ({ page }) => {
+    await resumeMatch(page, { learned: learnedBefore('truck') });
+    await page.locator('#map-open').tap();
+    await run(page, 4);
+    const { x, y, height } = (await page.locator('#map-skip').boundingBox())!;
+    await page.touchscreen.tap(x + 10, y + height + 5);
+    await run(page, 4);
+    await expect(page.locator('#map-skip')).toHaveCount(0);
+    await expect(page.locator('#command-map')).toBeVisible();
+    expect((await snap(page)).G.hold).toBe(0);
+  });
+  test('the arrow leaves the pause menu alone', async ({ page }) => {
+    await resumeMatch(page, { learned: learnedBefore('truck') });
+    await expect(ring(page)).toBeVisible();
+    await page.locator('#pause').tap();
+    await run(page, 2);
+    await expect(ring(page)).toHaveCount(0);
+    await expect(page.locator('#guide-arrow')).toHaveCount(0);
   });
   test('the player without infantry is led to the shop', async ({ page }) => {
     const G = Sim.newGame(5, 'easy', true);

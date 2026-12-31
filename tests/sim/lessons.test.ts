@@ -13,7 +13,6 @@ import {
 } from '../../src/game/lessons.ts';
 import { BLUFF, ENEMY, PLAYER, headquarters, own, place, strongpoints } from './kit.ts';
 
-const LAST_CARD = 8;
 const SECONDS_TO_REACT = 2;
 const MOST_SECONDS = 400;
 const bluffPoints = strongpoints.flatMap(({ sector }, i) => (sector === BLUFF ? [i] : []));
@@ -21,7 +20,7 @@ const bluffPoints = strongpoints.flatMap(({ sector }, i) => (sector === BLUFF ? 
 class Learner {
   G: Match;
 
-  learned = new Set<string>();
+  learned = new Set<Lesson>();
 
   said: string[] = [];
 
@@ -35,7 +34,7 @@ class Learner {
       supplySector: -1,
       isShopOpen: false,
       isCommandMapOpen: false,
-      isInView: () => true,
+      isTappable: () => true,
     };
     this.notice();
   }
@@ -186,7 +185,7 @@ test('taking the bluff does not wake the enemy, but attacking its own sector doe
 });
 
 test('lessons done early are skipped, whatever the order', () => {
-  const learner = new Learner();
+  const learner = new Learner(Sim.newGame(5, 'easy', true));
   const { G } = learner;
   Sim.sendTruck(G, PLAYER, 0);
   learner.pass(20);
@@ -333,7 +332,7 @@ test('eight squads without infantry end the wait, because nothing else can', () 
   const { G } = learner;
   learner.follow(() => learner.lesson() === 'garrison');
   loseAll(G, 'inf');
-  for (let card = 0; card < LAST_CARD; card++) place(G, PLAYER, 'mg', headquarters[0]);
+  for (let card = 0; card < CFG.popMax; card++) place(G, PLAYER, 'mg', headquarters[0]);
   own(G, PLAYER, 1);
   learner.pass(30);
   assert.equal(G.hold, 0);
@@ -342,7 +341,7 @@ test('eight squads without infantry end the wait, because nothing else can', () 
 
 test('a target out of view is reached by its card or by moving the camera', () => {
   const learner = new Learner();
-  learner.situation.isInView = () => false;
+  learner.situation.isTappable = () => false;
   assert.equal(learner.instruction().target.kind, 'squadCard');
   learner.obey(learner.instruction());
   learner.notice();
@@ -378,4 +377,19 @@ test('the first strongpoint is on the bluff', () => {
   learner.notice();
   const { target } = learner.instruction();
   assert.ok('id' in target && bluffPoints.includes(target.id));
+});
+
+test('on the map, a crate to build leads straight out of it', () => {
+  const G = Sim.newGame(5, 'easy', true);
+  const { x, z } = Sim.field(G.map).sectors[1].depots[PLAYER];
+  G.crates = [{ id: G.ids++, sector: 1, x, z, looted: 0, built: 0, con: false }];
+  const { target } = instructionFor('garrison', {
+    G,
+    selected: new Set(),
+    supplySector: -1,
+    isShopOpen: false,
+    isCommandMapOpen: true,
+    isTappable: () => true,
+  });
+  assert.equal(target.kind, 'closeMap');
 });

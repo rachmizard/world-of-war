@@ -55,8 +55,8 @@ const PIXELS_PER_TRY = 2;
 function placeBeside(target: Box, panels: Box[]) {
   const middleX = (target.left + target.right) / 2;
   const middleY = (target.top + target.bottom) / 2;
-  const fromMiddle = (target.right - target.left) / 2;
-  const fromCentre = (target.bottom - target.top) / 2;
+  const halfWidth = (target.right - target.left) / 2;
+  const halfHeight = (target.bottom - target.top) / 2;
   const isFree = (spot: Box) =>
     spot.left >= 0 &&
     spot.top >= 0 &&
@@ -64,7 +64,7 @@ function placeBeside(target: Box, panels: Box[]) {
     spot.bottom <= window.innerHeight &&
     !panels.some((panel) => touches(spot, panel));
   const spots = WAYS.flatMap(({ across, down, turn }) => {
-    const nearest = (across ? fromMiddle : fromCentre) + GAP_PIXELS + ARROW_PIXELS / 2;
+    const nearest = (across ? halfWidth : halfHeight) + GAP_PIXELS + ARROW_PIXELS / 2;
     for (let far = nearest; far < window.innerHeight + window.innerWidth; far += PIXELS_PER_TRY) {
       const x = middleX + across * far;
       const y = middleY + down * far;
@@ -76,7 +76,7 @@ function placeBeside(target: Box, panels: Box[]) {
 }
 
 function GuideArrow({ h }: { h: HudView }) {
-  const target = useStore(ui, ({ guide }) => guide?.target);
+  const target = useStore(ui, ({ guide, mode }) => (mode === 'play' ? guide?.target : undefined));
   const ring = useRef<HTMLDivElement>(null);
   const arrow = useRef<HTMLDivElement>(null);
   const isMapOpen = !!h.commandMap;

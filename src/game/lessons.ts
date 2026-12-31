@@ -11,7 +11,7 @@ interface Situation {
   supplySector: number;
   isShopOpen: boolean;
   isCommandMapOpen: boolean;
-  isInView: (place: Pos) => boolean;
+  isTappable: (place: Pos) => boolean;
 }
 type FieldTarget = Pos & {
   on: 'field';
@@ -67,9 +67,9 @@ const at = (kind: Exclude<HudTarget['kind'], 'squadCard' | 'sector'>): HudTarget
 const press = (what: string): Words => `Tekan ${what}.`;
 const wait = (t: Words, target: GuideTarget): Instruction => ({ t, target, isWait: true });
 
-function selectSquad({ isInView }: Situation, squads: Unit[]): Instruction {
-  const squad = squads.find(isInView) ?? squads[0];
-  const target: GuideTarget = isInView(squad)
+function selectSquad({ isTappable }: Situation, squads: Unit[]): Instruction {
+  const squad = squads.find(isTappable) ?? squads[0];
+  const target: GuideTarget = isTappable(squad)
     ? field('squad', squad.id, squad)
     : { on: 'hud', kind: 'squadCard', id: squad.id };
   const name = isInfantry(squad) ? 'infanterimu' : 'senapan mesinmu';
@@ -109,8 +109,8 @@ const strongpointsToTake = (G: Match) =>
   Sim.field(G.map)
     .strongpoints.map((place, i) => ({ place, i }))
     .filter(({ i }) => G.pt[i].own !== MINE);
-function sendSquad({ isInView }: Situation, target: FieldTarget): Instruction {
-  if (!isInView(target))
+function sendSquad({ isTappable }: Situation, target: FieldTarget): Instruction {
+  if (!isTappable(target))
     return {
       t: [
         'Geser kamera ke arah panah dengan tombol W, A, S, D.',
@@ -126,10 +126,17 @@ function sendSquad({ isInView }: Situation, target: FieldTarget): Instruction {
     target,
   };
 }
+const isEnemySeenNear = (G: Match, place: Pos) =>
+  G.units.some((u) => u.s !== MINE && u.vis && Sim.D(u, place) < CFG.garrison.lockMetres);
 function takeStrongpoint(situation: Situation): Instruction {
   const { G, selected } = situation;
   const candidates = strongpointsToTake(G);
-  const open = candidates.filter(({ i }) => !Sim.captureBlock(G, MINE, i));
+  const open = candidates
+    .filter(({ i }) => !Sim.captureBlock(G, MINE, i))
+    .sort(
+      ({ place: a }, { place: b }) =>
+        +isEnemySeenNear(G, a) - +isEnemySeenNear(G, b) || Math.abs(a.x) - Math.abs(b.x),
+    );
   const squads = mySquads(G).filter(isOnFoot);
   const underWay = open.find(({ place }) => squads.some((u) => isBoundFor(u, place, CFG.capR)));
   if (underWay) {
@@ -140,7 +147,8 @@ function takeStrongpoint(situation: Situation): Instruction {
     return wait(words, field('strongpoint', i, place));
   }
   const closed = candidates.find(({ i }) => Sim.captureBlock(G, MINE, i)?.why === 'notYetOpen');
-  const [chosen = closed ?? candidates[0]] = open;
+  const chosen =
+    open.find(({ place }) => situation.isTappable(place)) ?? open[0] ?? closed ?? candidates[0];
   const target = field('strongpoint', chosen.i, chosen.place);
   if (!open.length) return wait('Tunggu sampai sektor ini terbuka.', target);
   const missing = findSquad(situation, isOnFoot);
@@ -150,8 +158,6 @@ function takeStrongpoint(situation: Situation): Instruction {
   return sendSquad(situation, target);
 }
 
-const isEnemySeenNear = (G: Match, place: Pos) =>
-  G.units.some((u) => u.s !== MINE && u.vis && Sim.D(u, place) < CFG.garrison.lockMetres);
 function sectorToSupply({ G, supplySector }: Situation) {
   const { sectors } = Sim.field(G.map);
   const candidates = G.sectors
@@ -161,13 +167,15 @@ function sectorToSupply({ G, supplySector }: Situation) {
   const safe = candidates.find((i) => !isEnemySeenNear(G, sectors[i].depots[MINE]));
   return safe ?? candidates[0];
 }
+const KINDS_ON_COMMAND_MAP: GuideTarget['kind'][] = ['sector', 'sendTruck', 'rally'];
 function pressInSector(
-  { supplySector }: Situation,
+  { supplySector, isCommandMapOpen }: Situation,
   sector: number,
   purpose: string,
   key: Instruction,
 ): Instruction {
-  if (supplySector === sector) return key;
+  const isKeyOutOfReach = isCommandMapOpen && !KINDS_ON_COMMAND_MAP.includes(key.target.kind);
+  if (supplySector === sector || isKeyOutOfReach) return key;
   const where = `sektor ${sector + 1} di peta untuk ${purpose}`;
   return {
     t: [`Klik ${where}.`, `Ketuk ${where}.`],
@@ -252,9 +260,8 @@ const TEACH: Record<Lesson, (situation: Situation) => Instruction> = {
 };
 const lessonsDone = (situation: Situation) =>
   LESSONS.filter((lesson) => IS_DONE[lesson](situation));
-const nextLesson = (learned: Set<string>) => LESSONS.findIndex((lesson) => !learned.has(lesson));
+const nextLesson = (learned: Set<Lesson>) => LESSONS.findIndex((lesson) => !learned.has(lesson));
 
-const KINDS_ON_COMMAND_MAP = ['sector', 'sendTruck', 'rally'];
 function instructionFor(lesson: Lesson, situation: Situation): Instruction {
   const instruction = TEACH[lesson](situation);
   const { isCommandMapOpen } = situation;
@@ -266,15 +273,8 @@ const hasTakenFromEnemy = (G: Match) =>
   Sim.field(G.map).strongpoints.some(
     ({ sector }, i) => G.sectors[sector].own === 1 && G.pt[i].own === MINE,
   );
-const isEnemyWaitOver = (G: Match, learned: Set<string>) =>
+const isEnemyWaitOver = (G: Match, learned: Set<Lesson>) =>
   learned.has('garrison') || hasTakenFromEnemy(G) || isOutOfInfantryForGood(G);
 
-export {
-  LESSONS,
-  instructionFor,
-  isEnemyWaitOver,
-  isOutOfInfantryForGood,
-  lessonsDone,
-  nextLesson,
-};
+export { LESSONS, instructionFor, isEnemyWaitOver, lessonsDone, nextLesson };
 export type { FieldTarget, GuideTarget, HudTarget, Instruction, Lesson, Situation };

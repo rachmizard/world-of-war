@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import type { BuildBlock, Diff, FrontMark, Kind, Match, Pos, TruckState } from '../sim.ts';
 import { FIRST_BATTLE_MODE, fixedTeam, isBattleMode } from './operations.ts';
 import type { BattleMode, Team } from './operations.ts';
-import type { GuideTarget } from './lessons.ts';
+import type { GuideTarget, Lesson } from './lessons.ts';
 
 const store = {
   get<V>(k: string): V | null {
@@ -242,7 +242,7 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   alert: Pos | null;
   ptr: [number, number] | null;
   step: number;
-  learned: Set<string>;
+  learned: Set<Lesson>;
   tips: Set<string>;
   tipEnd: number;
   acc: number;
