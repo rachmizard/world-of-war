@@ -236,7 +236,9 @@ const fly = (id: number, x: number, z: number) => {
 const PROPELLER_HERTZ = [71, 74.5, 142];
 const PROPELLER_FILTER_HERTZ = 520;
 const PROPELLER_VOLUME = 0.11;
-const SECONDS_TO_FADE = 0.3;
+const SECONDS_UNTIL_FADING = 0.3;
+const FADE_SECONDS = 0.2;
+const PAN_SECONDS = 0.1;
 const SECONDS_UNTIL_SILENT = 2;
 function startPropeller(context: AudioContext): Propeller {
   const filter = context.createBiquadFilter();
@@ -266,9 +268,9 @@ function mixAircraft(context: AudioContext, seconds: number) {
     plane.propeller ??= startPropeller(context);
     const { gain, pan } = plane.propeller;
     const { v, p } = hear(plane.x, plane.z);
-    const isGone = plane.secondsUnheard > SECONDS_TO_FADE;
-    gain.gain.setTargetAtTime(isGone ? 0 : PROPELLER_VOLUME * v, context.currentTime, 0.2);
-    pan.pan.setTargetAtTime(p, context.currentTime, 0.1);
+    const isGone = plane.secondsUnheard > SECONDS_UNTIL_FADING;
+    gain.gain.setTargetAtTime(isGone ? 0 : PROPELLER_VOLUME * v, context.currentTime, FADE_SECONDS);
+    pan.pan.setTargetAtTime(p, context.currentTime, PAN_SECONDS);
     if (plane.secondsUnheard < SECONDS_UNTIL_SILENT) continue;
     stopPropeller(plane.propeller);
     aircraft.delete(id);
@@ -323,6 +325,7 @@ function mix(dt: number) {
   } else if (!el.paused && out.mus.gain.value < 0.01) el.pause();
   if (!on) {
     for (const c of loops.values()) set(c.g, 0);
+    for (const { propeller } of aircraft.values()) if (propeller) set(propeller.gain, 0);
     return;
   }
   for (const [id, k] of tanks) {

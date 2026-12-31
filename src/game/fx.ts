@@ -750,7 +750,7 @@ function moveTruck(truck: Truck, dt: number, betweenSteps: number) {
     part(0, x, y + 1.9, z, 0.4, 2, 0, 1.6, 0.4, 1.9, '#3a3632', 0.7);
 }
 const openedParachutes = new Set<number>();
-function hearDrops() {
+function playDropSounds() {
   for (const drop of app.G.drops) {
     const { x, z } = aircraftAt(drop, drop.landsIn);
     fly(drop.id, x, z);
@@ -1040,7 +1040,7 @@ function world(dt: number, al: number, now: number) {
     fire(x, hAt(x, z) + 0.7, z, 1.2, clamp(0.8 - seconds / 32, 0.1, 0.8));
   if (app.mode !== 'menu') {
     for (const truck of app.G.trucks) moveTruck(truck, dt, al);
-    hearDrops();
+    playDropSounds();
     for (const nest of app.G.nests) {
       smokeOverNest(nest, dt);
       const secondsBurning = app.G.t - nest.hit;

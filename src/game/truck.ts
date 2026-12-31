@@ -55,7 +55,6 @@ const part = new T.Matrix4();
 const slope = new T.Vector3();
 const turned = new T.Quaternion();
 const drawn = { trucks: [0, 0], crates: [0, 0], wheels: 0 };
-const PLAIN_CRATE = 0;
 
 const isTruckVisible = (truck: Truck) => {
   if (app.mode === 'menu' || truck.st === 'lost') return false;
@@ -151,11 +150,11 @@ function addCrate(side: number, id: number, { x, y, z }: Pos & { y: number }) {
 }
 function addCrates() {
   if (app.mode === 'menu') return;
-  for (const { id, x, z, sector } of app.G.crates) {
+  for (const { id, x, z, sector, waitsFor } of app.G.crates) {
     const { own } = app.G.sectors[sector];
     const y = foot(x, z);
     if (isInView(x, y, z, REACH_WITH_SHADOW_METRES))
-      addCrate(own < 0 ? PLAIN_CRATE : own, id, { x, y, z });
+      addCrate(own < 0 ? waitsFor : own, id, { x, y, z });
   }
   for (const crate of cratesInTheAir) addCrate(crate.side, crate.id, crate);
 }

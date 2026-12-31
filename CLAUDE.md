@@ -77,13 +77,14 @@ Cloudflare Workers static assets, no Worker script: `wrangler.jsonc` uploads `di
   - Until the attacker owns a sector, `T`, `Y`, `V` and `K` give the reason through the order for `Sim.nextToTake()`.
 - **Supply** (`runSupply` in `sim.ts`): each side has one truck in `G.trucks`, which is not in `G.units`, so nothing counts or selects it. Its ids are `-1` and `-2`, so weapons aim at it like at a squad: use `Sim.target()` for anything that may be a truck, and `Sim.get()` for squads only. `truck.sector` is its standing duty; it stays when the truck is lost or the sector falls. `direct()` decides from that duty whether the truck drives out, turns back or waits. A truck at home is safe.
   - `G.crates` has no owner: a crate belongs to the owner of its sector. `depots` in `maps.ts` says where each side unloads.
-  - `isSupplied()` answers whether a sector needs no crate: it has a crate or a garrison.
+  - `isSupplied()` answers whether a sector needs no crate: it has a crate, a garrison or a falling drop.
   - `Sim.sendTruck()`, `recallTruck()` and `truckBlock()` work for both sides, and the enemy gives the same orders (**Enemy supply**).
   - `supplyModels.ts` holds the truck and the crate of each team, one mesh with vertex colours each, and `truck.ts` moves them as instances. A crate shows the model of the side that holds it now.
 - **Supply drop** (`callDrop`, `dropBlock`, `fall` in `sim.ts`, numbers in `CFG.drop`): `G.drops` holds the crates in the air, and `G.sd[s].dropReadyAt` says when the side may call again. Both sides use the same order.
   - It reaches the own sectors and the sector the side can take next, also during its pause. The defender of a breakthrough can never advance, so it reaches only its own.
   - `isSupplied()` counts a falling drop, so a sector never gets two crates: a second drop is refused, and the truck turns back or waits.
-  - It lands on the depot of the side that called it and becomes an ordinary crate, with no memory of the drop. The owner of the sector at that moment has it. In a sector without an owner nobody can build from it, and either side can loot it.
+  - It lands on the depot of the side that called it and becomes an ordinary crate, with no memory of the drop. The owner of the sector has it. In a sector without an owner nobody can build from it.
+  - `crate.waitsFor` is the caller of a drop that landed in a sector it did not own yet, until it owns that sector, and `-1` for every other crate. The caller cannot loot such a crate, or its squads would eat the drop that waits for the sector to fall.
   - The price stays above `CFG.crate.lootSupplies`, or looting an own drop would pay.
   - The bot (`directDrops`) calls only when its truck is lost or an enemy it can see stands near the road (`isRoadCut`), or before it owns a sector and holds half of the points there (`isBeachheadWon`).
   - `drop.ts` draws the aircraft and the parachute as instances, `dropModels.ts` holds the models, and `truck.ts` draws the crate below, so `drawDrops()` runs before `drawSupply()`. No fog check exists anywhere for a drop: both sides may see it. The sounds are synthesized.

@@ -47,7 +47,7 @@ function OwnerMark({ own, className, number }: OwnerMarkProps) {
     </svg>
   );
 }
-const CRATE_OF = ['ada petimu', 'ada peti musuh', 'ada peti tanpa pemilik'];
+const CRATE_BY_OWNER = ['ada petimu', 'ada peti musuh', 'ada peti tanpa pemilik'];
 function describeSector(sector: SectorView, name: string, isServed: boolean) {
   const { own, touchesFront, opensIn, strongpoints, hasCrate, garrison, built, drop } = sector;
   const facts = [`${name}, ${holderOf(own)}`];
@@ -56,7 +56,7 @@ function describeSector(sector: SectorView, name: string, isServed: boolean) {
     facts.push(`${own ? 'garnisun musuh' : 'garnisunmu'} ${state}`);
     if (garrison.isRally) facts.push(garrison.isLocked ? 'titik kumpul tertutup' : 'titik kumpul');
   }
-  if (hasCrate) facts.push(CRATE_OF[mark(own)]);
+  if (hasCrate) facts.push(CRATE_BY_OWNER[mark(own)]);
   if (drop) facts.push(drop.side ? 'peti musuh sedang jatuh' : 'droping sedang jatuh');
   if (built > 0) facts.push(`garnisun ${percent(built)} jadi`);
   if (isServed) facts.push('tujuan truk');
@@ -159,11 +159,11 @@ function describeGarrison({ isLocked, isRaided, isRally }: GarrisonView, own: nu
   if (isLocked) return `${isRally ? 'Titik kumpul' : 'Garnisun'} terkunci. Usir musuh`;
   return isRally ? 'Regu baru tiba di sini' : 'Garnisun terbuka';
 }
-function describeCrate({ own, isCrateContested, built, hasBuilder }: SectorView) {
+function describeCrate({ own, isCrateForMe, isCrateContested, built, hasBuilder }: SectorView) {
   if (isCrateContested) return 'Peti diperebutkan. Usir musuh';
   if (built > 0)
     return `${own ? 'Garnisun musuh' : 'Garnisun'} ${percent(built)} jadi${hasBuilder ? '' : ', berhenti'}`;
-  if (own < 0) return 'Peti tanpa pemilik. Rebut sektornya';
+  if (isCrateForMe) return 'Petimu. Rebut sektornya dulu';
   return own ? 'Peti musuh. Jarah dengan infanteri' : 'Peti siap jadi garnisun';
 }
 function describeDuty({ st, replacedIn }: TruckView) {
@@ -202,8 +202,10 @@ function noteOnDrop({ drop, dropBlock }: SectorView) {
       return 'Sudah ada';
     case 'fallen':
       return 'Sudah jatuh';
+    case 'notOurs':
+      return 'Kejauhan';
     default:
-      return 'Terlalu jauh';
+      return dropBlock satisfies never;
   }
 }
 interface SupplyKey {

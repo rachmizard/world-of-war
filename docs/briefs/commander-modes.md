@@ -122,6 +122,6 @@ One issue and one pull request per stage. Nothing is deployed until stage 2 is d
 
 ## Open
 
-- Price of a supply drop: set by the balance tests.
+- Price of a supply drop: 80, set by the balance tests (#66).
 - HUD layout: picked from the three mockups.
 - Frame rate targets: set after the first phone measurement.

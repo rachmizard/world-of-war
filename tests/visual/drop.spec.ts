@@ -109,7 +109,7 @@ test('a refusal says that it is too expensive, cooling down or out of range', as
   await expect(dropKey(cooling)).toContainText(/Siap 1:1[12]/);
   await expect(messages(cooling)).toContainText(/Droping siap 1:1[12] lagi/);
   await refuse(cooling, HEADQUARTERS);
-  await expect(dropKey(cooling)).toContainText('Terlalu jauh');
+  await expect(dropKey(cooling)).toContainText('Kejauhan');
   await expect(messages(cooling)).toContainText(
     'Droping hanya ke sektormu atau garis depan. Rebut dulu Tebing.',
   );
@@ -122,7 +122,7 @@ test('Peta komando shows the same reasons', async ({ page }) => {
   await start(page, G);
   await page.keyboard.press('m');
   await row(page, HEADQUARTERS).click();
-  await expect(dropKey(page)).toContainText('Terlalu jauh');
+  await expect(dropKey(page)).toContainText('Kejauhan');
   await dropKey(page).click({ force: true });
   await expect(messages(page)).toContainText('Droping hanya ke sektormu atau garis depan');
   await row(page, SEA_WALL).click();

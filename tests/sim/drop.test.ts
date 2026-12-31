@@ -127,17 +127,27 @@ for (const side of SIDES) {
     own(match, foe, BLUFF);
     dropNow(match, side, BLUFF);
     const crate = Sim.crateIn(match, BLUFF)!;
-    const raider = place(match, side, 'inf', crate);
-    pass(match, 2);
-    assert.ok(crate.looted > 0);
-    assert.equal(crate.built, 0);
-    match.units = match.units.filter((u) => u !== raider);
+    const waiting = place(match, side, 'inf', crate);
+    pass(match, CFG.crate.lootSeconds + 1);
+    assert.deepEqual([crate.looted, crate.built], [0, 0]);
+    match.units = match.units.filter((u) => u !== waiting);
     assert.equal(build(match, foe, BLUFF).garrison.s, foe);
   });
 }
 
-test('looting your own drop never pays', () => {
-  assert.ok(CFG.crate.lootSupplies < cost);
+test('the caller cannot loot a drop that waits for its sector, but can once it was lost there', () => {
+  const match = richMatch();
+  dropNow(match, PLAYER, BLUFF);
+  const crate = Sim.crateIn(match, BLUFF)!;
+  const squad = place(match, PLAYER, 'inf', crate);
+  pass(match, CFG.crate.lootSeconds + 1);
+  assert.equal(crate.looted, 0);
+  match.units = [];
+  own(match, PLAYER, BLUFF);
+  pass(match, 1);
+  own(match, ENEMY, BLUFF);
+  match.units = [squad];
+  assert.ok(kindsOf(pass(match, CFG.crate.lootSeconds + 1)).includes('looted'));
 });
 
 test('a sector that has a crate, a garrison or a falling drop takes no other', () => {
@@ -177,7 +187,7 @@ test('a sector that changes hands during the fall gives the crate to its new own
   assert.equal(build(match, ENEMY, BLUFF).garrison.s, ENEMY);
 });
 
-test('nobody builds from a crate in a sector without an owner, and either side can loot it', () => {
+test('nobody builds from a crate in a sector without an owner, and only the other side loots it', () => {
   for (const side of SIDES) {
     const match = richMatch();
     dropNow(match, PLAYER, BLUFF);
@@ -187,7 +197,7 @@ test('nobody builds from a crate in a sector without an owner, and either side c
     assert.equal(crate.built, 0);
     assert.deepEqual(
       about(events, 'looted').map((e) => 's' in e && e.s),
-      [side],
+      side === ENEMY ? [ENEMY] : [],
     );
   }
 });

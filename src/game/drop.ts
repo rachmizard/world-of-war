@@ -23,6 +23,8 @@ const SECONDS_TO_OPEN = 0.9;
 const FURLED = 0.15;
 const CRATE_TOP = 1.6;
 const SWAY = 0.09;
+const SWAY_RADIANS_PER_SECOND = 2.1;
+const ABOVE_GRASS = 0.05;
 const SECONDS_TO_COLLAPSE = 1.1;
 const SECONDS_ON_THE_GROUND = 6;
 const FLAT = 0.07;
@@ -64,7 +66,7 @@ function addFalling({ id, s, x, z }: Drop, landsIn: number) {
   if (!isInView(x, y, z, PARACHUTE_REACH_METRES)) return;
   const secondsOpen = SECONDS_UNDER_PARACHUTE - landsIn;
   const open = lerp(FURLED, 1, clamp(secondsOpen / SECONDS_TO_OPEN, 0, 1));
-  const sway = Math.sin(landsIn * 2.1 + id) * SWAY * clamp(landsIn, 0, 1);
+  const sway = Math.sin(landsIn * SWAY_RADIANS_PER_SECOND + id) * SWAY * clamp(landsIn, 0, 1);
   cratesInTheAir.push({ id, side: s, x, y, z });
   place.position.set(x, y + CRATE_TOP, z);
   place.rotation.set(0, id, sway);
@@ -77,7 +79,7 @@ function addFallen({ side, x, z, seconds }: FallenParachute) {
   const collapsed = clamp(seconds / SECONDS_TO_COLLAPSE, 0, 1);
   place.position.set(
     x + SLIDES_ASIDE_METRES * collapsed,
-    y + CRATE_TOP * (1 - collapsed) + 0.05,
+    y + CRATE_TOP * (1 - collapsed) + ABOVE_GRASS,
     z,
   );
   place.rotation.set(0, x, 0);

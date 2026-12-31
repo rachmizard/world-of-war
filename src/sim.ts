@@ -125,6 +125,7 @@ export type BuildBlock = TruckBlock | { why: 'alreadyBuilt' } | { why: 'noCrate'
 export type RallyBlock = TruckBlock | { why: 'noGarrison' } | { why: 'locked' };
 export interface Crate extends Pos {
   id: number;
+  waitsFor: number;
   sector: number;
   looted: number;
   built: number;
@@ -255,6 +256,8 @@ interface BotPriorities {
   nestInSightMetres: number;
   nestGrenadeMetres: number;
   sectorsToSupply: number;
+  roadDangerMetres: number;
+  beachheadShare: number;
   buildMetres: number;
   protectMetres: number;
   mostProtectors: number;
@@ -383,7 +386,7 @@ const CFG: Config = {
     aimPenaltyMetres: 8,
   },
   crate: { reach: 5, lootSeconds: 6, lootSupplies: 60 },
-  drop: { cost: 120, fallSeconds: 10, secondsBetween: 120 },
+  drop: { cost: 80, fallSeconds: 10, secondsBetween: 120 },
   nest: {
     hp: 140,
     radius: 1.5,
@@ -439,6 +442,8 @@ const CFG: Config = {
     nestInSightMetres: 32,
     nestGrenadeMetres: 24,
     sectorsToSupply: 2,
+    roadDangerMetres: 15,
+    beachheadShare: 0.5,
     buildMetres: 45,
     protectMetres: 40,
     mostProtectors: 2,
@@ -1275,6 +1280,7 @@ const Sim = (() => {
     direct(G, truck);
     return true;
   }
+  const FOR_NOBODY = -1;
   const crateIn = (G: Match, sector: number) => G.crates.find((crate) => crate.sector === sector);
   const dropInto = (G: Match, sector: number) => G.drops.find((drop) => drop.sector === sector);
   const isSupplied = (G: Match, sector: number) =>
@@ -1302,13 +1308,14 @@ const Sim = (() => {
       drop.landsIn -= C.dt;
       if (!hasLanded(drop)) continue;
       const { id, s, sector, x, z } = drop;
-      G.crates.push(newCrate(id, sector, { x, z }));
+      G.crates.push(newCrate(id, G.sectors[sector].own === s ? FOR_NOBODY : s, sector, { x, z }));
       G.ev.push({ k: 'crate', s, i: sector, x, z, isByAir: true });
     }
     G.drops = G.drops.filter((drop) => !hasLanded(drop));
   }
-  const newCrate = (id: number, sector: number, { x, z }: Pos): Crate => ({
+  const newCrate = (id: number, waitsFor: number, sector: number, { x, z }: Pos): Crate => ({
     id,
+    waitsFor,
     sector,
     x,
     z,
@@ -1367,7 +1374,7 @@ const Sim = (() => {
     const { s, sector } = truck;
     const { x, z } = fieldOf(G).sectors[sector].depots[s];
     if (D(truck, { x, z }) > UNLOADING_METRES) return;
-    G.crates.push(newCrate(G.ids++, sector, { x, z }));
+    G.crates.push(newCrate(G.ids++, FOR_NOBODY, sector, { x, z }));
     truck.loaded = false;
     G.ev.push({ k: 'crate', s, i: sector, x, z });
   }
@@ -1398,8 +1405,9 @@ const Sim = (() => {
   function tendCrate(G: Match, crate: Crate) {
     const { sector, x, z } = crate;
     const { own } = G.sectors[sector];
+    if (crate.waitsFor === own) crate.waitsFor = FOR_NOBODY;
     const beside = G.units.filter((u) => isBeside(u, crate, C.crate.reach));
-    const raiders = beside.filter(({ s }) => s !== own);
+    const raiders = beside.filter(({ s }) => s !== own && s !== crate.waitsFor);
     const owners = beside.filter(({ s }) => s === own);
     crate.con = new Set(beside.map(({ s }) => s)).size > 1;
     if (crate.con) return;
@@ -1965,14 +1973,14 @@ const Sim = (() => {
       G.trucks[s].st === 'lost' ||
       foe.some(
         (e) =>
-          isNotRetreating(e) && metresFromRoad(e, headquarters[s], depot) < C.garrison.lockMetres,
+          isNotRetreating(e) && metresFromRoad(e, headquarters[s], depot) < C.bot.roadDangerMetres,
       )
     );
   }
   function isBeachheadWon(G: Match, s: Side, sector: number) {
     const { strongpoints } = fieldOf(G);
     const inside = G.pt.filter((_, i) => strongpoints[i].sector === sector);
-    return inside.filter(({ own }) => own === s).length * 2 >= inside.length;
+    return inside.filter(({ own }) => own === s).length >= inside.length * C.bot.beachheadShare;
   }
   function directDrops(G: Match, s: Side, foe: Unit[], isSafe: (sector: number) => boolean) {
     if (G.sd[s].sup < C.drop.cost) return;
@@ -2067,10 +2075,11 @@ const Sim = (() => {
     const crate = G.crates.find(
       (known) =>
         G.sectors[known.sector].own !== u.s &&
+        known.waitsFor !== u.s &&
         D(u, known) < C.bot.lootMetres &&
         isUnguarded(foe, known),
     );
-    if (u.k !== 'inf' || !crate || !held(G, u.s)) return false;
+    if (u.k !== 'inf' || !crate) return false;
     if (isBoundFor(u, crate, reach)) return true;
     if (comradesBoundFor(u, mine, crate, reach) || !daresToHunt(G, o)) return false;
     return workOn(G, u, crate);

@@ -98,7 +98,8 @@ const nextToTheFront = (G: Match, side: Side) => {
 export function putCrate(G: Match, sector: number) {
   const { own } = G.sectors[sector];
   const [x, z] = depotOf(G, sector, own);
-  G.crates.push({ id: G.ids++, sector, x, z, looted: 0, built: 0, con: false });
+  const waitsFor = own < 0 ? 0 : -1;
+  G.crates.push({ id: G.ids++, waitsFor, sector, x, z, looted: 0, built: 0, con: false });
 }
 export function putDrop(G: Match, side: Side, sector: number, landsIn = CFG.drop.fallSeconds) {
   const { sup } = G.sd[side];

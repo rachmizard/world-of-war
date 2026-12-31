@@ -71,13 +71,14 @@ const looting = () => {
 };
 const drops = () => {
   const G = quietBluff();
-  putDrop(G, 0, 2, 5.2);
-  putDrop(G, 1, 3, 6.4);
+  putDrop(G, 0, 2, 6.8);
+  putDrop(G, 1, 3, 5);
   const [x, z] = depotOf(G, 2, 0);
+  const [, enemyZ] = depotOf(G, 3, 1);
   place(G, 0, 'inf', x - 6, z + 4);
   place(G, 0, 'mg', x + 6, z + 6);
   place(G, 1, 'inf', x + 2, z - 22);
-  return { G, cam: { x, z: z - 6, h: 34 } };
+  return { G, cam: { x, z: (z + enemyZ) / 2 + 4, h: 44 } };
 };
 const raid = () => {
   const G = quietBluff();

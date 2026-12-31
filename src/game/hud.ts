@@ -217,6 +217,7 @@ const sectorViews = (): SectorView[] =>
       !!Sim.crateIn(app.G, i) && !!Sim.workersAt(app.G, own, Sim.crateIn(app.G, i)!).length,
     garrison: garrisonView(i),
     buildBlock: Sim.buildBlock(app.G, 0, i)?.why ?? null,
+    isCrateForMe: Sim.crateIn(app.G, i)?.waitsFor === 0,
     drop: dropView(i),
     dropBlock: Sim.dropBlock(app.G, 0, i),
     isCrateContested: !!Sim.crateIn(app.G, i)?.con,
@@ -531,10 +532,12 @@ function stepSector(northward: number) {
   if (app.supplySector < 0) openNearestSupply();
   else chooseSector(clamp(app.supplySector + northward, 0, field.sectors.length - 1));
 }
+const nearestSector = (isSuitable: (sector: number) => boolean): number | undefined =>
+  app.G.sectors
+    .flatMap((_, i) => (isSuitable(i) ? [i] : []))
+    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j))[0];
 function openNearestSupply() {
-  const [nearest] = app.G.sectors
-    .flatMap(({ own }, i) => (own === 0 ? [i] : []))
-    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
+  const nearest = nearestSector((sector) => app.G.sectors[sector].own === 0);
   if (app.isCommandMapOpen) chooseSector(nearest ?? firstToTake());
   else if (nearest !== undefined) openSupply(nearest);
   else refuseUntilFirstSector();
@@ -542,7 +545,9 @@ function openNearestSupply() {
 function reportTruck() {
   const [{ st, sector, replacedIn }] = app.G.trucks;
   const name = sectorName(sector);
-  if (Sim.dropInto(app.G, sector)) return `Droping sedang menuju ${name}. Truk menunggu di markas.`;
+  const drop = Sim.dropInto(app.G, sector);
+  if (drop)
+    return `${drop.s ? 'Peti musuh' : 'Peti Droping'} sedang jatuh di ${name}. Truk menunggu di markas.`;
   if (st === 'lost') return `Truk baru siap ${Math.ceil(replacedIn)} detik lagi, lalu ke ${name}.`;
   if (Sim.isSupplied(app.G, sector)) {
     const supply = Sim.garrisonIn(app.G, sector) ? 'garnisun' : 'peti';
@@ -599,7 +604,8 @@ function whyNotDrop(block: DropBlock, sector: number) {
   if (isSectorBlock(block))
     return onlyInMySector('Droping hanya ke sektormu atau garis depan.', block);
   if (block.why === 'alreadySupplied') return whyNotSupplied(sector);
-  const instead = hasNoSector() ? '' : ' Pakai truk dulu.';
+  const canSendTruck = app.G.sectors[sector].own === 0 && app.G.trucks[0].st !== 'lost';
+  const instead = canSendTruck ? ' Pakai truk dulu.' : '';
   if (block.why === 'coolingDown')
     return `Droping siap ${minutesAndSeconds(block.secondsLeft)} lagi.${instead}`;
   const seconds = secondsToAfford(app.G, C.drop.cost);
@@ -620,9 +626,8 @@ const isInDropRange = (sector: number) => {
   return !block || !isSectorBlock(block);
 };
 function openNearestDrop() {
-  const [nearest] = app.G.sectors
-    .flatMap((_, i) => (isInDropRange(i) ? [i] : []))
-    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
+  const nearest = nearestSector(isInDropRange);
+  if (nearest === undefined) return;
   if (app.isCommandMapOpen) chooseSector(nearest);
   else openSupply(nearest);
 }

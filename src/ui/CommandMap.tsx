@@ -318,7 +318,7 @@ function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarte
       isOn: isAtHeadquarters,
       isBlocked: false,
     };
-  return { note: isMine ? 'Butuh garnisun' : 'Rebut dulu', isOn: false, isBlocked: true };
+  return { note: isMine ? 'Belum ada' : 'Rebut dulu', isOn: false, isBlocked: true };
 }
 function Orders({ h }: { h: HudView }) {
   const touch = useStore(ui, (state) => state.touch);

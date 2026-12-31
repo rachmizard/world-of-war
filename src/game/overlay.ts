@@ -345,13 +345,18 @@ const isOnlyWrongKind = (place: Pos) => {
   return waiting.length > 0 && waiting.every((u) => u.k !== 'inf');
 };
 const DRIVE_THEM_OFF = 'Diperebutkan. Usir musuh dulu';
+function looterOf({ sector, waitsFor }: Crate) {
+  const { own } = app.G.sectors[sector];
+  return 1 - (own < 0 ? waitsFor : own);
+}
 function enemyCrateLabel(crate: Crate) {
   if (crate.con) return DRIVE_THEM_OFF;
   if (crate.looted > 0) return looterOf(crate) ? 'Musuh menjarah' : 'Menjarah';
+  if (crate.waitsFor === 0 && app.G.units.some((u) => isStandingBy(u, crate)))
+    return 'Rebut sektornya dulu';
   if (crate.built > 0) return 'Musuh membangun';
   return isOnlyWrongKind(crate) ? 'Hanya infanteri yang bisa menjarah' : '';
 }
-const looterOf = (crate: Crate) => (Sim.workersAt(app.G, 0, crate).length ? 0 : 1);
 function crateLabel(crate: Crate) {
   const { looted, built, con } = crate;
   if (con) return DRIVE_THEM_OFF;
@@ -423,7 +428,7 @@ function drawWork(place: Pos, own: number, work: Work | null, label: string) {
 }
 function workOnCrate(crate: Crate, own: number): Work | null {
   const { looted, built } = crate;
-  if (looted > 0) return { side: own < 0 ? looterOf(crate) : 1 - own, share: looted };
+  if (looted > 0) return { side: looterOf(crate), share: looted };
   return built > 0 ? { side: own, share: built } : null;
 }
 const LOCK_RING_DASH = [3, 7];
@@ -604,6 +609,28 @@ function radiusOf(target: Target) {
   if (target.k === 'garrison') return GARRISON_RADIUS;
   return target.k === 'truck' || target.k === 'nest' ? C[target.k].radius : U[target.k].r;
 }
+function drawShieldsWhereCoverHelps(my: Unit[]) {
+  if (my.every((u) => u.k === 'tank')) return;
+  for (const s of field.slots) {
+    if (s.nz < -0.2) continue;
+    const [x, y] = scr(s.x, 0, s.z);
+    if (x < 0 || y < 0 || x > vw || y > vh) continue;
+    if (
+      !(app.ptr && hyp(app.ptr[0] - x, app.ptr[1] - y) < 90) &&
+      !my.some((u) => {
+        const e = u.path.at(-1);
+        return (
+          u.k !== 'tank' &&
+          (hyp(u.x - s.x, u.z - s.z) < 9 || (e && hyp(e[0] - s.x, e[1] - s.z) < 6))
+        );
+      })
+    )
+      continue;
+    g2.globalAlpha = 0.85;
+    icon('sh', x, y, 14, '#e9ecd8');
+    g2.globalAlpha = 1;
+  }
+}
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, vw, vh);
@@ -613,7 +640,6 @@ function overlay(now: number, dt: number) {
   g2.lineJoin = 'round';
   drawFrontLines();
   const my = app.G.units.filter((u) => app.sel.has(u.id));
-  const foot = my.some((u) => u.k !== 'tank');
   field.strongpoints.forEach((p, i) => {
     const q = app.G.pt[i];
     const c = q.own < 0 ? '#ffffff' : SC[q.own];
@@ -650,27 +676,7 @@ function overlay(now: number, dt: number) {
   }
   for (const drop of app.G.drops) drawLanding(drop);
   for (const garrison of app.G.garrisons) drawGarrisonRings(garrison);
-  // Shields mark cover only where they help: around a selected squad, where it is going, and near the mouse
-  if (foot)
-    for (const s of field.slots) {
-      if (s.nz < -0.2) continue;
-      const [x, y] = scr(s.x, 0, s.z);
-      if (x < 0 || y < 0 || x > vw || y > vh) continue;
-      if (
-        !(app.ptr && hyp(app.ptr[0] - x, app.ptr[1] - y) < 90) &&
-        !my.some((u) => {
-          const e = u.path.at(-1);
-          return (
-            u.k !== 'tank' &&
-            (hyp(u.x - s.x, u.z - s.z) < 9 || (e && hyp(e[0] - s.x, e[1] - s.z) < 6))
-          );
-        })
-      )
-        continue;
-      g2.globalAlpha = 0.85;
-      icon('sh', x, y, 14, '#e9ecd8');
-      g2.globalAlpha = 1;
-    }
+  drawShieldsWhereCoverHelps(my);
   for (const u of app.G.units)
     if (
       u.k === 'mg' &&

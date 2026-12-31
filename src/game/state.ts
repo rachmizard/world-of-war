@@ -100,6 +100,7 @@ interface SectorView {
   hasBuilder: boolean;
   garrison: GarrisonView | null;
   buildBlock: BuildBlock['why'] | null;
+  isCrateForMe: boolean;
   drop: DropView | null;
   dropBlock: DropBlock | null;
   isCrateContested: boolean;
