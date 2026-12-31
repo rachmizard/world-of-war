@@ -5,7 +5,7 @@ import { nextGoal } from '../../src/game/goal.ts';
 
 const MINE = 0;
 const ENEMY = 1;
-const [, SEA_WALL, BLUFF, VILLAGE] = [0, 1, 2, 3];
+const [, SEA_WALL, BLUFF, VILLAGE, INLAND_ROAD] = [0, 1, 2, 3, 4];
 
 const { strongpoints, sectorNames } = Sim.field(Sim.newGame(1, 'easy', false).map);
 const nameOf = (sector: number) => sectorNames[sector];
@@ -80,9 +80,58 @@ test('the end of the match asks only for what the clock allows', () => {
   assert.equal(goalOf(match), null);
 });
 
+function siege(...kinds: Kind[]) {
+  const match = armyOf(...kinds);
+  for (const sector of [BLUFF, VILLAGE]) give(match, sector, MINE);
+  match.t = 300;
+  match.sectors[INLAND_ROAD].opensAt = match.t - 1;
+  return match;
+}
+const GUARDED_BY_TWO = 'Markas dijaga 2 senapan mesin. Hancurkan dengan tank atau granat.';
+test('an attack on the headquarters that stalls leads to the nests that are left', () => {
+  const match = siege('inf');
+  assert.equal(goalOf(match), 'Rebut 2 titik di Jalan pedalaman.');
+  match.t += 31;
+  assert.equal(goalOf(match), GUARDED_BY_TWO);
+  const [first, second] = Sim.nestsOf(match, ENEMY);
+  first.hp = 0;
+  assert.equal(goalOf(match), 'Markas dijaga 1 senapan mesin. Hancurkan dengan tank atau granat.');
+  second.hp = 0;
+  assert.equal(goalOf(match), 'Rebut 2 titik di Jalan pedalaman.');
+});
+
+test('a nest that fires stalls the attack at once, and a capture under way ends the stall', () => {
+  const match = siege('inf');
+  Sim.nestsOf(match, ENEMY)[0].fire = match.t;
+  assert.equal(goalOf(match), GUARDED_BY_TWO);
+  match.pt[pointsOf(INLAND_ROAD)[0]] = { own: ENEMY, by: MINE, p: 0.1 };
+  assert.equal(goalOf(match), 'Rebut 2 titik di Jalan pedalaman.');
+});
+
+test('without a tank or grenades the goal is to buy them, or to take what is possible', () => {
+  const match = siege('mg');
+  match.t += 31;
+  match.sd[MINE].sup = CFG.U.inf.cost;
+  assert.equal(
+    goalOf(match),
+    'Markas dijaga 2 senapan mesin. Beli Infanteri untuk melempar granat.',
+  );
+  match.sd[MINE].sup = 0;
+  assert.equal(goalOf(match), 'Rebut 2 titik di Jalan pedalaman.');
+});
+
 const canCaptureNow = ({ units }: Match) =>
   units.some(({ s, k, st }) => s === MINE && k !== 'tank' && st !== 'retreat');
+const canBreakNests = ({ units }: Match) =>
+  units.some(({ s, k, st }) => s === MINE && k !== 'mg' && st !== 'retreat');
 const isPossible = (match: Match, goal: string) => {
+  if (goal.startsWith('Markas')) {
+    const nests = Sim.nestsOf(match, ENEMY).length;
+    const isWayOut = goal.includes('Beli')
+      ? Sim.can(match, MINE, 'inf') === ''
+      : canBreakNests(match);
+    return nests > 0 && goal.includes(`dijaga ${nests} `) && isWayOut;
+  }
   const sector = sectorNames.findIndex((name) => goal.includes(` ${name}`));
   const missing = pointsOf(sector).filter((i) => match.pt[i].own !== MINE).length;
   if (/^(Rebut|Pertahankan)/.test(goal) && !canCaptureNow(match)) return false;
@@ -94,13 +143,18 @@ const isPossible = (match: Match, goal: string) => {
   return true;
 };
 const STEPS_PER_SECOND = Math.round(1 / CFG.dt);
-const BOT = { think: 1.3, skill: 0.9 };
+const SKILLED = { bot: { think: 1.3, skill: 0.9 }, diff: 'hard' } as const;
+const NOVICE = { bot: { think: 4, skill: 0.2 }, diff: 'normal' } as const;
+const MATCHES = [
+  ...[11, 12, 13, 14].map((seed) => ({ seed, ...SKILLED })),
+  ...[12, 14].map((seed) => ({ seed, ...NOVICE })),
+];
 test('over whole matches the goal always names something possible', () => {
   const seen = new Set<string>();
-  for (const seed of [11, 12, 13, 14]) {
-    const match = Sim.newGame(seed, 'hard', false);
+  for (const { seed, bot, diff } of MATCHES) {
+    const match = Sim.newGame(seed, diff, false);
     for (let step = 0; !match.over; step++) {
-      Sim.ai(match, MINE, BOT);
+      Sim.ai(match, MINE, bot);
       Sim.step(match);
       match.ev.length = 0;
       if (!match.over && step % STEPS_PER_SECOND === 0) {
@@ -110,5 +164,5 @@ test('over whole matches the goal always names something possible', () => {
       }
     }
   }
-  for (const verb of ['Rebut', 'Pertahankan', 'Siapkan']) assert.ok(seen.has(verb), verb);
+  for (const verb of ['Rebut', 'Pertahankan', 'Siapkan', 'Markas']) assert.ok(seen.has(verb), verb);
 });

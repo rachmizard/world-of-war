@@ -5,12 +5,13 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 | Perintah | Yang diperiksa | Lama |
 |---|---|---|
 | `bun run baseline:sim` | `CFG`, data peta, dan state sim sama persis di 12 match | 3 detik |
-| `bun run test:sim` | Aturan sim: peta kedua, aturan Territory di Omaha, batas 8 regu, truk, peti, dan garnisun, perilaku musuh, baris tujuan, dan riwayat garis depan | 3 detik |
+| `bun run test:sim` | Aturan sim: peta kedua, aturan Territory di Omaha, batas 8 regu, truk, peti, dan garnisun, sarang di markas, perilaku musuh, baris tujuan, dan riwayat garis depan | 3 detik |
 | `bun run baseline:visual` | Gambar di tiga tingkat grafis, UI, HP, dan semua kontrol | 12 menit |
 | `bun run baseline:visual garrison.spec` | Garnisun: bangun, tolak, kunci, dan hancurkan | 2 menit |
 | `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
 | `bun run baseline:visual supply.spec` | Truk dan peti: kirim, alihkan, tarik, tunggu, hancur, dan jarah | 3 menit |
-| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame, saat tenang, saat perang, dengan 6 dan 8 regu per pihak di layar, dan dengan truk, peti, atau garnisun | 2 menit |
+| `bun run baseline:visual nests.spec` | Sarang di markas: tanda, HP, baris tujuan, serangan tank dan granat, dan penolakan | 2 menit |
+| `bun run baseline:perf` | Panggilan gambar, segitiga, ms per frame, saat tenang, saat perang, dengan 6 dan 8 regu per pihak di layar, dengan truk, peti, atau garnisun, dan di kedua markas | 2 menit |
 
 `duel.txt` dan `balance.txt` adalah keluaran `bun run duel` dan `bun run balance`.
 

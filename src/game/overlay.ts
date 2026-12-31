@@ -3,6 +3,7 @@ import type {
   CaptureBlock,
   Crate,
   Garrison,
+  Nest,
   Pos,
   Strongpoint,
   Target,
@@ -44,6 +45,9 @@ const IC = {
   truck: new Path2D(TRUCK_SHAPE),
   crate: new Path2D(
     'M2 4h20v16H2zM4.5 6.5v2.2h15V6.5zM4.5 10.8v2.4h15v-2.4zM4.5 15.3v2.2h15v-2.2z',
+  ),
+  nest: new Path2D(
+    'M2 3h4l2 2h7V3h7v2h-4v3h-4v4H9V8H5L3 6zM1 13.5h7v4H1zM9 13.5h6v4H9zM16 13.5h7v4h-7zM4 18.5h7.5v4H4zM12.5 18.5H20v4h-7.5z',
   ),
   garrison: new Path2D(GARRISON_SHAPE),
   lockedGarrison: new Path2D(LOCKED_GARRISON_SHAPE),
@@ -185,12 +189,14 @@ const MARKER_MARGIN_X = 16;
 const MARKER_MARGIN_Y = 18;
 const isMarkerFree = (x: number, y: number) =>
   !panels.some((panel) => covers(panel, x, y, MARKER_MARGIN_X, MARKER_MARGIN_Y));
+const nestPlates = new Map<number, [number, number]>();
 function placeMarkers() {
   const plates = app.G.units.flatMap((u) => {
     const v = view.get(u.id);
     return v?.sx !== undefined && vis(u) ? [[v.sx, v.sy!]] : [];
   });
   for (const v of truckViews) if (v?.sx !== undefined) plates.push([v.sx, v.sy!]);
+  plates.push(...nestPlates.values());
   const hides = (x: number, y: number, m = 0) =>
     plates.some(([a, b]) => Math.abs(a - x) < 42 + m && Math.abs(b - y) < 32 + m);
   field.strongpoints.forEach((p, i) => {
@@ -360,6 +366,14 @@ interface Work {
   share: number;
 }
 const LABEL_HALF_HEIGHT = 9;
+const LABEL_ABOVE_BADGE_PIXELS = 28;
+const GARRISON_BADGE_METRES = 3.4;
+const isBehindNestPlate = (x: number, y: number, halfWidth: number) =>
+  [...nestPlates.values()].some(
+    ([plateX, plateY]) =>
+      Math.abs(plateX - x) < PLATE_HALF_WIDTH + halfWidth &&
+      Math.abs(plateY - y) < PLATE_HALF_HEIGHT + LABEL_HALF_HEIGHT,
+  );
 function drawLabelBeside({ x, z }: Pos, label: string) {
   const halfWidth = label.length * 3.6;
   const [belowX, belowY] = scr(x, 0, z + C.crate.reach);
@@ -367,8 +381,11 @@ function drawLabelBeside({ x, z }: Pos, label: string) {
   const below = { x: keep(belowX, halfWidth), y: belowY + 14 };
   const isHidden =
     below.y > vh ||
+    isBehindNestPlate(below.x, below.y, halfWidth) ||
     labelBlockers.some((panel) => covers(panel, below.x, below.y, halfWidth, LABEL_HALF_HEIGHT));
-  const at = isHidden ? { x: keep(aboveX, halfWidth), y: aboveY - 8 } : below;
+  const badgeY = scr(x, GARRISON_BADGE_METRES, z)[1];
+  const above = Math.min(aboveY - 8, badgeY - LABEL_ABOVE_BADGE_PIXELS);
+  const at = isHidden ? { x: keep(aboveX, halfWidth), y: above } : below;
   txt(label, at.x, at.y, '#fff');
 }
 function drawWork(place: Pos, own: number, work: Work | null, label: string) {
@@ -444,7 +461,6 @@ function drawLockTag(x: number, y: number) {
   icon('lock', x, y, LOCK_TAG_PIXELS - 2, '#141a0e');
 }
 const CRATE_BADGE_METRES = 3;
-const GARRISON_BADGE_METRES = 3.4;
 function drawSupplyBadges() {
   supplyBadges.clear();
   for (const crate of app.G.crates)
@@ -511,18 +527,38 @@ function drawTruckPlate({ s, hp, hit, sector, st }: Truck) {
   const label = isUnderFire ? 'Truk diserang!' : duty;
   txt(label, keep(x, label.length * 3.8), y - 17, isUnderFire ? '#ffc2b3' : '#fff');
 }
+const NEST_PLATE_HEIGHT = 3.4;
+function drawNestPlate({ id, s, x: nestX, z: nestZ, hp, hit }: Nest) {
+  const [x0, top] = scr(nestX, NEST_PLATE_HEIGHT, nestZ);
+  const y0 = top - 8;
+  if (x0 < -30 || x0 > vw + 30 || top < -22 || top > vh + 38) return;
+  const { x, y } = besidePanels(x0, y0);
+  if (isTooFarBehind(x0, y0, { x, y })) return;
+  nestPlates.set(id, [x, y]);
+  drawPlate(s, x, y, false);
+  icon('nest', x, y, 19, '#fff');
+  drawHealth(x, y, hp / C.nest.hp);
+  drawPointers(x, y, x0, y0);
+  const isUnderFire = app.G.t - hit < SECONDS_UNDER_FIRE;
+  if (!s && isUnderFire) txt('Markas diserang!', keep(x, 60), y - 17, '#ffc2b3');
+}
+function drawNestPlates() {
+  nestPlates.clear();
+  for (const side of [0, 1]) for (const nest of Sim.nestsOf(app.G, side)) drawNestPlate(nest);
+}
 const GARRISON_RADIUS = 2;
+const neverMoves = (target: Target) => target.k === 'nest' || target.k === 'garrison';
 function targetView(target: Target): Pos | null | undefined {
-  if (target.k === 'garrison') return target;
+  if (neverMoves(target)) return target;
   return target.k === 'truck' ? truckViews[target.s] : view.get(target.id);
 }
 function isTargetShown(target: Target) {
-  if (target.k === 'garrison') return true;
+  if (target.k === 'nest' || target.k === 'garrison') return true;
   return target.k === 'truck' ? !target.s || !!target.vis : vis(target);
 }
 function radiusOf(target: Target) {
   if (target.k === 'garrison') return GARRISON_RADIUS;
-  return target.k === 'truck' ? C.truck.radius : U[target.k].r;
+  return target.k === 'truck' || target.k === 'nest' ? C[target.k].radius : U[target.k].r;
 }
 function overlay(now: number, dt: number) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -663,6 +699,7 @@ function overlay(now: number, dt: number) {
     }
   }
   for (const truck of app.G.trucks) drawTruckPlate(truck);
+  drawNestPlates();
   placeMarkers();
   drawSupplyBadges();
   for (const u of app.G.units) {
@@ -757,6 +794,7 @@ export {
   isFighting,
   keyTargets,
   markers,
+  nestPlates,
   overlay,
   status,
   wayOut,

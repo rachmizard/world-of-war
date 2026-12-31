@@ -127,6 +127,16 @@ function warnOfContestedCrates() {
   for (const crate of app.G.crates.filter(isInMySector))
     if (crate.con && crate.built > 0) warnOfContest(crate, 'Musuh menghentikan pembangunan');
 }
+let warnedOfNestsAt = -Infinity;
+function warnOfAttackOnHeadquarters() {
+  const { t } = app.G;
+  if (warnedOfNestsAt > t) warnedOfNestsAt = -Infinity;
+  const attacked = Sim.nestsOf(app.G, 0).find(({ hit }) => t - hit < 1);
+  if (!attacked || t - warnedOfNestsAt < SECONDS_BETWEEN_WARNINGS) return;
+  warnedOfNestsAt = t;
+  say('Musuh menyerang senapan mesin markasmu', attacked, false, 'nest');
+  tone([330, 294], 0.04);
+}
 function warnOfEnding() {
   if (app.tips.has('ending')) return;
   app.tips.add('ending');
@@ -198,6 +208,7 @@ function hud() {
   if (app.mode === 'play') {
     warnOfCaptures();
     warnOfLooting();
+    warnOfAttackOnHeadquarters();
     warnOfRaids();
     warnOfContestedCrates();
     if (isEnding) warnOfEnding();
@@ -619,6 +630,12 @@ function refuseCapture(strongpoint: number, block: CaptureBlock) {
   float('Terkunci', place.x, place.z);
   say(`${sectorName(place.sector)} belum bisa direbut. ${wayOut(block)}.`);
 }
+const breaksNests = (u: Unit) => u.k === 'inf' || u.k === 'tank';
+function refuseNest(nest: Pos) {
+  float('Butuh tank atau granat', nest.x, nest.z);
+  say('Senapan mesin markas tahan peluru. Kirim tank atau infanteri dengan granat.');
+  tone([262], 0.04);
+}
 const crateAt = (p: Pos) => app.G.crates.find((crate) => hyp(crate.x - p.x, crate.z - p.z) < 3);
 function sayWorkOn({ sector }: Crate, hasInfantry: boolean, p: Pos) {
   const isOurs = app.G.sectors[sector].own === 0;
@@ -648,6 +665,7 @@ function order(p: Pos, foe?: Target | null, go = false) {
   app.aim = '';
   app.supplySector = -1;
   if (!a.length) refuse(p);
+  else if (foe?.k === 'nest' && !a.some(breaksNests)) refuseNest(foe);
   else if (foe) attackTarget(a, foe);
   else {
     const crate = crateAt(p);

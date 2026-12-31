@@ -10,6 +10,7 @@ import { tone, wake } from './audio.ts';
 import { corpses, debris, floats, parts, tracers, view, wrecks } from './fx.ts';
 import { forgetTrucks } from './truck.ts';
 import { forgetGarrisons } from './garrison.ts';
+import { forgetNests } from './nest.ts';
 import { startGraphics } from './autoGraphics.ts';
 import { hud } from './hud.ts';
 import { showGuide } from './tutorial.ts';
@@ -74,6 +75,7 @@ function clearView() {
   view.clear();
   forgetTrucks();
   forgetGarrisons();
+  forgetNests();
   wrecks.forEach((w) => tankG.remove(w.g));
   for (const a of [wrecks, parts, debris, tracers, corpses, floats, stampQ]) a.length = 0;
   clearStamps();

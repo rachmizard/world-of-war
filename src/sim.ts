@@ -91,6 +91,16 @@ export interface Truck extends Pos {
   path: XZ[];
   replacedIn: number;
 }
+export interface Nest extends Pos {
+  k: 'nest';
+  id: number;
+  s: Side;
+  hp: number;
+  hit: number;
+  fire: number;
+  vis: number;
+  tgt: number;
+}
 export interface Garrison extends Pos {
   k: 'garrison';
   id: number;
@@ -102,7 +112,8 @@ export interface Garrison extends Pos {
   isDefended: boolean;
 }
 export type Mover = Unit | Truck;
-export type Target = Mover | Garrison;
+export type Watcher = Mover | Nest;
+export type Target = Watcher | Garrison;
 export interface TruckBlock {
   why: 'notOurs';
   takeFirst: number;
@@ -148,6 +159,7 @@ export type Ev =
   | { k: 'crate' | 'looted' | 'truckTurned'; s: Side; i: number; x: number; z: number }
   | { k: 'truckLost'; s: Side; x: number; z: number; a: number }
   | { k: 'truckReady'; s: Side }
+  | { k: 'nestLost'; s: Side; x: number; z: number }
   | { k: 'built' | 'locked' | 'unlocked'; s: Side; i: number; x: number; z: number }
   | { k: 'garrisonLost'; s: Side; i: number; x: number; z: number; why: GarrisonLoss };
 export type GarrisonLoss = 'raid' | 'shells' | 'sector';
@@ -176,7 +188,7 @@ export interface FrontMark {
   own: number[];
 }
 export interface Match {
-  v: 8;
+  v: 9;
   map: string;
   rng: number;
   t: number;
@@ -185,6 +197,7 @@ export interface Match {
   ids: number;
   units: Unit[];
   trucks: [south: Truck, north: Truck];
+  nests: Nest[];
   crates: Crate[];
   garrisons: Garrison[];
   proj: Proj[];
@@ -221,6 +234,8 @@ interface BotPriorities {
   overcrowd: number;
   infantryPerEnemy: number;
   tankPerEnemy: number;
+  nestInSightMetres: number;
+  nestGrenadeMetres: number;
 }
 interface Config {
   dt: number;
@@ -247,6 +262,18 @@ interface Config {
     aimPenaltyMetres: number;
   };
   crate: { reach: number; lootSeconds: number; lootSupplies: number };
+  nest: {
+    hp: number;
+    radius: number;
+    rng: number;
+    see: number;
+    burstSeconds: number;
+    damage: number;
+    tankDamage: number;
+    suppression: number;
+    bulletShare: number;
+    aimPenaltyMetres: number;
+  };
   garrison: {
     buildSeconds: number;
     lockMetres: number;
@@ -314,6 +341,18 @@ const CFG: Config = {
     aimPenaltyMetres: 8,
   },
   crate: { reach: 5, lootSeconds: 6, lootSupplies: 60 },
+  nest: {
+    hp: 140,
+    radius: 1.5,
+    rng: 20,
+    see: 24,
+    burstSeconds: 0.25,
+    damage: 1.5,
+    tankDamage: 0.2,
+    suppression: 3,
+    bulletShare: 0.015,
+    aimPenaltyMetres: 60,
+  },
   garrison: { buildSeconds: 10, lockMetres: 15, reach: 5, razeSeconds: 8, hp: 100 },
   prone: 45,
   pin: 90,
@@ -347,6 +386,8 @@ const CFG: Config = {
     overcrowd: -4,
     infantryPerEnemy: -0.4,
     tankPerEnemy: 1.2,
+    nestInSightMetres: 32,
+    nestGrenadeMetres: 24,
   },
 };
 
@@ -398,10 +439,20 @@ const Sim = (() => {
       }
     return g;
   }
+  const withNests = (map: BattleMap): BattleMap => ({
+    ...map,
+    obstacles: [
+      ...map.obstacles,
+      ...map.nests
+        .flat()
+        .map((nest) => ({ ...nest, k: 'nest', w: C.nest.radius, d: C.nest.radius })),
+    ],
+  });
   function build(id: string): Battlefield {
     const map = MAPS[id];
     if (!map) throw new Error(`Unknown map: ${id}`);
-    const onFoot = gridOf(map, 0.7);
+    const walkable = withNests(map);
+    const onFoot = gridOf(walkable, 0.7);
     return {
       ...map,
       id,
@@ -411,7 +462,7 @@ const Sim = (() => {
       halfWidth: map.width / 2,
       halfDepth: map.depth / 2,
       slots: slotsOf(map),
-      walkGrid: { inf: onFoot, mg: onFoot, tank: gridOf(map, 1.7) },
+      walkGrid: { inf: onFoot, mg: onFoot, tank: gridOf(walkable, 1.7) },
     };
   }
   const built = new Map<string, Battlefield>();
@@ -611,19 +662,21 @@ const Sim = (() => {
   }
 
   const isOnTheRoad = ({ st }: Truck) => st === 'out' || st === 'back';
+  const nestsOf = (G: Match, s: Side) => G.nests.filter((nest) => nest.s === s && nest.hp > 0);
+  const fixturesAndTrucks = (G: Match) => [
+    ...G.trucks.filter((truck) => isOnTheRoad(truck) && truck.hp > 0),
+    ...G.nests.filter(({ hp }) => hp > 0),
+  ];
   const target = (G: Match, id: number): Target | undefined =>
     id < 0
-      ? G.trucks.find((truck) => truck.id === id && isOnTheRoad(truck) && truck.hp > 0)
+      ? fixturesAndTrucks(G).find((known) => known.id === id)
       : (get(G, id) ?? G.garrisons.find((garrison) => garrison.id === id && garrison.hp > 0));
-  const targets = (G: Match): Mover[] => [
-    ...G.units,
-    ...G.trucks.filter((truck) => isOnTheRoad(truck) && truck.hp > 0),
-  ];
+  const targets = (G: Match): Watcher[] => [...G.units, ...fixturesAndTrucks(G)];
 
   // --- state ---
   function newGame(seed: number, diff: Diff, guide: number | boolean, map = FIRST_MAP): Match {
     const G: Match = {
-      v: 8,
+      v: 9,
       map,
       rng: seed | 0,
       t: 0,
@@ -632,6 +685,7 @@ const Sim = (() => {
       ids: 1,
       units: [],
       trucks: [newTruck(map, 0), newTruck(map, 1)],
+      nests: newNests(map),
       crates: [],
       garrisons: [],
       proj: [],
@@ -651,6 +705,22 @@ const Sim = (() => {
     return G;
   }
   const TRUCK_ID: Record<Side, number> = [-1, -2];
+  const FIRST_NEST_ID = -3;
+  const newNests = (map: string) =>
+    field(map)
+      .nests.flatMap((places, s) => places.map((place) => ({ ...place, s })))
+      .map(({ x, z, s }, i): Nest => ({
+        k: 'nest',
+        id: FIRST_NEST_ID - i,
+        s,
+        x,
+        z,
+        hp: C.nest.hp,
+        hit: -9,
+        fire: -9,
+        vis: 0,
+        tgt: 0,
+      }));
   const PARKED_BESIDE_HEADQUARTERS = 7;
   const homeFace = (s: Side) => (s ? 0 : Math.PI);
   function truckPark(map: string, s: Side): Pos {
@@ -877,8 +947,22 @@ const Sim = (() => {
     });
     G.ev.push({ k: 'truckLost', s, x, z, a });
   }
+  function hurtNest(G: Match, nest: Nest, dmg: number) {
+    if (nest.hp <= 0) return;
+    nest.hp = Math.max(0, nest.hp - dmg);
+    nest.hit = G.t;
+    if (nest.hp > 0) return;
+    nest.tgt = 0;
+    const { s, x, z } = nest;
+    G.ev.push({ k: 'nestLost', s, x, z });
+  }
+  const bulletShare = (e: Target, onTank: number) => {
+    if (e.k === 'nest') return C.nest.bulletShare;
+    return e.k === 'tank' ? onTank : 1;
+  };
   function hurtTarget(G: Match, e: Target, dmg: number, f: Pos, sup = 0) {
     if (e.k === 'truck') hurtTruck(G, e, dmg);
+    else if (e.k === 'nest') hurtNest(G, e, dmg);
     else if (e.k !== 'garrison') hurt(G, e, dmg, f, sup);
   }
   function blast(
@@ -889,7 +973,7 @@ const Sim = (() => {
     r: number,
     dmg: number,
     sup: number,
-    tankDmg: number,
+    hardDmg: number,
     pierce: number,
   ) {
     G.ev.push({ k: 'boom', x, z, r });
@@ -898,7 +982,7 @@ const Sim = (() => {
       const d = hyp(u.x - x, u.z - z);
       if (u.s === s || d > r + (u.k === 'tank' ? 1.2 : 0.4)) continue;
       const q = 1 - 0.6 * Math.min(1, d / r);
-      if (u.k === 'tank') hurt(G, u, tankDmg * q, f);
+      if (u.k === 'tank') hurt(G, u, hardDmg * q, f);
       else hurt(G, u, dmg * q, f, sup, pierce);
     }
     for (const truck of G.trucks) {
@@ -906,14 +990,28 @@ const Sim = (() => {
       if (truck.s === s || !isOnTheRoad(truck) || d > r + 1) continue;
       hurtTruck(G, truck, dmg * (1 - 0.6 * Math.min(1, d / r)));
     }
+    for (const nest of G.nests) {
+      const d = D(nest, f);
+      if (nest.s !== s && d < r + C.nest.radius)
+        hurtNest(G, nest, hardDmg * (1 - 0.6 * Math.min(1, d / r)));
+    }
   }
 
-  function shootFromHeadquarters(G: Match, s: Side) {
-    const b = fieldOf(G).headquarters[s];
-    const e = G.units.filter((u) => u.s !== s && D(u, b) < 17).sort((a, c) => D(a, b) - D(c, b))[0];
-    if (!e) return;
-    hurt(G, e, e.k === 'tank' ? 9 : 6, b, 6);
-    G.ev.push({ k: 'shot', s, w: 'mg', x: b.x, z: b.z, X: e.x, Z: e.z, h: 4 });
+  const STEPS_PER_NEST_BURST = Math.round(C.nest.burstSeconds / C.dt);
+  function shootFromNests(G: Match) {
+    const { rng, damage, tankDamage, suppression } = C.nest;
+    for (const nest of G.nests) {
+      if (nest.hp <= 0) continue;
+      const [e] = G.units
+        .filter((u) => u.s !== nest.s && u.hp > 0 && u.vis && D(u, nest) < rng && los(G, nest, u))
+        .sort((a, b) => D(a, nest) - D(b, nest));
+      nest.tgt = e ? e.id : 0;
+      if (!e) continue;
+      nest.fire = G.t;
+      hurt(G, e, e.k === 'tank' ? tankDamage : damage, nest, suppression);
+      const { id, s, x, z } = nest;
+      G.ev.push({ k: 'shot', s, id, to: e.id, w: 'mg', x, z, X: e.x, Z: e.z, h: 1.2 });
+    }
   }
 
   function contest(G: Match, i: number) {
@@ -1235,7 +1333,7 @@ const Sim = (() => {
     }
     G.proj = G.proj.filter((p) => p.t > 0);
     G.units = G.units.filter((u) => u.hp > 0);
-    if (tk % 5 === 0) for (const s of [0, 1]) shootFromHeadquarters(G, s);
+    if (tk % STEPS_PER_NEST_BURST === 0) shootFromNests(G);
     G.pt.forEach((_, i) => contest(G, i));
     moveFront(G);
     recordFront(G);
@@ -1244,7 +1342,7 @@ const Sim = (() => {
     judge(G);
     if (!G.hold && !G.over) ai(G, 1, C.diff[G.diff]);
   }
-  const sightOf = (e: Mover) => (e.k === 'truck' ? C.truck.see : U[e.k].see);
+  const sightOf = (e: Watcher) => (e.k === 'truck' || e.k === 'nest' ? C[e.k].see : U[e.k].see);
   function look(G: Match) {
     const { headquarters } = fieldOf(G);
     const eyes = targets(G);
@@ -1275,7 +1373,7 @@ const Sim = (() => {
   function pickMoving(G: Match, u: Unit) {
     const S = U[u.k];
     const f = u.focus && target(G, u.focus);
-    let best: Mover | null = null;
+    let best: Watcher | null = null;
     let m = 1e9;
     for (const e of targets(G)) {
       if (e.s === u.s || !e.vis || e.hp <= 0) continue;
@@ -1284,6 +1382,7 @@ const Sim = (() => {
       const tankBias = u.k === 'tank' ? -8 : 25;
       let w = d + (e.k === 'tank' ? tankBias : 0);
       if (e.k === 'truck') w += C.truck.aimPenaltyMetres;
+      else if (e.k === 'nest') w += u.k === 'tank' ? 0 : C.nest.aimPenaltyMetres;
       else w += (e.st === 'retreat' ? 6 : 0) + (covered(G, e, u) ? 4 : 0);
       if (u.k === 'mg' && Math.abs(wrap(ang(u, e) - u.a)) > S.arc!) w += 40;
       if (f && e.id === f.id) w -= 100;
@@ -1311,15 +1410,23 @@ const Sim = (() => {
       if (free(fieldOf(G), u.k, x, z)) Object.assign(u, { x, z });
     }
   }
+  const NEST_THROW_METRES = C.gren.rng - 1;
+  function throwAtFocusedNest(G: Match, u: Unit, pinned: boolean) {
+    if (u.k !== 'inf' || u.want || u.gcd > 0 || pinned || !u.focus) return;
+    const nest = target(G, u.focus);
+    if (nest?.k === 'nest' && D(u, nest) <= C.gren.rng) u.want = [nest.x, nest.z];
+  }
+  function attackReach(u: Unit, e: Target) {
+    if (u.k !== 'inf') return U[u.k].rng * 0.8;
+    if (e.k === 'nest') return NEST_THROW_METRES;
+    if (e.k === 'garrison') return RAZING_METRES;
+    return e.k === 'inf' || e.k === 'truck' ? 13 : 8;
+  }
   const repathDue = (u: Unit, dt: number) => {
     u.rp = (u.rp || 0) - dt;
     return u.rp <= 0;
   };
   const RAZING_METRES = 2.5;
-  function infantryReach({ k }: Target) {
-    if (k === 'garrison') return RAZING_METRES;
-    return k === 'inf' || k === 'truck' ? 13 : 8;
-  }
   function unit(G: Match, u: Unit, dt: number, tk: number) {
     const S = U[u.k];
     const battlefield = fieldOf(G);
@@ -1333,8 +1440,8 @@ const Sim = (() => {
       u.hp = Math.min(S.hp, u.hp + h);
       G.sd[u.s].sup -= h * 0.25;
     }
-    // attack and grenade orders: get in range first
     if (u.focus && !target(G, u.focus)) u.focus = 0;
+    throwAtFocusedNest(G, u, pinned);
     if (u.want) {
       const [x, z] = u.want;
       const q = { x, z };
@@ -1360,7 +1467,7 @@ const Sim = (() => {
     } else if (u.focus && repathDue(u, dt)) {
       u.rp = 0.6;
       const e = target(G, u.focus)!;
-      const near = u.k === 'inf' ? infantryReach(e) : S.rng * 0.8;
+      const near = attackReach(u, e);
       const isVisible = e.k === 'garrison' || e.vis;
       const seen = isVisible && D(u, e) < near && los(G, u, e);
       if (seen) {
@@ -1383,6 +1490,7 @@ const Sim = (() => {
       if (
         e &&
         e.hp > 0 &&
+        (e.k !== 'nest' || u.k === 'tank') &&
         (e.k !== 'tank' || u.k === 'tank' || (u.k === 'inf' && D(u, e) < C.at.rng))
       ) {
         u.rp = 1;
@@ -1492,13 +1600,7 @@ const Sim = (() => {
         const d = D(u, e);
         const q = (d < 14 ? 1 : 0.75) * (prone ? 0.5 : 1);
         shot(G, u, e, 'mg');
-        hurtTarget(
-          G,
-          e,
-          S.dps! * 0.2 * q * (e.k === 'tank' ? 0.05 : 1),
-          u,
-          8.5 * (prone ? 0.4 : 1),
-        );
+        hurtTarget(G, e, S.dps! * 0.2 * q * bulletShare(e, 0.05), u, 8.5 * (prone ? 0.4 : 1));
         for (const o of G.units)
           if (o !== e && o.s === e.s && o.k !== 'tank' && D(o, e) < 4) hurt(G, o, 0.3, u, 4);
       }
@@ -1534,7 +1636,7 @@ const Sim = (() => {
           (men(u) / S.men) * (d < 8 ? 1.25 : beyondClose) * (moving ? 0.35 : 1) * (prone ? 0.4 : 1);
         const fl = e.k === 'mg' && Math.abs(wrap(ang(e, u) - e.a)) > U.mg.arc! ? 2.2 : 1;
         shot(G, u, e, 'inf');
-        hurtTarget(G, e, S.dps! * 0.5 * q * fl * (e.k === 'tank' ? 0.03 : 1), u, 1.5);
+        hurtTarget(G, e, S.dps! * 0.5 * q * fl * bulletShare(e, 0.03), u, 1.5);
       }
     } else {
       const w = e ? ang(u, e) : u.a;
@@ -1544,7 +1646,7 @@ const Sim = (() => {
       if (u.cx <= 0 && e.k !== 'tank' && e.k !== 'garrison' && D(u, e) < 17) {
         u.cx = 0.25;
         shot(G, u, e, 'mg');
-        hurtTarget(G, e, 1.3, u, 3);
+        hurtTarget(G, e, 1.3 * bulletShare(e, 1), u, 3);
       }
       if (u.cd <= 0) {
         u.cd = C.shell.cd;
@@ -1654,6 +1756,9 @@ const Sim = (() => {
       }
       if (D(u, b) < 11 && h < 0.85 && sd.sup > 20) continue;
       const seen = foe.filter((e) => D(e, u) < 30);
+      const [nest] = nestsOf(G, 1 - s)
+        .filter((guard) => D(guard, u) < C.bot.nestInSightMetres)
+        .sort((a, c) => D(a, u) - D(c, u));
       if (u.k === 'inf') {
         const g = G.proj.find(
           (p) => p.k === 'gren' && p.s !== s && hyp(p.x - u.x, p.z - u.z) < 4.2,
@@ -1669,6 +1774,15 @@ const Sim = (() => {
         );
         if (t && u.gcd <= 0 && rnd(G) < 0.25 + o.skill * 0.55) {
           grenade(G, u, t.x, t.z);
+          continue;
+        }
+        if (
+          nest &&
+          u.gcd <= 0 &&
+          D(nest, u) < C.bot.nestGrenadeMetres &&
+          rnd(G) < 0.25 + o.skill * 0.55
+        ) {
+          grenade(G, u, nest.x, nest.z);
           continue;
         }
         const m = seen.find((e) => e.k === 'mg' && e.set >= 1 && D(e, u) < 28);
@@ -1697,6 +1811,11 @@ const Sim = (() => {
         }
       }
       if (u.k === 'tank') {
+        const isFreeToSiege = !seen.some((e) => e.k !== 'inf');
+        if (nest && isFreeToSiege && rnd(G) < 0.5 + o.skill * 0.4) {
+          attack(G, u, nest.id);
+          continue;
+        }
         const c = seen.find((e) => e.k === 'inf' && D(e, u) < 9.5 && e.sup < C.prone);
         if (c && rnd(G) < o.skill) {
           const a = ang(c, u);
@@ -1743,6 +1862,7 @@ const Sim = (() => {
     recallTruck,
     isOnTheRoad,
     crateIn,
+    nestsOf,
     garrisonIn,
     isSupplied,
     buildBlock,

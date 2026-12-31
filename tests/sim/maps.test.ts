@@ -10,6 +10,7 @@ const SHORT_MAP: BattleMap = {
     { x: 0, z: 43 },
     { x: 0, z: -43 },
   ],
+  nests: [[{ x: 8, z: 38 }], [{ x: -8, z: -38 }]],
   sectors: [
     {
       south: 50,
@@ -115,6 +116,7 @@ test('infantry walks from one headquarters to the other in about 30 seconds', ()
     const match = newMatch();
     const squad = match.units[start];
     match.units = [squad];
+    match.nests = [];
     Sim.move(match, squad, 0, targetZ, false);
     while (squad.st === 'move' && match.t < 60) Sim.step(match);
 

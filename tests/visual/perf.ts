@@ -10,6 +10,7 @@ import {
   putCrate,
   putGarrison,
   putTruckOnTheRoad,
+  siegeOfHeadquarters,
   run,
   runUndrawn,
   state,
@@ -45,6 +46,12 @@ const SCENES = {
   eightSquadsPerSide: facingArmies(8),
   eightSquadsWithSupply: eightSquadsWithSupply(),
   eightSquadsWithGarrisons: eightSquadsWithGarrisons(),
+  enemyHeadquarters: siegeOfHeadquarters(),
+  ownHeadquarters: siegeOfHeadquarters(),
+};
+const CAMERA_AT: Partial<Record<keyof typeof SCENES, number>> = {
+  enemyHeadquarters: -70,
+  ownHeadquarters: 70,
 };
 const TIERS: Tier[] = ['low', 'mid', 'high'];
 const SECONDS_UNTIL_SMOKE_BUILDS_UP = (60 * FRAME) / 1000;
@@ -59,7 +66,10 @@ interface Load {
 const browser = await chromium.launch(LAUNCH);
 async function measure(scene: keyof typeof SCENES, tier: Tier): Promise<Load> {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-  const errors = await open(page, tier, { G: SCENES[scene], cam: CAMERA });
+  const errors = await open(page, tier, {
+    G: SCENES[scene],
+    cam: { ...CAMERA, z: CAMERA_AT[scene] ?? CAMERA.z },
+  });
   await page.addStyleTag({ content: '#hud>*{display:none!important}' });
   await page.click('#b1');
   await runUndrawn(page, SECONDS_UNTIL_SMOKE_BUILDS_UP, FRAME);

@@ -12,10 +12,15 @@ export const frontSector = (side: Side) => (side ? 3 : 1);
 export const depot = (side: Side, sector: number) => sectors[sector].depots[side];
 export const name = (side: Side) => (side ? 'enemy' : 'player');
 
-export function quietMatch() {
+export function quietMatchWithNests() {
   const enemyWaits = true;
   const match = Sim.newGame(5, 'normal', enemyWaits);
   match.units = [];
+  return match;
+}
+export function quietMatch() {
+  const match = quietMatchWithNests();
+  match.nests = [];
   return match;
 }
 export function place(match: Match, side: Side, kind: Kind, { x, z }: Pos) {

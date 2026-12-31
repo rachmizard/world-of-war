@@ -63,6 +63,24 @@ function keepLead(G: Match) {
     : null;
 }
 
+const SECONDS_UNTIL_STALLED = 30;
+const SECONDS_NEST_FIRE_COUNTS = 10;
+const breaksNests = ({ k }: { k: Unit['k'] }) => k === 'inf' || k === 'tank';
+function breakNests(G: Match, sector: number) {
+  const nests = Sim.nestsOf(G, ENEMY);
+  const isHeadquarters = sector === G.sectors.length - 1;
+  if (!isHeadquarters || !nests.length) return null;
+  const isCapturing = pointsIn(G, sector).some(({ by, p }) => by === MINE && p > 0);
+  const isHeldUp =
+    G.t - G.sectors[sector].opensAt > SECONDS_UNTIL_STALLED ||
+    nests.some(({ fire }) => G.t - fire < SECONDS_NEST_FIRE_COUNTS);
+  if (isCapturing || !isHeldUp) return null;
+  const guard = `Markas dijaga ${nests.length} senapan mesin.`;
+  if (G.units.some((u) => u.s === MINE && breaksNests(u) && u.st !== 'retreat'))
+    return `${guard} Hancurkan dengan tank atau granat.`;
+  return Sim.can(G, MINE, 'inf') ? null : `${guard} Beli Infanteri untuk melempar granat.`;
+}
+
 function attack(G: Match, nameOf: NameOf) {
   const target = G.sectors.findIndex(({ own }) => own !== MINE);
   if (target < 0 || !hasTimeToCapture(G, target)) return UNTIL_THE_END;
@@ -71,6 +89,8 @@ function attack(G: Match, nameOf: NameOf) {
     const seconds = Math.ceil(G.sectors[target].opensAt - G.t);
     return `Siapkan regumu. ${name} terbuka ${seconds} detik lagi.`;
   }
+  const siege = breakNests(G, target);
+  if (siege) return siege;
   const points = pointsIn(G, target);
   const left = points.filter(({ own }) => own !== MINE).length;
   return `Rebut ${left} titik ${left < points.length ? 'lagi ' : ''}di ${name}.`;

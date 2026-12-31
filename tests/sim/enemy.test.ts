@@ -49,10 +49,10 @@ function matchWithLostVillage(diff: Diff) {
 }
 
 for (const diff of LEVELS) {
-  test(`the ${diff} enemy takes every sector from a passive player within 5 minutes`, () => {
+  test(`the ${diff} enemy takes every sector from a passive player within 6 minutes, nests included`, () => {
     for (const seed of [5, 77, 4242]) {
       const match = Sim.newGame(seed, diff, false);
-      assert.deepEqual(fallen(pass(match, 300)), [
+      assert.deepEqual(fallen(pass(match, 360)), [
         [ENEMY, BLUFF],
         [ENEMY, SEA_WALL],
         [ENEMY, BEACH],

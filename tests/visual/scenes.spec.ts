@@ -10,6 +10,7 @@ import {
   putCrate,
   putGarrison,
   putTruckOnTheRoad,
+  siegeOfHeadquarters,
   run,
   runUndrawn,
   snap,
@@ -31,10 +32,10 @@ const boom = (G: Match) => {
 };
 const SCENE = {
   firefight: { G: state(424242, 16), cam: { x: 0, z: 3, h: 30 } },
-  tank: { G: state(75, 282), cam: { x: 0, z: 5, h: 34 } },
-  explosion: { G: boom(state(75, 282)), cam: { x: 1, z: 7, h: 26 } },
-  beach: { G: state(75, 282), cam: { x: 4, z: 84, h: 24 } },
-  'sea-wall': { G: state(75, 282), cam: { x: 0, z: 49, h: 30 } },
+  tank: { G: state(101, 297), cam: { x: 0, z: 5, h: 34 } },
+  explosion: { G: boom(state(101, 297)), cam: { x: 1, z: 7, h: 26 } },
+  beach: { G: state(101, 297), cam: { x: 4, z: 84, h: 24 } },
+  'sea-wall': { G: state(101, 297), cam: { x: 0, z: 49, h: 30 } },
 };
 const EIGHT_SQUADS: Scene = { G: facingArmies(8), cam: { x: 0, z: 6, h: 40 } };
 const quietBluff = () => {
@@ -88,7 +89,33 @@ const raidOnGarrison = () => {
   place(G, 1, 'inf', x, z - 2.5);
   return { G, cam: { x, z, h: 22 } };
 };
-const WON: Scene = { G: state(501, 534.1), cam: { x: 0, z: -60, h: 40 } };
+const HEALTH_AFTER_ONE_GRENADE = 62;
+const siege = () => {
+  const G = siegeOfHeadquarters();
+  const [damaged, destroyed] = Sim.nestsOf(G, 1);
+  damaged.hp = HEALTH_AFTER_ONE_GRENADE;
+  Object.assign(destroyed, { hp: 0, hit: G.t - 60 });
+  place(G, 0, 'inf', 4, -56);
+  place(G, 0, 'tank', 12, -53);
+  return { G, cam: { x: 0, z: -68, h: 26 } };
+};
+const stalledSiege = () => {
+  const G = siegeOfHeadquarters();
+  place(G, 0, 'inf', 3, -52);
+  place(G, 0, 'mg', -4, -50);
+  place(G, 0, 'tank', 12, -48);
+  return { G, cam: { x: 0, z: -66, h: 40 } };
+};
+const guardedHome = () => {
+  const G = siegeOfHeadquarters();
+  const [x, z] = depotOf(G, 0, 0);
+  putGarrison(G, 0, { isLocked: true });
+  Sim.nestsOf(G, 0)[0].hp = HEALTH_AFTER_ONE_GRENADE;
+  place(G, 0, 'inf', x - 6, z + 2);
+  place(G, 1, 'mg', x, z - 13);
+  return { G, cam: { x: 0, z: 68, h: 44 } };
+};
+const WON: Scene = { G: state(501, 492.3), cam: { x: 0, z: -60, h: 40 } };
 const [MINE, ENEMY, NOBODY] = [0, 1, -1];
 const timeUp = (front: FrontMark[]): Scene => {
   const G = state(424242, 16);
@@ -188,7 +215,7 @@ for (const team of ['america', 'germany'] as const)
     ['north', -45],
   ] as const)
     test(`${part} of the map for ${team}`, async ({ page }) => {
-      await play(page, 'mid', { G: state(75, 282), cam: { x: 0, z, h: 44 }, team });
+      await play(page, 'mid', { G: state(101, 297), cam: { x: 0, z, h: 44 }, team });
       await shot(page, `${part}-${team}`);
     });
 
@@ -198,6 +225,11 @@ for (const team of ['america', 'germany'] as const)
     await shot(page, `supply-truck-${team}`);
   });
 
+for (const team of ['america', 'germany'] as const)
+  test(`nests of the enemy headquarters for ${team}`, async ({ page }) => {
+    await play(page, 'mid', { ...siege(), team }, 6, ONLY3D);
+    await shot(page, `nests-${team}`);
+  });
 for (const team of ['america', 'germany'] as const)
   test(`garrisons for ${team}`, async ({ page }) => {
     await play(page, 'mid', { ...garrisons(), cam: { x: 2, z: 62, h: 16 }, team }, 6, ONLY3D);
@@ -361,6 +393,10 @@ test.describe('laptop', () => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'laptop-eight-squads');
   });
+  test('stalled attack on the headquarters', async ({ page }) => {
+    await play(page, 'low', stalledSiege());
+    await shot(page, 'laptop-siege');
+  });
   test('supply orders and looting', async ({ page }) => {
     await play(page, 'low', looting());
     await page.keyboard.press('t');
@@ -399,6 +435,10 @@ test.describe('phone held sideways', () => {
   test('sideways eight squads', async ({ page }) => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'sideways-eight-squads');
+  });
+  test('sideways stalled attack on the headquarters', async ({ page }) => {
+    await play(page, 'low', stalledSiege());
+    await shot(page, 'sideways-siege');
   });
   test('sideways supply orders', async ({ page }) => {
     await play(page, 'low', delivery());
@@ -440,6 +480,14 @@ test.describe('phone', () => {
   test('eight squads', async ({ page }) => {
     await play(page, 'low', EIGHT_SQUADS);
     await shot(page, 'phone-eight-squads');
+  });
+  test('stalled attack on the headquarters', async ({ page }) => {
+    await play(page, 'low', stalledSiege());
+    await shot(page, 'phone-siege');
+  });
+  test('a locked garrison beside the own nests', async ({ page }) => {
+    await play(page, 'low', guardedHome());
+    await shot(page, 'phone-guarded-home');
   });
   test('supply orders', async ({ page }) => {
     await play(page, 'low', delivery());

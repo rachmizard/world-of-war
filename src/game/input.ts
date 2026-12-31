@@ -1,3 +1,4 @@
+import { Sim } from '../sim.ts';
 import type { Pos, Target, Unit } from '../sim.ts';
 import { C, cam, clamp, field, hyp } from './core.ts';
 import { app, ui } from './state.ts';
@@ -6,7 +7,7 @@ import { float, view, vis } from './fx.ts';
 import { truckViews } from './truck.ts';
 import { atHeight, ground, look, ov, scr, vh, vw } from './camera.ts';
 import type { GroundSpot } from './camera.ts';
-import { supplyBadges, keyTargets, markers } from './overlay.ts';
+import { supplyBadges, keyTargets, markers, nestPlates } from './overlay.ts';
 import { mine } from './steps.ts';
 import {
   aimGo,
@@ -42,16 +43,35 @@ function enemyTruckUnder(x: number, y: number) {
   return Math.min(toBody, toPlate) < REACH_PIXELS ? app.G.trucks[1] : null;
 }
 const BADGE_REACH_PIXELS = 20;
-function isOnBadge(id: number, x: number, y: number) {
+function pixelsToBadge(id: number, x: number, y: number) {
   const at = supplyBadges.get(id);
-  return !!at && hyp(at[0] - x, at[1] - y) < BADGE_REACH_PIXELS;
+  return at ? hyp(at[0] - x, at[1] - y) : Infinity;
 }
-function enemyGarrisonUnder(x: number, y: number) {
-  const garrison = app.G.garrisons.find((o) => {
-    const [bodyX, bodyY] = scr(o.x, 1, o.z);
-    return o.s && (isOnBadge(o.id, x, y) || hyp(bodyX - x, bodyY - y) < BADGE_REACH_PIXELS);
+const isOnBadge = (id: number, x: number, y: number) =>
+  pixelsToBadge(id, x, y) < BADGE_REACH_PIXELS;
+interface Candidate {
+  target: Target;
+  pixels: number;
+  reach: number;
+}
+function enemyPostUnder(x: number, y: number) {
+  const nests = Sim.nestsOf(app.G, 1).map((target): Candidate => {
+    const [bodyX, bodyY] = scr(target.x, 0.6, target.z);
+    const [plateX, plateY] = nestPlates.get(target.id) ?? [Infinity, Infinity];
+    const pixels = Math.min(hyp(bodyX - x, bodyY - y), hyp(plateX - x, plateY - y));
+    return { target, pixels, reach: REACH_PIXELS };
   });
-  return garrison ?? null;
+  const garrisons = app.G.garrisons
+    .filter(({ s }) => s)
+    .map((target): Candidate => {
+      const [bodyX, bodyY] = scr(target.x, 1, target.z);
+      const pixels = Math.min(hyp(bodyX - x, bodyY - y), pixelsToBadge(target.id, x, y));
+      return { target, pixels, reach: BADGE_REACH_PIXELS };
+    });
+  const [nearest] = [...nests, ...garrisons]
+    .filter(({ pixels, reach }) => pixels < reach)
+    .sort((a, b) => a.pixels - b.pixels);
+  return nearest?.target ?? null;
 }
 function under(x: number, y: number): Target | null {
   let hit: Unit | null = null;
@@ -69,11 +89,11 @@ function under(x: number, y: number): Target | null {
       hit = u;
     }
   }
-  return hit ?? enemyTruckUnder(x, y) ?? enemyGarrisonUnder(x, y);
+  return hit ?? enemyTruckUnder(x, y) ?? enemyPostUnder(x, y);
 }
 const crateUnder = (x: number, y: number) => app.G.crates.find(({ id }) => isOnBadge(id, x, y));
 const isMine = (hit: Target | null): hit is Unit =>
-  !!hit && hit.k !== 'truck' && hit.k !== 'garrison' && !hit.s;
+  !!hit && hit.k !== 'truck' && hit.k !== 'nest' && hit.k !== 'garrison' && !hit.s;
 function aimAt(x: number, y: number) {
   const i = markers.findIndex((l) => l && hyp(l[0] - x, l[1] - y) < 22);
   if (i >= 0) return { p: field.strongpoints[i] as Pos, hit: null };
