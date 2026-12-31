@@ -3,6 +3,7 @@ import type { Diff } from '../../sim.ts';
 import { C, field } from '../../game/core.ts';
 import { back, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
 import { BATTLEFIELDS, fixedTeam, hasGuide } from '../../game/operations.ts';
+import type { BattleMode } from '../../game/operations.ts';
 import { startMatch } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import type { Team } from '../../game/state.ts';
@@ -23,7 +24,10 @@ const TEAMS: Record<Team, { name: string; division: string; tank: string; goal: 
     goal: 'mempertahankan desa',
   },
 };
-const OFFENSIVE_GOAL = 'rebut kelima sektor sebelum waktu habis';
+const GOAL_OF_MODE: Partial<Record<BattleMode, string>> = {
+  offensive: 'rebut kelima sektor sebelum waktu habis',
+  defence: 'tahan satu sektor sampai waktu habis',
+};
 const ENEMY: Record<Diff, string> = {
   easy: 'Pasokan musuh sekitar separuh pasokanmu, dan mereka lambat bertindak.',
   normal: 'Pasokan musuh lebih sedikit daripada pasokanmu, tapi mereka cukup sigap.',
@@ -55,7 +59,7 @@ function Setup() {
   const diff = useStore(ui, (state) => state.diff);
   const battleMode = useStore(ui, (state) => state.battleMode);
   const isTeamFixed = fixedTeam(battleMode, field.id) !== null;
-  const goal = battleMode === 'offensive' ? OFFENSIVE_GOAL : TEAMS[team].goal;
+  const goal = GOAL_OF_MODE[battleMode] ?? TEAMS[team].goal;
   const guided = useStore(ui, (state) => state.guided);
   const hasSave = useStore(ui, (state) => state.savedAt !== null);
   return (

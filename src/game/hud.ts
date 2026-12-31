@@ -170,11 +170,20 @@ function warnOfEndingOffensive() {
   say(`Sisa 2 menit. Rebut ${sectorName(sector)} ${gain}.`, undefined, true);
   tone([523, 392], 0.05);
 }
+function warnOfEndingDefence() {
+  const sector = Sim.nextToTake(app.G, 1);
+  say(`Sisa 2 menit. Tahan ${sectorName(sector)}, lalu kamu menang.`);
+  tone([523, 392], 0.05);
+}
 function warnOfEnding() {
   if (app.tips.has('ending')) return;
   app.tips.add('ending');
   if (app.G.attacker === 0) {
     warnOfEndingOffensive();
+    return;
+  }
+  if (app.G.attacker === 1) {
+    warnOfEndingDefence();
     return;
   }
   const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
@@ -274,6 +283,7 @@ function hud() {
     hud: {
       commandMap: app.isCommandMapOpen ? commandMapView() : null,
       secondsLeft: Math.ceil(G.left),
+      secondsToPrepare: Math.ceil(Sim.preparationLeft(G)),
       isEnding,
       goal: app.step < 0 ? nextGoal(G, sectorName) : null,
       sectors: sectorViews(),

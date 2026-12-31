@@ -15,6 +15,7 @@ export function place(G: Match, side: Side, kind: Kind, x: number, z: number) {
 }
 
 const PLAYER = 0;
+const ENEMY = 1;
 const { strongpoints } = Sim.field('omaha');
 export function landing(sectorsTaken = 0) {
   const enemyWaits = true;
@@ -28,6 +29,23 @@ export function landing(sectorsTaken = 0) {
   });
   if (sectorsTaken) G.front.push({ t: 0, own: G.sectors.map(({ own }) => own) });
   G.left += sectorsTaken * CFG.breakthrough.secondsPerSector;
+  return G;
+}
+export function defence(sectorsLost = 0) {
+  const enemyWaits = true;
+  const G = Sim.newGame(5, 'normal', enemyWaits, 'omaha', ENEMY);
+  const isLost = (sector: number) => sector >= G.sectors.length - sectorsLost;
+  G.sectors.forEach((sector, i) => {
+    if (isLost(i)) sector.own = ENEMY;
+  });
+  strongpoints.forEach(({ sector }, i) => {
+    if (isLost(sector)) G.pt[i].own = ENEMY;
+  });
+  if (!sectorsLost) return G;
+  G.units = [];
+  G.t = CFG.breakthrough.prepareSeconds + 1;
+  G.front.push({ t: G.t, own: G.sectors.map(({ own }) => own) });
+  G.left += sectorsLost * CFG.breakthrough.secondsPerSector;
   return G;
 }
 export async function start(page: Page, G: Match, x = 0, z = 60, h = 40) {

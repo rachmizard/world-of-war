@@ -18,28 +18,34 @@ interface Row {
   attacker?: Side;
 }
 const PLAYER = 0;
+const ENEMY = 1;
 const novice = { think: 4, skill: 0.2 };
 const average = { think: 2, skill: 0.6 };
 const expert = { think: 1.1, skill: 1 };
-const OFFENSIVE_ROWS = (Object.keys(C.diff) as Diff[]).flatMap((diff): Row[] =>
-  Object.entries({ 'novice (4s)': novice, 'average (2s)': average, 'expert (1s)': expert }).map(
-    ([who, player]) => ({
-      name: `offensive: ${who} vs ${diff}`,
+const PLAYERS = {
+  'novice (4s)': novice,
+  'average (2s)': average,
+  'expert (1s)': expert,
+};
+const breakthroughRows = (mode: string, attacker: Side, players: Record<string, Bot | null>) => [
+  ...(Object.keys(C.diff) as Diff[]).flatMap((diff): Row[] =>
+    Object.entries(players).map(([who, player]) => ({
+      name: `${mode}: ${who} vs ${diff}`,
       diff,
       player,
       timesMatches: MATCHES_FOR_A_TARGET,
-      attacker: PLAYER,
-    }),
+      attacker,
+    })),
   ),
-);
-const EVEN_OFFENSIVE: Row = {
-  name: 'offensive: same bot and income',
-  diff: 'normal',
-  player: average,
-  timesMatches: MATCHES_FOR_A_TARGET,
-  isEven: true,
-  attacker: PLAYER,
-};
+  {
+    name: `${mode}: same bot and income`,
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    attacker,
+  } satisfies Row,
+];
 const ROWS: Row[] = [
   { name: 'idle vs easy', diff: 'easy', player: null },
   { name: 'novice (4s) vs easy', diff: 'easy', player: novice },
@@ -85,8 +91,8 @@ const ROWS: Row[] = [
     isEven: true,
     withoutTruck: [0, 1],
   },
-  ...OFFENSIVE_ROWS,
-  EVEN_OFFENSIVE,
+  ...breakthroughRows('offensive', PLAYER, PLAYERS),
+  ...breakthroughRows('defence', ENEMY, { idle: null, ...PLAYERS }),
 ];
 function takeTruckAway(G: Match, side: Side) {
   Object.assign(G.trucks[side], { st: 'lost', hp: 0, replacedIn: Infinity });

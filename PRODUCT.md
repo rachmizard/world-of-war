@@ -28,7 +28,7 @@ Hell Let Loose puts front lines, supply and garrisons in the hands of a single s
 
 - Live today: one mode with three points and a score, on one map of 60 × 88 m, with a limit of 6 squads.
 - On `main`, not live: the Omaha Beach map of 60 × 180 m with five sectors.
-- On `main`, not live: the modes Territory and Offensive on that map. Planned: Defence. See `docs/briefs/commander-modes.md`.
+- On `main`, not live: the modes Territory, Offensive and Defence on that map. See `docs/briefs/commander-modes.md`.
 - Later: more maps, only from the war between America and Germany.
 - Not planned in this work: multiplayer.
 - Teams differ in looks, never in strength.

@@ -1,5 +1,5 @@
 import { CFG, Sim } from '../sim.ts';
-import type { Match, Unit } from '../sim.ts';
+import type { Match, Pos, Unit } from '../sim.ts';
 
 const MINE = 0;
 const ENEMY = 1;
@@ -14,7 +14,7 @@ const income = (G: Match) => CFG.income + Sim.held(G, MINE) * CFG.perSector;
 const secondsToAfford = (G: Match, cost: number) =>
   Math.ceil(Math.max(0, cost - G.sd[MINE].sup) / income(G));
 
-function findSquads(G: Match) {
+function findSquads(G: Match, nameOf: NameOf) {
   const onFoot = G.units.filter((u) => u.s === MINE && isOnFoot(u));
   if (onFoot.some((u) => u.st !== 'retreat')) return null;
   if (onFoot.length) return 'Tunggu regumu pulih.';
@@ -26,7 +26,10 @@ function findSquads(G: Match) {
   }
   const block = Sim.can(G, MINE, 'inf');
   if (block === 'full') return 'Jaga garis depan dengan tankmu.';
-  if (!block) return 'Beli Infanteri untuk merebut titik.';
+  if (!block)
+    return G.attacker === ENEMY
+      ? `Beli Infanteri untuk menjaga ${nameOf(Sim.nextToTake(G, ENEMY))}.`
+      : 'Beli Infanteri untuk merebut titik.';
   return `Infanteri bisa dibeli ${secondsToAfford(G, CFG.U.inf.cost)} detik lagi.`;
 }
 
@@ -100,7 +103,75 @@ function attack(G: Match, nameOf: NameOf) {
   return `Rebut ${left} titik ${left < points.length ? 'lagi ' : ''}di ${name}${deadline}.`;
 }
 
-const nextGoal = (G: Match, nameOf: NameOf) =>
-  G.over ? null : (findSquads(G) ?? defend(G, nameOf) ?? keepLead(G) ?? attack(G, nameOf));
+const isMineAndFighting = ({ s, st }: Unit) => s === MINE && st !== 'retreat';
+const guardsAt = (G: Match, place: Pos) =>
+  G.units.filter((u) => {
+    const [x, z] = u.path.at(-1) ?? [u.x, u.z];
+    return isMineAndFighting(u) && isOnFoot(u) && Sim.D({ x, z }, place) < CFG.capR;
+  }).length;
+const placesIn = (G: Match, sector: number) =>
+  Sim.field(G.map).strongpoints.flatMap((place, i) =>
+    place.sector === sector ? [{ place, point: G.pt[i] }] : [],
+  );
+const isEnemyTaking = (G: Match, place: Pos) =>
+  G.units.some(
+    (u) => u.s === ENEMY && isOnFoot(u) && u.st !== 'retreat' && Sim.D(u, place) < CFG.capR,
+  );
+function canStillHold(G: Match, sector: number) {
+  return placesIn(G, sector).some(({ place, point: { own, by, p } }) => {
+    if (own !== MINE) return false;
+    if (by !== ENEMY || !p || !isEnemyTaking(G, place)) return true;
+    const secondsUntilLost = CFG.capTime * (1 - p);
+    return G.units.some(
+      (u) =>
+        isMineAndFighting(u) &&
+        isOnFoot(u) &&
+        Sim.D(u, place) - CFG.capR < CFG.U[u.k].sp * secondsUntilLost,
+    );
+  });
+}
+function prepare(G: Match, sector: number, name: string) {
+  const { north } = Sim.field(G.map).sectors[sector];
+  const seconds = Math.ceil(G.sectors[sector].opensAt - G.t);
+  const enemyAction = Sim.preparationLeft(G) > 0 ? 'mendarat' : 'menyerang';
+  const deadline = `Musuh ${enemyAction} ${seconds} detik lagi.`;
+  if (G.units.some((u) => isMineAndFighting(u) && u.z < north))
+    return `Mundur ke ${name}. ${deadline}`;
+  const empty = placesIn(G, sector).filter(({ place }) => !guardsAt(G, place)).length;
+  if (empty) return `Jaga ${empty} titik kosong di ${name}. ${deadline}`;
+  return `Perkuat ${name}. ${deadline}`;
+}
+function fallBack(G: Match, sector: number, nameOf: NameOf) {
+  const { south, north } = Sim.field(G.map).sectors[sector];
+  const hasSquadsThere = G.units.some((u) => isMineAndFighting(u) && u.z > north && u.z <= south);
+  const next = nameOf(sector - 1);
+  const wayOut = hasSquadsThere ? `Mundur ke ${next}.` : `Siapkan pertahanan di ${next}.`;
+  return `${nameOf(sector)} hampir jatuh. ${wayOut}`;
+}
+const isFrontLost = (G: Match, front: number) =>
+  front > 0 && Sim.isOpen(G, front) && !canStillHold(G, front);
+function holdOut(G: Match, nameOf: NameOf) {
+  const front = Sim.nextToTake(G, ENEMY);
+  const name = nameOf(front);
+  const isLastSector = front === 0;
+  if (!Sim.isOpen(G, front)) return prepare(G, front, name);
+  const danger = defend(G, nameOf);
+  if (danger) return danger;
+  if (G.left <= ENDING_SECONDS) return `Tahan ${name} sampai waktu habis, lalu kamu menang.`;
+  return isLastSector
+    ? `Tahan ${name}. Ini sektor terakhirmu.`
+    : `Tahan ${pointsIn(G, front).length} titik di ${name}.`;
+}
+
+function nextGoal(G: Match, nameOf: NameOf) {
+  if (G.over) return null;
+  const isDefending = G.attacker === ENEMY;
+  const front = Sim.nextToTake(G, ENEMY);
+  if (isDefending && isFrontLost(G, front)) return fallBack(G, front, nameOf);
+  const squadGoal = findSquads(G, nameOf);
+  if (squadGoal) return squadGoal;
+  if (isDefending) return holdOut(G, nameOf);
+  return defend(G, nameOf) ?? keepLead(G) ?? attack(G, nameOf);
+}
 
 export { ENDING_SECONDS, income, nextGoal, secondsToAfford };

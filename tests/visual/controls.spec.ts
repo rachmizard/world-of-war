@@ -989,8 +989,10 @@ test('keyboard alone reaches a match', async ({ page }) => {
   await key('ArrowUp');
   await key('ArrowUp');
   await key('ArrowUp');
+  await key('ArrowUp');
   await expect(focused).toContainText('Wilayah');
   await key('Space');
+  await key('ArrowDown');
   await key('ArrowDown');
   await key('ArrowDown');
   await key('ArrowDown');
@@ -1022,13 +1024,17 @@ const screenTitle = (page: Page) => page.locator('#mt');
 const menuButton = (page: Page, name: string | RegExp) =>
   page.locator('#menu').getByRole('button', { name });
 test('only the finished modes and map are listed, with the goal of each mode', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wow.battleMode', '"defence"'));
+  await page.addInitScript(() => localStorage.setItem('wow.battleMode', '"unknown"'));
   const err = await open(page, 'low');
   await page.click('#b1');
   await page.click('#b1');
   await expect(screenTitle(page)).toHaveText('Pilih operasi');
   const modes = page.getByRole('group', { name: 'Mode' }).getByRole('button');
-  await expect(modes).toHaveText([/^Wilayah.*lebih banyak sektor/, /^Serang.*sebelum waktu habis/]);
+  await expect(modes).toHaveText([
+    /^Wilayah.*lebih banyak sektor/,
+    /^Serang.*sebelum waktu habis/,
+    /^Pertahanan.*sampai waktu habis/,
+  ]);
   await expect(modes.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#battlefield')).toContainText('Pantai Omaha');
   await expect(page.locator('#menu').getByRole('img', { name: /^Peta medan/ })).toBeVisible();

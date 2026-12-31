@@ -215,13 +215,15 @@ function SupplyKey({ id, icon, name, shortName, note, shortcut, isOn, isBlocked,
   );
 }
 function Clock({ h, id }: { h: HudView; id: string }) {
-  const minutes = Math.floor(h.secondsLeft / 60);
-  const seconds = h.secondsLeft % 60;
+  const isPreparing = h.secondsToPrepare > 0;
+  const shown = isPreparing ? h.secondsToPrepare : h.secondsLeft;
+  const minutes = Math.floor(shown / 60);
+  const seconds = shown % 60;
   return (
     <span
       id={id}
       role="timer"
-      aria-label={`Sisa waktu ${minutes} menit ${seconds} detik`}
+      aria-label={`${isPreparing ? 'Musuh mendarat dalam' : 'Sisa waktu'} ${minutes} menit ${seconds} detik`}
       className="grid justify-items-center"
     >
       <b className="font-stencil text-xl/none font-normal tabular-nums">
@@ -231,7 +233,7 @@ function Clock({ h, id }: { h: HudView; id: string }) {
         className={`text-[12px]/[1.05] font-semibold ${h.isEnding ? 'text-white' : 'text-pale'}`}
         aria-hidden="true"
       >
-        tersisa
+        {isPreparing ? 'bersiap' : 'tersisa'}
       </span>
     </span>
   );

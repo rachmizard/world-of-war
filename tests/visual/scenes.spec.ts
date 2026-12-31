@@ -457,6 +457,13 @@ for (const [held, viewport] of [
       await shot(page, `rally-headquarters-${held}`);
     });
   });
+const waitUntilPapersLie = (page: Page) =>
+  page.evaluate(async () => {
+    const papers = [...document.querySelectorAll('.animate-deal')];
+    const motions = papers.flatMap((paper) => paper.getAnimations({ subtree: true }));
+    await Promise.all(motions.map((motion) => motion.finished));
+    await window.rig.settle();
+  });
 test.describe('phone held sideways', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   test('sideways garrisons', async ({ page }) => {
@@ -496,8 +503,10 @@ test.describe('phone held sideways', () => {
     await page.tap('#b1');
     await shot(page, 'sideways-menu');
     await page.tap('#b1');
+    await waitUntilPapersLie(page);
     await shot(page, 'sideways-operation');
     await page.tap('#b1');
+    await waitUntilPapersLie(page);
     await shot(page, 'sideways-setup');
   });
 });

@@ -17,7 +17,7 @@ import {
 } from './kit.ts';
 
 const LEVELS = Object.keys(CFG.diff) as Diff[];
-const { startSeconds, secondsPerSector } = CFG.breakthrough;
+const { prepareSeconds, startSeconds, secondsPerSector } = CFG.breakthrough;
 const inSector = (sector: number) =>
   strongpoints.flatMap((point, i) => (point.sector === sector ? [i] : []));
 const owners = (match: Match) => match.sectors.map(({ own: side }) => side);
@@ -34,6 +34,8 @@ function landing(attacker: Side) {
   const match = Sim.newGame(5, 'normal', enemyWaits, 'omaha', attacker);
   match.units = [];
   match.nests = [];
+  pass(match, prepareSeconds + 1, () => !Sim.preparationLeft(match));
+  match.units = [];
   return match;
 }
 function occupy(match: Match, side: Side, places: number[]) {
@@ -67,8 +69,7 @@ for (const attacker of SIDES) {
   test(`the defender against the ${name(attacker)} starts dug in at the first sector`, () => {
     const match = Sim.newGame(5, 'normal', true, 'omaha', attacker);
     const guards = match.units.filter(({ s }) => s === defender);
-    const landed = match.units.filter(({ s }) => s === attacker);
-    assert.equal(guards.length, landed.length);
+    assert.equal(guards.length, 2);
     for (const i of inSector(first))
       assert.ok(guards.some((u) => Sim.D(u, strongpoints[i]) < CFG.capR && u.cov >= 0));
     assert.equal(new Set(guards.map(({ cov }) => cov)).size, guards.length);
@@ -163,6 +164,57 @@ test('the clock of an attack runs from the landing', () => {
   const match = Sim.newGame(5, 'easy', false, 'omaha', PLAYER);
   pass(match, 30);
   near(match.left, startSeconds - 30);
+});
+
+const defence = (diff: Diff = 'normal') => Sim.newGame(5, diff, false, 'omaha', ENEMY);
+const squadsOf = (match: Match, side: Side) => match.units.filter(({ s }) => s === side);
+const SECONDS_BEFORE_LANDING = prepareSeconds - 1;
+
+test('a defending player has 60 seconds before the enemy lands and the clock starts', () => {
+  assert.equal(prepareSeconds, 60);
+  const match = defence();
+  near(Sim.preparationLeft(match), prepareSeconds);
+  pass(match, SECONDS_BEFORE_LANDING);
+  assert.equal(match.left, startSeconds);
+  assert.equal(squadsOf(match, ENEMY).length, 0);
+  assert.equal(match.sd[ENEMY].q.length, 0);
+  assert.equal(Sim.isOpen(match, LAST_SECTOR), false);
+  const events = pass(match, 2);
+  assert.equal(Sim.preparationLeft(match), 0);
+  assert.deepEqual(about(events, 'open'), [{ k: 'open', i: LAST_SECTOR }]);
+  assert.deepEqual(
+    squadsOf(match, ENEMY).map(({ k }) => k),
+    CFG.breakthrough.firstWave,
+  );
+  near(match.left, startSeconds - 1);
+});
+
+test('an attacking player lands at once', () => {
+  assert.equal(Sim.preparationLeft(Sim.newGame(5, 'normal', false, 'omaha', PLAYER)), 0);
+  assert.equal(Sim.preparationLeft(Sim.newGame(5, 'normal', false)), 0);
+});
+
+test('squads arrive and march, and the truck and building work before the enemy lands', () => {
+  const match = defence();
+  const builder = place(match, PLAYER, 'inf', sectors[LAST_SECTOR].depots[PLAYER]);
+  assert.equal(Sim.sendTruck(match, PLAYER, LAST_SECTOR), true);
+  assert.equal(Sim.buy(match, PLAYER, 'mg'), true);
+  const suppliesAfterBuying = match.sd[PLAYER].sup;
+  const events = pass(match, SECONDS_BEFORE_LANDING);
+  assert.equal(about(events, 'spawn').length, 1);
+  assert.ok(match.sd[PLAYER].sup > suppliesAfterBuying);
+  assert.equal(Sim.garrisonIn(match, LAST_SECTOR)?.s, PLAYER, `builder at ${builder.z}`);
+  assert.equal(Sim.setRally(match, PLAYER, LAST_SECTOR), true);
+});
+
+test('the preparation continues where it was after a save', () => {
+  const match = defence();
+  pass(match, 20);
+  const saved: Match = JSON.parse(JSON.stringify(match));
+  near(Sim.preparationLeft(saved), prepareSeconds - 20);
+  pass(match, prepareSeconds);
+  pass(saved, prepareSeconds);
+  assert.deepEqual(saved, match);
 });
 
 test('Territory names no attacker, and an attack does not change its clock', () => {
@@ -260,3 +312,55 @@ test('the enemy seldom leaves an open strongpoint without a squad for long', () 
     assert.ok(share < 0.15, `${(100 * share).toFixed(0)}% of the time`);
   }
 });
+
+const DEFENDING_PLAYER = { think: 4, skill: 0.2 };
+const SEEDS = [1, 2, 3, 4].map((n) => n * 7919);
+function watchAttacks(watch: (match: Match) => void) {
+  for (const seed of SEEDS) {
+    const match = Sim.newGame(seed, 'hard', false, 'omaha', ENEMY);
+    while (!match.over) {
+      Sim.ai(match, PLAYER, DEFENDING_PLAYER);
+      Sim.step(match);
+      watch(match);
+      match.ev.length = 0;
+    }
+  }
+}
+
+test('the attacking enemy spreads over the strongpoints of the open sector', () => {
+  let steps = 0;
+  let stepsSpread = 0;
+  watchAttacks((match) => {
+    const targets = squadsOf(match, ENEMY).flatMap(({ pt }) => (pt < 0 ? [] : [pt]));
+    if (targets.length < 2) return;
+    steps++;
+    if (new Set(targets).size > 1) stepsSpread++;
+  });
+  assert.ok(stepsSpread / steps > 0.6, `${((100 * stepsSpread) / steps).toFixed(0)}% of the time`);
+});
+
+test('the attacking enemy supplies its advance, and squads arrive at its garrisons', () => {
+  const built: number[] = [];
+  let arrivals = 0;
+  watchAttacks(({ ev }) => {
+    for (const e of ev) {
+      if (e.k === 'built' && e.s === ENEMY) built.push(e.i);
+      if (e.k === 'spawn' && e.s === ENEMY && e.i !== undefined) arrivals++;
+    }
+  });
+  assert.ok(new Set(built).size > 1, `garrisons in sectors ${built}`);
+  assert.ok(arrivals > 0);
+});
+
+for (const kind of ['tank', 'inf'] as const)
+  test(`the attacking enemy destroys a nest of the player with ${kind}`, () => {
+    const match = defence();
+    match.units = [];
+    match.sd[ENEMY].sup = 0;
+    for (const sector of sectorsInOrder(ENEMY).slice(0, -1)) own(match, ENEMY, sector);
+    pass(match, prepareSeconds);
+    match.units = [];
+    for (const x of [-6, 6]) place(match, ENEMY, kind, { x, z: 58 });
+    pass(match, 90, () => Sim.nestsOf(match, PLAYER).length < 2);
+    assert.ok(Sim.nestsOf(match, PLAYER).length < 2);
+  });
