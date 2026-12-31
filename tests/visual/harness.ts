@@ -98,7 +98,16 @@ const nextToTheFront = (G: Match, side: Side) => {
 export function putCrate(G: Match, sector: number) {
   const { own } = G.sectors[sector];
   const [x, z] = depotOf(G, sector, own);
-  G.crates.push({ id: G.ids++, sector, x, z, looted: 0, built: 0, con: false });
+  const waitsFor = own < 0 ? 0 : -1;
+  G.crates.push({ id: G.ids++, waitsFor, sector, x, z, looted: 0, built: 0, con: false });
+}
+export function putDrop(G: Match, side: Side, sector: number, landsIn = CFG.drop.fallSeconds) {
+  const { sup } = G.sd[side];
+  G.sd[side].sup = CFG.drop.cost;
+  if (!Sim.callDrop(G, side, sector)) throw new Error(`side ${side} cannot drop into ${sector}`);
+  G.sd[side].sup = sup;
+  G.ev.length = 0;
+  G.drops.at(-1)!.landsIn = landsIn;
 }
 export function putGarrison(G: Match, sector: number, change: Partial<Garrison> = {}) {
   const { own: s } = G.sectors[sector];

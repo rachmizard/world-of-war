@@ -30,9 +30,7 @@ import {
   lookAtSector,
   pick,
   pickAll,
-  recallTruck,
   retreat,
-  sendTruck,
   stop,
   openCommandMap,
   toggleRally,
@@ -60,8 +58,10 @@ import {
   describeSector,
   describeSupply,
   noteOnRallying,
-  noteOnSending,
   SupplyKey,
+  TruckKey,
+  DropKey,
+  isCountingDown,
 } from './hudKit.tsx';
 import { Icon } from './Icon.tsx';
 import type { Glyph } from './Icon.tsx';
@@ -680,10 +680,6 @@ function noteOnBuilding({ buildBlock, isCrateContested, built, hasBuilder }: Sec
   if (isCrateContested) return 'Ada musuh';
   return hasBuilder ? `${percent(built)} jadi` : 'Kirim regu';
 }
-function noteOnRecalling({ st, sector }: TruckView) {
-  if (sector >= 0) return st === 'out' ? 'Ke markas' : 'Hapus';
-  return st === 'back' ? 'Pulang' : 'Di markas';
-}
 function Supply({ h }: { h: HudView }) {
   const { truck, supplySector: index } = h;
   const sector = h.sectors[index];
@@ -695,15 +691,18 @@ function Supply({ h }: { h: HudView }) {
       id="supply"
       role="group"
       aria-label={`Pasokan untuk ${sectorName(index)}`}
-      className="absolute right-[116px] bottom-[142px] left-2 grid h-[98px] grid-rows-[44px_48px] gap-0.5 rounded-[3px] bg-board p-1 shadow-[0_2px_6px_#0007] short:top-[56px] short:right-[108px] short:bottom-auto short:left-auto short:w-[290px] desk:top-[300px] desk:right-[252px] desk:bottom-auto desk:left-auto desk:w-[330px]"
+      className="absolute right-[116px] bottom-[142px] left-2 grid h-[98px] grid-rows-[44px_48px] gap-0.5 rounded-[3px] bg-board p-1 shadow-[0_2px_6px_#0007] short:top-[56px] short:right-[108px] short:bottom-auto short:left-auto short:w-[290px] desk:top-[300px] desk:right-[252px] desk:bottom-auto desk:left-auto desk:w-[364px]"
     >
       <div className="flex min-w-0 items-center gap-2 pl-1">
         <OwnerMark own={sector.own} number={index + 1} className="block size-7 flex-none" />
-        <p className="min-w-0 flex-1 text-[13px]/[1.1] text-mute" aria-live="polite">
+        <p
+          className="min-w-0 flex-1 text-[13px]/[1.1] text-mute"
+          aria-live={isCountingDown(sector, truck) ? 'off' : 'polite'}
+        >
           <b className="block truncate text-[15px]/[1.15] font-bold text-ink">
             {sectorName(index)}
           </b>
-          {describeSupply(sector, isServed)}
+          {describeSupply(sector, truck, isServed)}
         </p>
         <button
           type="button"
@@ -717,16 +716,8 @@ function Supply({ h }: { h: HudView }) {
         </button>
       </div>
       <div className="flex gap-1">
-        <SupplyKey
-          id="truck-send"
-          icon="truck"
-          name="Truk"
-          shortcut="T"
-          note={noteOnSending(truck, sector.own, isServed)}
-          isOn={isServed}
-          isBlocked={sector.own !== 0}
-          go={() => sendTruck(index)}
-        />
+        <TruckKey sector={sector} index={index} truck={truck} />
+        <DropKey sector={sector} index={index} />
         {ownGarrison ? (
           <SupplyKey
             id="rally"
@@ -749,15 +740,6 @@ function Supply({ h }: { h: HudView }) {
             go={() => buildGarrison(index)}
           />
         )}
-        <SupplyKey
-          id="truck-recall"
-          icon="i-back"
-          name="Tarik"
-          shortcut="Y"
-          note={noteOnRecalling(truck)}
-          isBlocked={truck.sector < 0}
-          go={recallTruck}
-        />
       </div>
     </div>
   );

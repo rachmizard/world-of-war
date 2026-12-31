@@ -9,6 +9,7 @@ import { clearStamps, stampQ } from './materials.ts';
 import { fogPaint, setTeam, tankG } from './world.ts';
 import { tone, wake } from './audio.ts';
 import { corpses, debris, floats, parts, tracers, view, wrecks } from './fx.ts';
+import { forgetDrops } from './drop.ts';
 import { forgetTrucks } from './truck.ts';
 import { forgetGarrisons } from './garrison.ts';
 import { forgetNests } from './nest.ts';
@@ -75,6 +76,7 @@ ren.domElement.addEventListener('webglcontextlost', (e) => {
 function clearView() {
   for (const v of view.values()) if (v.g) tankG.remove(v.g);
   view.clear();
+  forgetDrops();
   forgetTrucks();
   forgetGarrisons();
   forgetNests();

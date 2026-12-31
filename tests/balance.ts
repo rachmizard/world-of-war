@@ -15,6 +15,7 @@ interface Row {
   timesMatches?: number;
   isEven?: boolean;
   withoutTruck?: Side[];
+  withoutDrops?: Side[];
   attacker?: Side;
 }
 const PLAYER = 0;
@@ -74,6 +75,7 @@ const ROWS: Row[] = [
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
     withoutTruck: [1],
+    withoutDrops: [1],
   },
   {
     name: 'same bot, only it supplies',
@@ -82,6 +84,7 @@ const ROWS: Row[] = [
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
     withoutTruck: [0],
+    withoutDrops: [0],
   },
   {
     name: 'same bot, no supply',
@@ -90,6 +93,24 @@ const ROWS: Row[] = [
     timesMatches: MATCHES_FOR_A_TARGET,
     isEven: true,
     withoutTruck: [0, 1],
+    withoutDrops: [0, 1],
+  },
+  {
+    name: 'same bot, only I drop',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    withoutDrops: [1],
+  },
+  {
+    name: 'same bot, my drops, its truck',
+    diff: 'normal',
+    player: average,
+    timesMatches: MATCHES_FOR_A_TARGET,
+    isEven: true,
+    withoutTruck: [0],
+    withoutDrops: [1],
   },
   ...breakthroughRows('offensive', PLAYER, PLAYERS),
   ...breakthroughRows('defence', ENEMY, { idle: null, ...PLAYERS }),
@@ -97,17 +118,22 @@ const ROWS: Row[] = [
 function takeTruckAway(G: Match, side: Side) {
   Object.assign(G.trucks[side], { st: 'lost', hp: 0, replacedIn: Infinity });
 }
+function takeDropsAway(G: Match, side: Side) {
+  G.sd[side].dropReadyAt = Infinity;
+}
 
-function play(seed: number, { diff, player, withoutTruck = [], attacker }: Row) {
+function play(seed: number, { diff, player, withoutTruck = [], withoutDrops = [], attacker }: Row) {
   const G = Sim.newGame(seed, diff, 0, FIRST_MAP, attacker);
   for (const side of withoutTruck) takeTruckAway(G, side);
+  for (const side of withoutDrops) takeDropsAway(G, side);
   const { halfWidth, halfDepth } = Sim.field(G.map);
   let prone = 0;
   let broken = 0;
   let frontMoves = 0;
   let retaken = 0;
   let steps = 0;
-  const crates = [0, 0];
+  const cratesByTruck = [0, 0];
+  const drops = [0, 0];
   const trucksLost = [0, 0];
   const looted = [0, 0];
   const garrisonsBuilt = [0, 0];
@@ -119,7 +145,7 @@ function play(seed: number, { diff, player, withoutTruck = [], attacker }: Row) 
     if (player) Sim.ai(G, 0, player);
     Sim.step(G);
     for (const event of G.ev) {
-      if (event.k === 'crate') crates[event.s]++;
+      if (event.k === 'crate') (event.isByAir ? drops : cratesByTruck)[event.s]++;
       if (event.k === 'truckLost') trucksLost[event.s]++;
       if (event.k === 'looted') looted[event.s]++;
       if (event.k === 'built') garrisonsBuilt[event.s]++;
@@ -150,7 +176,8 @@ function play(seed: number, { diff, player, withoutTruck = [], attacker }: Row) 
     frontMoves,
     retaken,
     sectorsHeld: [0, 1].map((side) => Sim.held(G, side)),
-    crates,
+    cratesByTruck,
+    drops,
     trucksLost,
     looted,
     garrisonsBuilt,
@@ -205,8 +232,10 @@ function report(name: string, matches: Result[]) {
     mean(({ lost }) => lost).toFixed(1),
     'prone',
     mean(({ prone }) => prone).toFixed(0),
-    'crates',
-    ofBothSides(({ crates }) => crates),
+    'crates by truck',
+    ofBothSides(({ cratesByTruck }) => cratesByTruck),
+    'by air',
+    ofBothSides(({ drops }) => drops),
     'trucks lost',
     ofBothSides(({ trucksLost }) => trucksLost),
     'looted',

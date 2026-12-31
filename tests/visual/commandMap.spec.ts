@@ -264,7 +264,7 @@ test('a refusal gives the reason and the way out', async ({ page }) => {
   await truckKey(page).click({ force: true });
   await expect(messages(page)).toContainText('Truk hanya melayani sektormu. Rebut dulu Tebing.');
   await row(page, SEA_WALL).click();
-  await expect(rallyKey(page)).toContainText('Butuh garnisun');
+  await expect(rallyKey(page)).toContainText('Belum ada');
   await rallyKey(page).click({ force: true });
   await expect(messages(page)).toContainText('Belum ada garnisun di Tembok laut. Kirim truk');
 });
@@ -584,7 +584,7 @@ test('every sector and key fits a finger on every screen, and nothing is cut or 
       };
     });
     expect(report, screen).toMatchObject({
-      buttons: 9,
+      buttons: 10,
       outside: [],
       cut: [],
       tall: [],

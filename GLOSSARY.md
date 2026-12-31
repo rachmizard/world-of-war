@@ -81,7 +81,7 @@ The vehicle that carries crates, never supplies, from headquarters to one of its
 _Avoid_: Transport, convoy
 
 **Supply drop**:
-A crate parachuted from an aircraft to a place the commander chooses. Faster than the truck, but it costs supplies.
+A crate parachuted from an aircraft into a sector the commander chooses: an own one, or the one the side can take next. Faster than the truck, but it costs supplies.
 _Avoid_: Airdrop, airstrike
 
 ### Game flow

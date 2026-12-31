@@ -1,129 +1,144 @@
 {
- "machine": "2 CPU, SwiftShader (no GPU), 640x360",
+ "machine": "4 CPU, SwiftShader (no GPU), 640x360",
  "low": {
   "quiet": {
-   "drawCalls": 221,
-   "triangles": 321083,
-   "msPerFrame": 473
+   "drawCalls": 223,
+   "triangles": 323189,
+   "msPerFrame": 1597
   },
   "firefight": {
-   "drawCalls": 262,
-   "triangles": 480588,
-   "msPerFrame": 420
+   "drawCalls": 257,
+   "triangles": 388671,
+   "msPerFrame": 1214
   },
   "sixSquadsPerSide": {
    "drawCalls": 269,
    "triangles": 550860,
-   "msPerFrame": 425
+   "msPerFrame": 1659
   },
   "eightSquadsPerSide": {
    "drawCalls": 275,
    "triangles": 619859,
-   "msPerFrame": 447
+   "msPerFrame": 1796
   },
   "eightSquadsWithSupply": {
    "drawCalls": 285,
    "triangles": 637307,
-   "msPerFrame": 492
+   "msPerFrame": 2086
   },
   "eightSquadsWithGarrisons": {
    "drawCalls": 291,
    "triangles": 642627,
-   "msPerFrame": 634
+   "msPerFrame": 1873
+  },
+  "eightSquadsWithDrops": {
+   "drawCalls": 289,
+   "triangles": 640147,
+   "msPerFrame": 2136
   },
   "enemyHeadquarters": {
    "drawCalls": 162,
    "triangles": 231920,
-   "msPerFrame": 1249
+   "msPerFrame": 1634
   },
   "ownHeadquarters": {
    "drawCalls": 185,
    "triangles": 235091,
-   "msPerFrame": 1025
+   "msPerFrame": 1390
   }
  },
  "mid": {
   "quiet": {
-   "drawCalls": 235,
-   "triangles": 360081,
-   "msPerFrame": 602
+   "drawCalls": 237,
+   "triangles": 362730,
+   "msPerFrame": 1746
   },
   "firefight": {
-   "drawCalls": 284,
-   "triangles": 557291,
-   "msPerFrame": 560
+   "drawCalls": 279,
+   "triangles": 443319,
+   "msPerFrame": 1902
   },
   "sixSquadsPerSide": {
    "drawCalls": 291,
    "triangles": 642843,
-   "msPerFrame": 697
+   "msPerFrame": 2277
   },
   "eightSquadsPerSide": {
    "drawCalls": 299,
    "triangles": 729108,
-   "msPerFrame": 567
+   "msPerFrame": 2594
   },
   "eightSquadsWithSupply": {
    "drawCalls": 312,
    "triangles": 750927,
-   "msPerFrame": 642
+   "msPerFrame": 2609
   },
   "eightSquadsWithGarrisons": {
    "drawCalls": 319,
    "triangles": 757577,
-   "msPerFrame": 1078
+   "msPerFrame": 2515
+  },
+  "eightSquadsWithDrops": {
+   "drawCalls": 317,
+   "triangles": 754477,
+   "msPerFrame": 2632
   },
   "enemyHeadquarters": {
    "drawCalls": 166,
    "triangles": 246067,
-   "msPerFrame": 1576
+   "msPerFrame": 1845
   },
   "ownHeadquarters": {
    "drawCalls": 228,
    "triangles": 307978,
-   "msPerFrame": 1376
+   "msPerFrame": 1614
   }
  },
  "high": {
   "quiet": {
-   "drawCalls": 246,
-   "triangles": 719354,
-   "msPerFrame": 1691
+   "drawCalls": 249,
+   "triangles": 722545,
+   "msPerFrame": 6615
   },
   "firefight": {
-   "drawCalls": 304,
-   "triangles": 1029255,
-   "msPerFrame": 1949
+   "drawCalls": 299,
+   "triangles": 852789,
+   "msPerFrame": 6873
   },
   "sixSquadsPerSide": {
    "drawCalls": 311,
    "triangles": 1158545,
-   "msPerFrame": 1956
+   "msPerFrame": 7859
   },
   "eightSquadsPerSide": {
    "drawCalls": 321,
    "triangles": 1288764,
-   "msPerFrame": 2098
+   "msPerFrame": 9769
   },
   "eightSquadsWithSupply": {
    "drawCalls": 336,
    "triangles": 1314955,
-   "msPerFrame": 2112
+   "msPerFrame": 9647
   },
   "eightSquadsWithGarrisons": {
    "drawCalls": 345,
    "triangles": 1322935,
-   "msPerFrame": 2122
+   "msPerFrame": 11061
+  },
+  "eightSquadsWithDrops": {
+   "drawCalls": 342,
+   "triangles": 1319215,
+   "msPerFrame": 8738
   },
   "enemyHeadquarters": {
    "drawCalls": 167,
    "triangles": 431490,
-   "msPerFrame": 3566
+   "msPerFrame": 5612
   },
   "ownHeadquarters": {
    "drawCalls": 268,
    "triangles": 643333,
-   "msPerFrame": 3266
+   "msPerFrame": 5299
   }
  }
 }
