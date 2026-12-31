@@ -1028,7 +1028,7 @@ test('only the finished modes and map are listed, with the goal of each mode', a
   await page.click('#b1');
   await expect(screenTitle(page)).toHaveText('Pilih operasi');
   const modes = page.getByRole('group', { name: 'Mode' }).getByRole('button');
-  await expect(modes).toHaveText([/^Wilayah.*Rebut semua sektor/, /^Serang.*sebelum waktu habis/]);
+  await expect(modes).toHaveText([/^Wilayah.*lebih banyak sektor/, /^Serang.*sebelum waktu habis/]);
   await expect(modes.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#battlefield')).toContainText('Pantai Omaha');
   await expect(page.locator('#menu').getByRole('img', { name: /^Peta medan/ })).toBeVisible();

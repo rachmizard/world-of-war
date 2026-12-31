@@ -35,13 +35,15 @@ function FixedTeam({ team }: { team: Team }) {
   const { name, division, tank } = TEAMS[team];
   return (
     <div id="fixed-team" className="border-l-4 border-print pl-3">
-      <p className="font-stencil text-[clamp(20px,6.4vw,24px)]/[1.15] short:text-xl/[1.15]">
-        {name}
-      </p>
-      <p className="text-[15px]/[1.3] font-medium">
-        {division}, {tank}
-      </p>
-      <p className="mt-1.5 text-[15px]/[1.3] text-pale short:mt-0.5 short:text-sm/[1.2]">
+      <div className="short:flex short:items-baseline short:gap-2.5">
+        <p className="font-stencil text-[clamp(20px,6.4vw,24px)]/[1.15] short:text-lg/[1.15]">
+          {name}
+        </p>
+        <p className="text-[15px]/[1.3] font-medium">
+          {division}, {tank}
+        </p>
+      </div>
+      <p className="mt-1.5 text-[15px]/[1.3] text-pale short:mt-0 short:text-sm/[1.2]">
         {BATTLEFIELDS[field.id].whyTeamIsFixed}
       </p>
     </div>

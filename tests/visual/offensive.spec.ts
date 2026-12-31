@@ -59,7 +59,7 @@ async function landFromTheMenu(page: Page) {
   await run(page, 3);
 }
 
-test('Pilih operasi leads to an attack with America, and Persiapan says why', async ({ page }) => {
+test('Pilih operasi leads to Serang with America, and Persiapan says why', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wow.team', '"germany"'));
   const errors = await open(page, 'low');
   await chooseOffensive(page);
@@ -103,7 +103,7 @@ test('the next visit remembers Serang and its team', async ({ page }) => {
   await expect(page.locator('#fixed-team')).toContainText('Amerika');
 });
 
-test('the attack opens with its goal, then explains the clock', async ({ page }) => {
+test('Serang opens with its goal, then explains the clock', async ({ page }) => {
   await start(page, landing(), []);
   await expect(goal(page)).toHaveText('Beli Infanteri untuk merebut titik.');
   await expect(tip(page)).toContainText('Rebut kelima sektor sebelum waktu habis');
@@ -178,7 +178,7 @@ test('the last two minutes are announced again after a sector added time', async
   await expect(goal(page)).toHaveText('Rebut 2 titik di Pantai sebelum waktu habis.');
 });
 
-test('a lost attack tells how far it came, and Main lagi attacks again', async ({ page }) => {
+test('a lost Serang tells how far it came, and Main lagi starts Serang again', async ({ page }) => {
   const G = landing(2);
   G.front = [
     { t: 0, own: [1, 1, 1, 1, 1] },
@@ -199,7 +199,7 @@ test('a lost attack tells how far it came, and Main lagi attacks again', async (
   expect(again.G.t).toBeLessThan(1);
 });
 
-test('a won attack tells the time that was left', async ({ page }) => {
+test('a won Serang tells the time that was left', async ({ page }) => {
   const G = landing(LAST_SECTOR);
   Object.assign(G, { t: 600, left: 312.5 });
   G.sectors[LAST_SECTOR].own = PLAYER;
@@ -211,7 +211,7 @@ test('a won attack tells the time that was left', async ({ page }) => {
   );
 });
 
-test('a saved attack continues as an attack', async ({ page }) => {
+test('a saved Serang continues as Serang', async ({ page }) => {
   const errors = await open(page, 'low');
   await landFromTheMenu(page);
   await run(page, 10);

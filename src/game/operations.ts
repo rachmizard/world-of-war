@@ -14,12 +14,12 @@ const PLAYER = 0;
 const BATTLE_MODES: Record<BattleMode, Rules> = {
   territory: {
     name: 'Wilayah',
-    goal: 'Rebut semua sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis.',
+    goal: 'Kuasai lebih banyak sektor daripada musuh.',
     attacker: null,
   },
   offensive: {
     name: 'Serang',
-    goal: 'Mendarat, lalu rebut kelima sektor sebelum waktu habis.',
+    goal: 'Rebut kelima sektor sebelum waktu habis.',
     attacker: PLAYER,
   },
 };
