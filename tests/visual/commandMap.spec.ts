@@ -286,6 +286,40 @@ test('a squad under attack gives a warning on the map, which leads to the squad'
   expect((await snap(page)).cam.z).toBeCloseTo(60, 0);
 });
 
+test('after an order by keyboard, Space goes to the attack and does not repeat the order', async ({
+  page,
+}) => {
+  const G = quietMatch();
+  G.t = 50;
+  place(G, 0, 'inf', 0, 60);
+  G.units[0].hit = 52;
+  await start(page, G, 0, 20);
+  await openMap(page);
+  await page.keyboard.press('t');
+  await page.keyboard.press('t');
+  await page.keyboard.press(' ');
+  await expect(map(page)).toHaveCount(0);
+  const { G: after, cam } = await snap(page);
+  expect(after.trucks[0].sector).toBeGreaterThanOrEqual(0);
+  expect(cam.z).toBeCloseTo(60, 0);
+});
+
+test('a tip waits until the map is closed', async ({ page }) => {
+  const G = quietMatch();
+  G.sd[0].sup = CFG.U.tank.cost;
+  await open(page, 'low', { G, cam: { x: 0, z: 60, h: 40 }, tips: [] });
+  await page.evaluate(() => {
+    document.getElementById('b1')!.click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
+  });
+  await expect(map(page)).toBeVisible();
+  await run(page, 4);
+  await page.keyboard.press('m');
+  await expect(page.locator('#shut')).toHaveCount(0);
+  await run(page, 2);
+  await expect(page.locator('#shut')).toHaveCount(1);
+});
+
 test('a loss is announced on the map', async ({ page }) => {
   const G = quietMatch();
   putTruckOnTheRoad(G, 0, 0, 70);

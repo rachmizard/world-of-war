@@ -33,7 +33,7 @@ function frame(dt: number, now: number) {
     if (n > 5) app.acc = 0;
     if (app.mode === 'play') {
       guide();
-      tipsRun();
+      if (!app.isCommandMapOpen) tipsRun();
       for (const id of app.sel) if (!Sim.get(app.G, id)) app.sel.delete(id);
       if (app.G.over) {
         finish();

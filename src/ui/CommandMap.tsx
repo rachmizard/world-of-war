@@ -344,7 +344,10 @@ function Orders({ h }: { h: HudView }) {
     <>
       <div className="flex min-w-0 items-center gap-2 pl-1">
         <OwnerMark own={sector.own} number={index + 1} className="block size-7 flex-none" />
-        <p className="min-w-0 flex-1 text-[14px]/[1.1] text-mute" aria-live="polite">
+        <p
+          className="min-w-0 flex-1 text-[14px]/[1.1] text-mute"
+          aria-live={truck.st === 'lost' ? 'off' : 'polite'}
+        >
           <b className="block truncate text-[16px]/[1.15] font-bold text-ink">
             {sectorName(index)}
           </b>
@@ -447,7 +450,7 @@ function CommandMap({ h, map }: { h: HudView; map: CommandMapView }) {
         <Paper h={h} map={map} />
       </div>
       <div className="contents short:pointer-events-none short:col-start-2 short:row-start-2 short:grid short:content-end short:gap-1.5 desk:pointer-events-none desk:col-start-2 desk:row-start-2 desk:grid desk:content-end desk:gap-1.5">
-        <div className="pointer-events-none relative z-10 col-start-1 row-start-2 self-end pb-1 text-ink short:col-start-auto short:row-start-auto short:pb-0 desk:col-start-auto desk:row-start-auto desk:pb-0">
+        <div className="pointer-events-none relative z-10 col-start-1 row-start-2 self-end pb-1 text-ink [&_p:not(:last-child,[data-bad])]:hidden short:[&_p:not(:last-child,[data-bad])]:flex desk:[&_p:not(:last-child,[data-bad])]:flex short:col-start-auto short:row-start-auto short:pb-0 desk:col-start-auto desk:row-start-auto desk:pb-0">
           <News />
         </div>
         <UnderFire h={h} />

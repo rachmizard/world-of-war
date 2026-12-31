@@ -360,20 +360,16 @@ function chooseSupplyByKey() {
     return;
   }
   openNearestSupply();
-  focusSoon('truck-send');
+  setTimeout(() => document.getElementById('truck-send')?.focus());
 }
 const isMapKey = (key: string) => Object.hasOwn(KEY_ON_COMMAND_MAP, key);
-const focusSoon = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 function sendFromMap() {
   if (app.supplySector >= 0) toggleTruck(app.supplySector);
-  else chooseSupplyByKey();
+  else openNearestSupply();
 }
 function rallyFromMap() {
   if (app.supplySector >= 0) toggleRally(app.supplySector);
-  else {
-    openNearestSupply();
-    focusSoon('rally');
-  }
+  else openNearestSupply();
 }
 const KEY_ON_COMMAND_MAP: Record<string, () => void> = {
   m: closeCommandMap,

@@ -192,11 +192,11 @@ function Rail({ h }: { h: HudView }) {
       className={`absolute top-2 right-2 flex h-[min(366px,100%-162px)] w-[100px] touch-none flex-col p-0.5 short:inset-y-0 short:right-0 short:h-auto desk:top-3 desk:right-3 desk:h-[min(560px,100%-24px)] desk:w-[228px] ${PAPER}`}
     >
       <div
-        className={`relative flex h-11 flex-none items-center justify-between rounded-[1px] pl-1 desk:pl-3 ${h.isEnding ? 'bg-bad text-white' : ''}`}
+        className={`relative flex h-11 flex-none items-center justify-between rounded-[1px] pl-0.5 desk:pl-3 ${h.isEnding ? 'bg-bad text-white' : ''}`}
       >
         <Clock h={h} id="clock" />
         <span
-          className="pointer-events-none flex h-9 items-center gap-1.5 rounded-[3px] border border-edge bg-metal px-1.5 text-ink"
+          className="pointer-events-none flex h-9 items-center gap-1.5 rounded-[3px] border border-edge bg-metal px-1 text-ink desk:px-1.5"
           aria-hidden="true"
         >
           <Icon k="i-map" className="size-5" />
