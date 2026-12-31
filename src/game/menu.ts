@@ -1,7 +1,8 @@
 import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
 import { cam, field, ren } from './core.ts';
-import { app, store, ui } from './state.ts';
+import { app, chosenTeam, store, ui } from './state.ts';
+import { BATTLE_MODES, fixedTeam, hasGuide } from './operations.ts';
 import type { BattleMode } from './operations.ts';
 import type { Outcome, Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
@@ -55,6 +56,7 @@ const nudge = () => tone([660], 0.018);
 function pickBattleMode(battleMode: BattleMode) {
   ui.setState({ battleMode });
   store.set('battleMode', battleMode);
+  dressStage(fixedTeam(battleMode, field.id) ?? chosenTeam());
   nudge();
 }
 function show(screen: Screen, notes: number[]) {
@@ -99,16 +101,19 @@ function clearMatch() {
   app.tips.clear();
   ui.setState({ msgs: [], guide: null });
 }
-function begin(g: boolean) {
+function begin(wantsGuide: boolean) {
   clearMatch();
-  app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, g, field.id);
-  app.step = g ? 0 : -1;
+  const { battleMode } = ui.getState();
+  const { attacker } = BATTLE_MODES[battleMode];
+  const isGuided = wantsGuide && hasGuide(battleMode);
+  app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, isGuided, field.id, attacker);
+  app.step = isGuided ? 0 : -1;
   play();
   wake();
   cam.x = 0;
   cam.z = field.headquarters[0].z - 13;
   cam.h = 42;
-  if (g) showGuide();
+  if (isGuided) showGuide();
 }
 function play() {
   app.mode = 'play';
@@ -129,12 +134,16 @@ function demo(screen: Screen = 'root') {
   app.mode = 'menu';
   ui.setState({ screen });
 }
-function pickTeam(team: Team) {
+function dressStage(team: Team) {
   if (team === app.team) return;
   clearView();
   setTeam(team);
-  store.set('team', team);
   app.G = stageScene();
+}
+function pickTeam(team: Team) {
+  if (team === app.team) return;
+  store.set('team', team);
+  dressStage(team);
   tone([392, 523], 0.04);
 }
 const TUNE: Record<Outcome, number[]> = {
@@ -155,8 +164,9 @@ function finish() {
     mode: 'over',
     screen: 'root',
     end: {
+      battleMode: ui.getState().battleMode,
       outcome,
-      timeUp: !app.G.left,
+      secondsLeft: app.G.left,
       held: [Sim.held(app.G, 0), Sim.held(app.G, 1)],
       diff,
       t: over!.t,

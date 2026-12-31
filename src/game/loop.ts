@@ -10,7 +10,7 @@ import { overlay } from './overlay.ts';
 import { measureFrame } from './autoGraphics.ts';
 import { isTimeSlowed } from './commandMap.ts';
 import { hud } from './hud.ts';
-import { guide, tipsRun } from './tutorial.ts';
+import { guide, holdTip, tipsRun } from './tutorial.ts';
 import { edge, keys } from './input.ts';
 import { direct } from './film.ts';
 import { finish } from './menu.ts';
@@ -26,6 +26,7 @@ function frame(dt: number, now: number) {
     app.acc += matchDt;
     let n = 0;
     while (app.acc >= C.dt && n++ < 5) {
+      if (app.isCommandMapOpen) holdTip(C.dt);
       Sim.step(app.G);
       app.acc -= C.dt;
       events();

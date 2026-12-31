@@ -1,5 +1,6 @@
 import type { Diff, Match } from '../sim.ts';
 import { cam, field } from './core.ts';
+import { modeOf } from './operations.ts';
 import { app, store, ui } from './state.ts';
 import type { Team } from './state.ts';
 import { setTeam } from './world.ts';
@@ -23,7 +24,7 @@ const STORE_KEY = 'match';
 const SECONDS_BETWEEN_SAVES = 5;
 let secondsUnsaved = 0;
 
-const fitsThisVersion = (saved: Partial<Save>) => saved.G?.v === 10 && saved.G.map === field.id;
+const fitsThisVersion = (saved: Partial<Save>) => saved.G?.v === 11 && saved.G.map === field.id;
 const canContinue = (saved?: Partial<Save> | null): saved is Partial<Save> & Pick<Save, 'G'> =>
   !!saved && fitsThisVersion(saved) && !saved.G!.over;
 
@@ -42,6 +43,7 @@ const snapshot = (): Save => ({
 function restore(saved: Partial<Save> & Pick<Save, 'G'>) {
   clearMatch();
   app.G = saved.G;
+  ui.setState({ battleMode: modeOf(saved.G) });
   if (saved.team) setTeam(saved.team);
   Object.assign(cam, saved.cam);
   look();

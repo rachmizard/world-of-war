@@ -1,7 +1,20 @@
 import * as T from 'three';
 import { Sim } from '../sim.ts';
 import type { GarrisonLoss, Kind, Nest, Pos, Proj, Side, Truck, Unit } from '../sim.ts';
-import { C, SC, TAU, U, cam, clamp, field, hyp, lerp, sectorName, wrap } from './core.ts';
+import {
+  C,
+  MINUTES_PER_SECTOR,
+  SC,
+  TAU,
+  U,
+  cam,
+  clamp,
+  field,
+  hyp,
+  lerp,
+  sectorName,
+  wrap,
+} from './core.ts';
 import { app, ui } from './state.ts';
 import type { MessageIcon } from './state.ts';
 import { PN, UU, WY, pA, pGeo, stamp } from './materials.ts';
@@ -498,7 +511,8 @@ function announceSector(side: Side, sector: number) {
   const next = sector + (side ? -1 : 1);
   const name = sectorName(sector);
   const isLast = !field.sectors[next];
-  const minePause = `. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
+  const gained = app.G.attacker === side ? `: +${MINUTES_PER_SECTOR} menit` : '';
+  const minePause = `${gained}. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
   const enemyPause = `. Siapkan pertahanan di ${sectorName(next)}.`;
   if (side) say(`Musuh merebut ${name}${isLast ? '' : enemyPause}`, centreOf(sector), true);
   else say(`Kamu merebut ${name}${isLast ? '' : minePause}`, centreOf(sector));

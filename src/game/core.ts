@@ -9,9 +9,19 @@ import type { Tier } from './state.ts';
 const $ = <E extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as E;
 const C = CFG;
 const { U } = C;
+const MINUTES_PER_SECTOR = C.breakthrough.secondsPerSector / 60;
 const field = Sim.field(FIRST_MAP);
 const sectorName = (sector: number) =>
   app.team === 'america' ? field.sectorNames[sector] : field.sectorNames.toReversed()[sector];
+const WATERLINE = field.sectors[0].south - 2;
+const frontLines = () => {
+  const { attacker, sectors } = app.G;
+  const between = field.sectors
+    .slice(0, -1)
+    .flatMap(({ north }, i) => (sectors[i].own === sectors[i + 1].own ? [] : [north]));
+  const isLanding = attacker === 0 && sectors[0].own !== 0;
+  return isLanding ? [WATERLINE, ...between] : between;
+};
 const SC = ['#4aa8ff', '#ff5b3a'];
 const SD = ['#1d5fa8', '#b0301a'];
 const KS: Kind[] = ['inf', 'mg', 'tank'];
@@ -97,7 +107,9 @@ export {
   stageState,
   AUTO,
   C,
+  MINUTES_PER_SECTOR,
   field,
+  frontLines,
   sectorName,
   rr,
   reseed,

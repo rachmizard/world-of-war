@@ -1,5 +1,5 @@
 import { Sim } from '../sim.ts';
-import { C, U } from './core.ts';
+import { C, MINUTES_PER_SECTOR, U, sectorName } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Txt } from './state.ts';
 import { tone } from './audio.ts';
@@ -39,6 +39,9 @@ function endTip() {
   app.tipEnd = app.G.t + 15;
   ui.setState({ guide: null });
 }
+function holdTip(seconds: number) {
+  if (app.tipEnd > app.G.t) app.tipEnd += seconds;
+}
 function tip(k: string, t: Txt) {
   if (app.tips.has(k) || app.step >= 0 || app.G.t < app.tipEnd) return;
   app.tips.add(k);
@@ -46,8 +49,40 @@ function tip(k: string, t: Txt) {
   ui.setState({ guide: { t, skip: false, tip: true } });
   tone([659], 0.05);
 }
+const SECONDS_BEFORE_CLOCK_MATTERS = 60;
+function explainOffensive() {
+  const { G } = app;
+  const taken = Sim.held(G, 0);
+  const target = Sim.nextToTake(G, 0);
+  const name = sectorName(target);
+  const isTaking = G.pt.some(({ by, p }) => by === 0 && p > 0);
+  const isLastSector = target === G.sectors.length - 1;
+  tip('attack', `Kamu baru mendarat. Rebut kelima sektor sebelum waktu habis, mulai dari ${name}.`);
+  if (isTaking || taken)
+    tip(
+      'front',
+      'Rebut semua titik di satu sektor supaya sektornya jatuh. Sektor yang jatuh tetap milikmu sampai akhir.',
+    );
+  if (taken || G.t > SECONDS_BEFORE_CLOCK_MATTERS)
+    tip(
+      'clock',
+      `Waktu terus berjalan. Tiap sektor yang jatuh menambah ${MINUTES_PER_SECTOR} menit.`,
+    );
+  if (taken)
+    tip('truck', [
+      `Truk sekarang bisa berangkat. Klik ${sectorName(taken - 1)} di peta, lalu Truk. Infanteri membangun garnisun dari petinya.`,
+      `Truk sekarang bisa berangkat. Ketuk ${sectorName(taken - 1)} di peta, lalu Truk. Infanteri membangun garnisun dari petinya.`,
+    ]);
+  const nests = Sim.nestsOf(G, 1).length;
+  if (isLastSector && nests)
+    tip(
+      'nests',
+      `Markas musuh dijaga ${nests} senapan mesin. Peluru hampir tidak mempan. Hancurkan dengan tank atau granat.`,
+    );
+}
 function tipsRun() {
   if (app.step >= 0) return;
+  if (app.G.attacker === 0 && !app.G.over) explainOffensive();
   if (app.tipEnd && app.G.t > app.tipEnd && ui.getState().guide) ui.setState({ guide: null });
   const a = mine();
   const foe = app.G.units.filter((u) => u.s && u.vis);
@@ -90,4 +125,4 @@ function tipsRun() {
     );
 }
 
-export { endGuide, endTip, guide, showGuide, tipsRun };
+export { endGuide, endTip, guide, showGuide, holdTip, tipsRun };

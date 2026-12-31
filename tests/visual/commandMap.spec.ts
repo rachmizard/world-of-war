@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFG, Sim, type Diff, type Match } from '../../src/sim.ts';
+import { CFG, Sim, type Diff, type Match, type Side } from '../../src/sim.ts';
 import {
   FRAME,
   open,
@@ -12,7 +12,7 @@ import {
   snap,
   takeBluff,
 } from './harness.ts';
-import { messages, place, quietMatch, start } from './match.ts';
+import { landing, messages, place, quietMatch, start } from './match.ts';
 
 const BEACH = 0;
 const SEA_WALL = 1;
@@ -338,13 +338,17 @@ async function secondsPassed(page: Page) {
   await runUndrawn(page, SECONDS_MEASURED, FRAME);
   return (await snap(page)).G.t - before.t;
 }
-for (const [diff, pace] of [
-  ['easy', 0.3],
-  ['normal', 1],
-  ['hard', 1],
-] as [Diff, number][])
-  test(`on ${diff} the open map lets time pass at ${pace} of its speed`, async ({ page }) => {
-    const G: Match = { ...quietMatch(), diff };
+for (const [diff, pace, mode, match] of [
+  ['easy', 0.3, 'Territory', quietMatch],
+  ['normal', 1, 'Territory', quietMatch],
+  ['hard', 1, 'Territory', quietMatch],
+  ['easy', 0.3, 'Serang', landing],
+  ['normal', 1, 'Serang', landing],
+] as [Diff, number, string, () => Match][])
+  test(`${mode}: on ${diff} the open map lets time pass at ${pace} of its speed`, async ({
+    page,
+  }) => {
+    const G: Match = { ...match(), diff };
     await start(page, G);
     expect(Math.abs((await secondsPassed(page)) - SECONDS_MEASURED)).toBeLessThan(2 * CFG.dt);
     await openMap(page);
@@ -378,6 +382,114 @@ test('a pause and the end of a match go over the map', async ({ page }) => {
   await run(next, 2);
   await expect(next.locator('#mt')).toBeVisible();
   await expect(map(next)).toHaveCount(0);
+});
+
+const ALL_TIPS_BUT_THE_TRUCK = ['attack', 'front', 'clock'];
+const putOnStrongpoint = (G: Match, side: Side, strongpoint: number) => {
+  const { x, z } = Sim.field('omaha').strongpoints[strongpoint];
+  place(G, side, 'inf', x, z);
+};
+async function startSerang(page: Page, G: Match, tips: string[]) {
+  await open(page, 'low', { G, cam: { x: 0, z: 60, h: 40 }, tips });
+  await page.locator('#b1').click();
+  await run(page, 3);
+}
+const heightOf = async (page: Page, selector: string) =>
+  (await page.locator(selector).boundingBox())!.y;
+
+for (const hasEnemyGarrison of [false, true])
+  test(`Serang lands without a sector, ${hasEnemyGarrison ? 'with' : 'without'} an enemy garrison on the beach`, async ({
+    page,
+  }) => {
+    const G = landing();
+    if (hasEnemyGarrison) putGarrison(G, BEACH);
+    await start(page, G);
+    await openMap(page);
+    for (const sector of [0, 1, 2, 3, 4])
+      await expect(row(page, sector)).toContainText('Milik musuh');
+    await expect(page.locator('[data-front-line]')).toHaveCount(1);
+    const beach = (await row(page, BEACH).boundingBox())!;
+    expect(await heightOf(page, '[data-front-line]')).toBeGreaterThan(beach.y + beach.height / 2);
+    await expect(marks(page, 'nest', 0)).toHaveCount(0);
+    await expect(marks(page, 'nest', 1)).toHaveCount(2);
+
+    await page.keyboard.press('t');
+    await expect(row(page, BEACH)).toHaveAttribute('aria-pressed', 'true');
+    await expect(truckKey(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(truckKey(page)).toContainText('Rebut dulu');
+    await page.keyboard.press('t');
+    await expect(messages(page)).toContainText('Truk hanya melayani sektormu. Rebut dulu Pantai.');
+    expect((await truck(page)).sector).toBe(-1);
+
+    await expect(rallyKey(page)).toContainText('Di markas');
+    await expect(rallyKey(page)).toHaveAttribute('aria-pressed', 'true');
+    await rallyKey(page).click();
+    await expect(messages(page)).toContainText('Regu baru tiba di markas.');
+    await expect(marks(page, 'i-house', 0).locator('[data-tag="i-flag"]')).toHaveCount(1);
+    await row(page, SEA_WALL).click();
+    await expect(rallyKey(page)).toContainText('Rebut dulu');
+    await expect(rallyKey(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+test('a sector of Serang falls while the map is open: more time, a new front line and a truck', async ({
+  page,
+}) => {
+  const G = landing();
+  for (const strongpoint of [0, 1]) putOnStrongpoint(G, 0, strongpoint);
+  await startSerang(page, G, ALL_TIPS_BUT_THE_TRUCK);
+  await openMap(page);
+  await expect(page.locator('#map-clock')).toContainText('8:00');
+  await runUndrawn(page, CFG.capTime, FRAME);
+  await run(page, 6);
+  await expect(messages(page)).toContainText('Kamu merebut Pantai: +4 menit.');
+  await expect(page.locator('#map-clock')).toContainText('12:00');
+  await expect(row(page, BEACH)).toContainText('Milikmu');
+  await expect(row(page, SEA_WALL)).toContainText(/Buka \d+ dtk/);
+  await expect(page.locator('[data-front-line]')).toHaveCount(1);
+  expect(await heightOf(page, '[data-front-line]')).toBeLessThan(
+    await heightOf(page, `[data-map-sector="${BEACH}"]`),
+  );
+  await row(page, BEACH).click();
+  await truckKey(page).click();
+  expect((await truck(page)).sector).toBe(BEACH);
+  await expect(page.locator('#guide')).toHaveCount(0);
+  await page.keyboard.press('m');
+  await run(page, 2);
+  await expect(page.locator('#guide')).toContainText('Truk sekarang bisa berangkat');
+});
+
+test('a fallen sector of Serang stays mine on the map with an enemy on its strongpoint', async ({
+  page,
+}) => {
+  const G = landing(2);
+  putOnStrongpoint(G, 1, 0);
+  G.units[0].hp = 9000;
+  place(G, 0, 'inf', 25, 85);
+  await start(page, G);
+  await openMap(page);
+  await runUndrawn(page, CFG.capTime + 2, FRAME);
+  await run(page, 2);
+  for (const sector of [BEACH, SEA_WALL]) await expect(row(page, sector)).toContainText('Milikmu');
+  await expect(marks(page, 'strongpoint', 0)).toHaveCount(
+    Sim.field('omaha').strongpoints.filter(({ sector }) => sector <= SEA_WALL).length,
+  );
+  await expect(page.locator('[data-capturing]')).toHaveCount(0);
+});
+
+test('a tip of Serang and the goal line are still there after a long look at the map', async ({
+  page,
+}) => {
+  await startSerang(page, landing(), []);
+  const tip = page.locator('#guide');
+  await expect(tip).toContainText('Rebut kelima sektor sebelum waktu habis');
+  await openMap(page);
+  await runUndrawn(page, 20, FRAME);
+  await page.keyboard.press('m');
+  await run(page, 3);
+  await expect(tip).toContainText('Rebut kelima sektor sebelum waktu habis');
+  await expect(page.locator('#goal')).toHaveText('Beli Infanteri untuk merebut titik.');
+  await runUndrawn(page, 10, FRAME);
+  await expect(tip).toHaveCount(0);
 });
 
 for (const [held, viewport] of [
@@ -515,3 +627,19 @@ for (const [held, viewport] of PICTURES)
       expect(await page.screenshot()).toMatchSnapshot(`command-map-${held}.png`);
     });
   });
+
+test.describe('picture of Serang', () => {
+  test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
+  test('picture of the landing in Serang', async ({ page }) => {
+    const G = landing();
+    for (const x of [-12, 0, 12]) place(G, 0, 'inf', x, 84);
+    putOnStrongpoint(G, 1, 0);
+    await open(page, 'low', { G, cam: { x: 0, z: 60, h: 40 } });
+    await page.tap('#b1');
+    await run(page, 2);
+    await page.tap('#map-open');
+    await row(page, BEACH).tap();
+    await run(page, 2);
+    expect(await page.screenshot()).toMatchSnapshot('command-map-serang.png');
+  });
+});

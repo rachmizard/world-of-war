@@ -58,7 +58,7 @@ function hasTimeToCapture(G: Match, sector: number) {
 
 function keepLead(G: Match) {
   const lead = Sim.held(G, MINE) - Sim.held(G, ENEMY);
-  return G.left <= ENDING_SECONDS && lead > 0
+  return G.attacker === null && G.left <= ENDING_SECONDS && lead > 0
     ? `Tahan garis depan. Kamu unggul ${lead} sektor.`
     : null;
 }
@@ -83,8 +83,11 @@ function breakNests(G: Match, sector: number) {
 
 function attack(G: Match, nameOf: NameOf) {
   const target = G.sectors.findIndex(({ own }) => own !== MINE);
-  if (target < 0 || !hasTimeToCapture(G, target)) return UNTIL_THE_END;
+  const isOffensive = G.attacker === MINE;
+  if (target < 0) return UNTIL_THE_END;
   const name = nameOf(target);
+  if (!hasTimeToCapture(G, target))
+    return isOffensive ? `Waktu tidak cukup lagi untuk merebut ${name}.` : UNTIL_THE_END;
   if (!Sim.isOpen(G, target)) {
     const seconds = Math.ceil(G.sectors[target].opensAt - G.t);
     return `Siapkan regumu. ${name} terbuka ${seconds} detik lagi.`;
@@ -93,7 +96,8 @@ function attack(G: Match, nameOf: NameOf) {
   if (siege) return siege;
   const points = pointsIn(G, target);
   const left = points.filter(({ own }) => own !== MINE).length;
-  return `Rebut ${left} titik ${left < points.length ? 'lagi ' : ''}di ${name}.`;
+  const deadline = isOffensive && G.left <= ENDING_SECONDS ? ' sebelum waktu habis' : '';
+  return `Rebut ${left} titik ${left < points.length ? 'lagi ' : ''}di ${name}${deadline}.`;
 }
 
 const nextGoal = (G: Match, nameOf: NameOf) =>

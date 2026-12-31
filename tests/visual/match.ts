@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { Sim, type Kind, type Match, type Side } from '../../src/sim.ts';
+import { CFG, Sim, type Kind, type Match, type Side } from '../../src/sim.ts';
 import { open, run } from './harness.ts';
 
 export function quietMatch() {
@@ -14,6 +14,22 @@ export function place(G: Match, side: Side, kind: Kind, x: number, z: number) {
   return squad.id;
 }
 
+const PLAYER = 0;
+const { strongpoints } = Sim.field('omaha');
+export function landing(sectorsTaken = 0) {
+  const enemyWaits = true;
+  const G = Sim.newGame(5, 'normal', enemyWaits, 'omaha', PLAYER);
+  G.units = [];
+  G.sectors.forEach((sector, i) => {
+    if (i < sectorsTaken) sector.own = PLAYER;
+  });
+  strongpoints.forEach(({ sector }, i) => {
+    if (sector < sectorsTaken) G.pt[i].own = PLAYER;
+  });
+  if (sectorsTaken) G.front.push({ t: 0, own: G.sectors.map(({ own }) => own) });
+  G.left += sectorsTaken * CFG.breakthrough.secondsPerSector;
+  return G;
+}
 export async function start(page: Page, G: Match, x = 0, z = 60, h = 40) {
   const errors = await open(page, 'low', { G, cam: { x, z, h } });
   await page.locator('#b1').click();

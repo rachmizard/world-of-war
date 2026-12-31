@@ -6,8 +6,8 @@ Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omah
 
 1. Buka `index.html` di browser yang mendukung WebGL 2.
 2. Tekan di mana saja, lalu pilih **Lawan komputer**.
-3. Pilih operasi, lalu tekan **Lanjut**. Untuk saat ini ada satu: **Wilayah** di Pantai Omaha.
-4. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Panduan sudah menyala untuk pemain baru.
+3. Pilih operasi, lalu tekan **Lanjut**. Ada dua di Pantai Omaha: **Wilayah** dan **Serang**.
+4. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Di Wilayah, panduan sudah menyala untuk pemain baru. Di Serang, timnya selalu Amerika.
 
 Internet hanya dipakai untuk memuat font.
 
@@ -44,7 +44,11 @@ Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, paka
 
 Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Medan terbagi menjadi lima sektor, masing-masing dengan dua atau tiga titik: Pantai, Tembok laut, Tebing, Desa Vierville, dan Jalan pedalaman.
 
-Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis. Baris tujuan di kiri atas selalu menyebut langkah berikutnya, dan peta di kanan menunjukkan garis depan dengan sisimu di bawah.
+Baris tujuan di kiri atas selalu menyebut langkah berikutnya, dan peta di kanan menunjukkan garis depan dengan sisimu di bawah.
+
+### Wilayah
+
+Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis.
 
 - Tiap pihak mulai dengan dua sektor. Tebing di tengah belum dikuasai siapa pun.
 - Hanya sektor di garis depan yang bisa direbut. Titik di sektor lain bergambar gembok.
@@ -56,6 +60,18 @@ Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu h
 - Musuh membagi regunya ke beberapa titik, menjaga sektornya, dan merebut kembali sektor yang hilang. Regu musuh yang terluka mundur dulu ke markas.
 - Match berlangsung paling lama 20 menit. Kalau jumlah sektor sama saat waktu habis, hasilnya seri.
 - Layar **Hasil** menjelaskan alasan match berakhir dan menggambar garis depan dari awal sampai akhir. Garis putus-putus menandai saat pemenang mulai unggul terus.
+
+### Serang
+
+Mendarat di tepi air, lalu rebut kelima sektor sebelum waktu habis.
+
+- Musuh memegang kelima sektor. Regunya sudah berlindung di Pantai saat kamu mendarat.
+- Waktu mulai dari 8 menit. Tiap sektor yang jatuh menambah 4 menit, paling lama 24 menit.
+- Sektor yang jatuh tetap milikmu sampai akhir. Titik di sektor yang masih diperebutkan bisa berpindah tangan bolak-balik.
+- Truk baru bisa berangkat setelah Pantai jatuh, karena truk hanya melayani sektormu.
+- Musuh bertahan sektor demi sektor. Saat satu sektor jatuh, regunya mundur ke sektor berikutnya, dan truknya memasok garis depan yang baru.
+- Dua senapan mesin menjaga markas musuh di sektor terakhir. Markasmu di pantai tidak punya penjaga.
+- Tidak ada seri. Kalau waktu habis, musuh menang.
 
 Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, pilih **Lanjutkan** di menu utama. Match dibuka dalam keadaan jeda. Untuk membuangnya, jeda match, pilih **Keluar ke menu**, lalu **Hapus dan keluar**. Memulai match baru juga menghapus simpanan yang lama.
 
@@ -71,7 +87,7 @@ Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, p
 
 Tim hanya mengubah tampilan. Aturan dan kekuatan keduanya sama. Kamu selalu biru dan mulai di bawah layar. Kalau bermain sebagai Jerman, medannya diputar sehingga musuh datang dari pantai.
 
-Pilih tim di layar **Persiapan**. Pilihannya diingat untuk kunjungan berikutnya.
+Pilih tim di layar **Persiapan** untuk Wilayah. Di Serang timnya mengikuti sejarah petanya: di Omaha, Amerika mendarat dan Jerman bertahan. Pilihannya diingat untuk kunjungan berikutnya.
 
 ## Mekanik
 

@@ -4,6 +4,7 @@ import { MAPS, type BattleMap } from '../../src/maps.ts';
 import { CFG, Sim, type Kind, type Match } from '../../src/sim.ts';
 
 const SHORT_MAP: BattleMap = {
+  attackingTeam: 'america',
   width: 80,
   depth: 100,
   headquarters: [

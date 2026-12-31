@@ -36,9 +36,10 @@ const KEYS = [
 
 function Manual() {
   const touch = useStore(ui, (state) => state.touch);
+  const battleMode = useStore(ui, (state) => state.battleMode);
   return (
     <Sheet title="Cara main">
-      <p className="text-[17px]/[1.35] font-semibold">{GOAL}</p>
+      <p className="text-[17px]/[1.35] font-semibold">{GOAL[battleMode]}</p>
       <p className="mt-1.5">
         Hanya sektor di garis depan yang bisa direbut. Kuasai semua titiknya supaya sektor itu
         jatuh. Truk mengantar peti ke sektormu, lalu infanteri membangun garnisun darinya. Jadikan

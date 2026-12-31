@@ -8,6 +8,7 @@ import type {
   Pos,
   RallyBlock,
   Target,
+  TruckBlock,
   Unit,
 } from '../sim.ts';
 import {
@@ -16,6 +17,7 @@ import {
   KS,
   LOCKED_GARRISON_SHAPE,
   MARK,
+  MINUTES_PER_SECTOR,
   SD,
   TAU,
   TRUCK_SHAPE,
@@ -24,6 +26,7 @@ import {
   cam3,
   clamp,
   field,
+  frontLines,
   hyp,
   mark,
   sectorName,
@@ -160,9 +163,20 @@ function warnOfAttackOnHeadquarters() {
   say('Musuh menyerang senapan mesin markasmu', attacked, false, 'nest');
   tone([330, 294], 0.04);
 }
+function warnOfEndingOffensive() {
+  const sector = firstToTake();
+  const isLast = sector === app.G.sectors.length - 1;
+  const gain = isLast ? 'untuk menang' : `untuk menambah ${MINUTES_PER_SECTOR} menit`;
+  say(`Sisa 2 menit. Rebut ${sectorName(sector)} ${gain}.`, undefined, true);
+  tone([523, 392], 0.05);
+}
 function warnOfEnding() {
   if (app.tips.has('ending')) return;
   app.tips.add('ending');
+  if (app.G.attacker === 0) {
+    warnOfEndingOffensive();
+    return;
+  }
   const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
   if (lead > 0) say('Sisa 2 menit. Kamu unggul, tahan garis depan.');
   else if (lead < 0) say('Sisa 2 menit. Kamu kalah sektor, rebut lagi.', undefined, true);
@@ -190,7 +204,6 @@ const sectorViews = (): SectorView[] =>
     garrison: garrisonView(i),
     buildBlock: Sim.buildBlock(app.G, 0, i)?.why ?? null,
     isCrateContested: !!Sim.crateIn(app.G, i)?.con,
-    takeFirst: Sim.truckBlock(app.G, 0, i)?.takeFirst ?? -1,
     touchesFront: Sim.touchesFront(app.G, i),
     isFrontLineNorth: i + 1 < app.G.sectors.length && app.G.sectors[i + 1].own !== own,
     opensIn: Math.max(0, Math.ceil(opensAt - app.G.t)),
@@ -238,6 +251,7 @@ function hud() {
     warnOfContestedCrates();
     reportEnemyTruck();
     if (isEnding) warnOfEnding();
+    else if (G.attacker !== null) app.tips.delete('ending');
   }
   const buyable = KS.map((k) => {
     const why = Sim.can(G, 0, k);
@@ -386,20 +400,19 @@ function drawMini(cv: HTMLCanvasElement) {
     m.fillStyle = own < 0 ? '#0000' : SD[own];
   });
   m.globalAlpha = 1;
-  field.sectors.slice(0, -1).forEach(({ north }, i) => {
-    const isFrontLine = app.G.sectors[i].own !== app.G.sectors[i + 1].own;
-    if (isFrontLine) drawTeeth(m, width, Z(north));
-    else {
-      m.setLineDash([3, 3]);
-      m.lineWidth = 1;
-      m.strokeStyle = '#ffffff73';
-      m.beginPath();
-      m.moveTo(0, Z(north));
-      m.lineTo(width, Z(north));
-      m.stroke();
-      m.setLineDash([]);
-    }
+  const fronts = frontLines();
+  field.sectors.slice(0, -1).forEach(({ north }) => {
+    if (fronts.includes(north)) return;
+    m.setLineDash([3, 3]);
+    m.lineWidth = 1;
+    m.strokeStyle = '#ffffff73';
+    m.beginPath();
+    m.moveTo(0, Z(north));
+    m.lineTo(width, Z(north));
+    m.stroke();
+    m.setLineDash([]);
   });
+  fronts.forEach((z) => drawTeeth(m, width, Z(z)));
   const shape = (own: number, x: number, z: number, r: number) => {
     m.save();
     m.translate(X(x) - r, Z(z) - r);
@@ -465,6 +478,9 @@ function lookAtSector(sector: number) {
   cam.z = z;
   openSupply(sector);
 }
+const hasNoSector = () => !Sim.held(app.G, 0);
+const firstToTake = () => Sim.nextToTake(app.G, 0);
+const refuseUntilFirstSector = () => sendTruck(firstToTake());
 function openSupply(sector: number) {
   app.supplySector = sector;
   app.aim = '';
@@ -500,9 +516,9 @@ function openNearestSupply() {
   const [nearest] = app.G.sectors
     .flatMap(({ own }, i) => (own === 0 ? [i] : []))
     .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
-  if (nearest === undefined) return;
-  if (app.isCommandMapOpen) chooseSector(nearest);
-  else openSupply(nearest);
+  if (app.isCommandMapOpen) chooseSector(nearest ?? firstToTake());
+  else if (nearest !== undefined) openSupply(nearest);
+  else refuseUntilFirstSector();
 }
 function reportTruck() {
   const [{ st, sector, replacedIn }] = app.G.trucks;
@@ -515,10 +531,19 @@ function reportTruck() {
   if (st === 'back') return `Truk pulang dulu untuk memuat peti, lalu ke ${name}.`;
   return `Truk menuju ${name}.`;
 }
+const isSectorBlock = (block: BuildBlock | RallyBlock): block is TruckBlock =>
+  block.why === 'notOurs' || block.why === 'fallen';
+function onlyInMySector(rule: string, block: TruckBlock) {
+  const wayToOne =
+    block.why === 'fallen'
+      ? 'Sektor ini sudah jatuh. Pilih sektor lain.'
+      : `Rebut dulu ${sectorName(block.takeFirst)}.`;
+  return `${rule} ${wayToOne}`;
+}
 function sendTruck(sector: number) {
   const block = Sim.truckBlock(app.G, 0, sector);
   if (block) {
-    say(`Truk hanya melayani sektormu. Rebut dulu ${sectorName(block.takeFirst)}.`);
+    say(onlyInMySector('Truk hanya melayani sektormu.', block));
     tone([262], 0.04);
     return;
   }
@@ -533,8 +558,8 @@ function toggleTruck(sector: number) {
 }
 function whyNotBuild(block: BuildBlock, sector: number) {
   const name = sectorName(sector);
-  if (block.why === 'notOurs')
-    return `Garnisun hanya bisa dibangun di sektormu. Rebut dulu ${sectorName(block.takeFirst)}.`;
+  if (isSectorBlock(block))
+    return onlyInMySector('Garnisun hanya bisa dibangun di sektormu.', block);
   if (block.why === 'alreadyBuilt')
     return `${name} sudah punya garnisun. Satu sektor hanya bisa punya satu.`;
   const [truck] = app.G.trucks;
@@ -589,9 +614,13 @@ function buildNearestGarrison() {
     .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
   const buildable = byDistance.find((i) => !Sim.buildBlock(app.G, 0, i));
   const nearest = buildable ?? byDistance[0];
-  if (nearest !== undefined) buildGarrison(nearest);
+  buildGarrison(nearest ?? firstToTake());
 }
 function recallTruck() {
+  if (hasNoSector()) {
+    refuseUntilFirstSector();
+    return;
+  }
   if (!Sim.recallTruck(app.G, 0)) {
     say('Truk tidak sedang melayani sektor. Pilih sektormu di peta untuk mengirimnya.');
     tone([262], 0.04);
@@ -613,8 +642,7 @@ const refuseRally = (reason: string) => {
 };
 function whyNotRally(block: RallyBlock, sector: number) {
   const name = sectorName(sector);
-  if (block.why === 'notOurs')
-    return `Titik kumpul hanya bisa di sektormu. Rebut dulu ${sectorName(block.takeFirst)}.`;
+  if (isSectorBlock(block)) return onlyInMySector('Titik kumpul hanya bisa di sektormu.', block);
   if (block.why === 'noGarrison')
     return `Belum ada garnisun di ${name}. Kirim truk, lalu bangun dari petinya.`;
   const isChosen = Sim.rallyPoint(app.G, 0)?.sector === sector;
@@ -647,11 +675,15 @@ function rallyAtHeadquarters() {
 const HOME_SECTOR = 0;
 function toggleRally(sector: number) {
   const isInUse = Sim.arrivalPoint(app.G, 0)?.sector === sector;
-  const hasOnlyHeadquarters = sector === HOME_SECTOR && !Sim.garrisonIn(app.G, sector);
+  const hasOnlyHeadquarters = sector === HOME_SECTOR && Sim.garrisonIn(app.G, sector)?.s !== 0;
   if (isInUse || hasOnlyHeadquarters) rallyAtHeadquarters();
   else rallyAtGarrison(sector);
 }
 function toggleNearestRally() {
+  if (hasNoSector()) {
+    rallyAtGarrison(firstToTake());
+    return;
+  }
   const garrisons = app.G.garrisons.filter(({ s }) => !s);
   if (!garrisons.length) {
     refuseRally('Belum ada garnisun. Kirim truk ke sektormu, lalu bangun dari petinya.');

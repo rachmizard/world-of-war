@@ -6,7 +6,7 @@ import {
   turningPoint,
 } from '../../game/frontHistory.ts';
 import { FREE, MARK, SD, clamp, mark, sectorName } from '../../game/core.ts';
-import type { FrontMark } from '../../sim.ts';
+import type { FrontMark, Side } from '../../sim.ts';
 
 const WIDTH = 330;
 const LEFT = 97;
@@ -32,6 +32,7 @@ const LEGEND = [
 ] as const;
 
 interface FrontChartProps {
+  attacker: Side | null;
   front: FrontMark[];
   endsAt: number;
 }
@@ -57,13 +58,13 @@ function teethBetween(from: number, to: number, y: number) {
   return `L${from} ${y}${zigzag.join('')}L${to} ${y}`;
 }
 
-function FrontChart({ front, endsAt }: FrontChartProps) {
+function FrontChart({ front, endsAt, attacker }: FrontChartProps) {
   const rows = front[0].own.length;
   const bottom = TOP + rows * ROW;
   const X = (t: number) => LEFT + (t / Math.max(endsAt, 1)) * (RIGHT - LEFT);
   const rowTop = (sector: number) => bottom - (sector + 1) * ROW;
   const middleOf = (sector: number) => rowTop(sector) + ROW / 2;
-  const turn = turningPoint(front);
+  const turn = turningPoint(front, attacker);
   const times = Array.from(
     { length: Math.floor(endsAt / FIVE_MINUTES) },
     (_, i) => (i + 1) * FIVE_MINUTES,
@@ -83,7 +84,7 @@ function FrontChart({ front, endsAt }: FrontChartProps) {
   return (
     <figure id="front">
       <figcaption id="turn" className="text-[17px]/[1.25] font-bold text-balance">
-        {tellTurn(front, sectorName)}
+        {tellTurn(front, sectorName, attacker)}
       </figcaption>
       <svg
         viewBox={`0 0 ${WIDTH} ${bottom + AXIS}`}

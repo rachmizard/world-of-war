@@ -201,11 +201,12 @@ const TINT = [
   'bg-[repeating-linear-gradient(45deg,#b0301a59_0_2px,#b0301a1f_2px_8px)]',
   '',
 ];
-function FrontLine() {
+function FrontLine({ z }: { z: number }) {
   return (
     <svg
       data-front-line
-      className="absolute inset-x-0 -top-[5px] h-[10px] w-full"
+      className="absolute inset-x-0 h-[10px] w-full -translate-y-1/2"
+      style={{ top: pct((z + halfDepth) / metresDeep) }}
       aria-hidden="true"
     >
       <defs>
@@ -218,7 +219,7 @@ function FrontLine() {
     </svg>
   );
 }
-function Ground({ sectors }: { sectors: SectorView[] }) {
+function Ground({ sectors, fronts }: { sectors: SectorView[]; fronts: number[] }) {
   const team = useStore(ui, (state) => state.team);
   return (
     <>
@@ -236,12 +237,13 @@ function Ground({ sectors }: { sectors: SectorView[] }) {
             <div
               key={field.sectorNames[i]}
               className={`relative ${TINT[shapeOf(own)]} ${isFrontLineNorth || i === sectors.length - 1 ? '' : 'border-t border-dashed border-print/70'}`}
-            >
-              {isFrontLineNorth && <FrontLine />}
-            </div>
+            />
           ))
           .reverse()}
       </div>
+      {fronts.map((z) => (
+        <FrontLine key={z} z={z} />
+      ))}
     </>
   );
 }
@@ -285,7 +287,7 @@ function Paper({ h, map }: { h: HudView; map: CommandMapView }) {
     <div className="min-h-0 [--names:126px] [container-type:size] short:[--names:134px] desk:[--names:176px]">
       <div className="relative mx-auto h-full w-[min(100%,78cqh+var(--names))]">
         <div className="absolute inset-y-0 right-0 left-(--names) overflow-hidden outline outline-print">
-          <Ground sectors={h.sectors} />
+          <Ground sectors={h.sectors} fronts={map.frontLines} />
         </div>
         <ol id="map-sectors" className="absolute inset-0 grid" style={NORTH_TO_SOUTH}>
           {h.sectors
@@ -314,8 +316,8 @@ function describeDuty({ st, replacedIn }: TruckView) {
   return st === 'back' ? 'Truk pulang dulu, lalu ke sini' : 'Truk segera berangkat';
 }
 function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarters: boolean) {
-  if (own !== MINE) return { note: 'Rebut dulu', isOn: false, isBlocked: true };
-  if (garrison) {
+  const isMine = own === MINE;
+  if (isMine && garrison) {
     const { isRally, isLocked } = garrison;
     return { note: noteOnRallying(garrison), isOn: isRally && !isLocked, isBlocked: isLocked };
   }
@@ -325,7 +327,7 @@ function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarte
       isOn: isAtHeadquarters,
       isBlocked: false,
     };
-  return { note: 'Butuh garnisun', isOn: false, isBlocked: true };
+  return { note: isMine ? 'Butuh garnisun' : 'Rebut dulu', isOn: false, isBlocked: true };
 }
 function Orders({ h }: { h: HudView }) {
   const touch = useStore(ui, (state) => state.touch);

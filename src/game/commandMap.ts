@@ -1,6 +1,6 @@
 import { Sim } from '../sim.ts';
 import type { Pos } from '../sim.ts';
-import { field } from './core.ts';
+import { field, frontLines } from './core.ts';
 import { app } from './state.ts';
 import type { CommandMapView, MapMark } from './state.ts';
 import { isTruckVisible } from './truck.ts';
@@ -74,6 +74,7 @@ const commandMapView = (): CommandMapView => ({
     ...squadMarks(),
   ],
   truckRoute: truckRoute(),
+  frontLines: frontLines(),
   isSlowed: isTimeSlowed(),
 });
 
