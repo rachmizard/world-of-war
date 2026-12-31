@@ -6,8 +6,8 @@ Game strategi real-time 3D di browser, berlatar Vierville-sur-Mer di Pantai Omah
 
 1. Buka `index.html` di browser yang mendukung WebGL 2.
 2. Tekan di mana saja, lalu pilih **Lawan komputer**.
-3. Pilih operasi, lalu tekan **Lanjut**. Ada dua di Pantai Omaha: **Wilayah** dan **Serang**.
-4. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Di Wilayah, panduan sudah menyala untuk pemain baru. Di Serang, timnya selalu Amerika.
+3. Pilih operasi, lalu tekan **Lanjut**. Ada tiga di Pantai Omaha: **Wilayah**, **Serang**, dan **Pertahanan**.
+4. Pilih tim dan tingkat kesulitan, lalu tekan **Mulai bertempur**. Di Wilayah, panduan sudah menyala untuk pemain baru. Di Serang timnya selalu Amerika, dan di Pertahanan selalu Jerman.
 
 Internet hanya dipakai untuk memuat font.
 
@@ -74,6 +74,19 @@ Mendarat di tepi air, lalu rebut kelima sektor sebelum waktu habis.
 - Dua senapan mesin menjaga markas musuh di sektor terakhir. Markasmu di pantai tidak punya penjaga.
 - Tidak ada seri. Kalau waktu habis, musuh menang.
 
+### Pertahanan
+
+Pertempuran yang sama dari sisi Jerman. Tahan satu sektor sampai waktu habis.
+
+- Kamu memegang kelima sektor. Markasmu di bawah layar, dan musuh mendarat dari laut di atas. Dua regu infanterimu sudah berlindung di Pantai.
+- Kamu punya 60 detik untuk bersiap. Regu, truk, Droping, dan pembangunan sudah berjalan, tapi musuh belum ada dan waktu belum dihitung.
+- Setelah itu musuh mendarat dengan dua infanteri dan satu tank, lalu waktu berjalan dari 8 menit. Tiap sektor yang jatuh memberi musuh 4 menit lagi, paling lama 24 menit.
+- Sektor yang jatuh tidak bisa direbut lagi, tapi pertempuran belum kalah. Mundur ke sektor berikutnya. Musuh baru bisa menyerangnya 45 detik kemudian.
+- Baris tujuan memberi tahu kapan harus menahan sektor dan kapan harus mundur.
+- Musuh membagi serangannya ke beberapa titik, menghancurkan sarang markasmu dengan tank dan granat, dan membangun garnisun di sektor yang sudah direbutnya.
+- Dua senapan mesin menjaga markasmu di sektor terakhir. Kamu kalah kalau sektor itu juga jatuh.
+- Tidak ada seri. Kalau waktu habis dan kamu masih memegang satu sektor, kamu menang.
+
 Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, pilih **Lanjutkan** di menu utama. Match dibuka dalam keadaan jeda. Untuk membuangnya, jeda match, pilih **Keluar ke menu**, lalu **Hapus dan keluar**. Memulai match baru juga menghapus simpanan yang lama.
 
 ## Tim
@@ -88,7 +101,7 @@ Match tersimpan otomatis di browser. Kalau halaman dimuat ulang atau tertutup, p
 
 Tim hanya mengubah tampilan. Aturan dan kekuatan keduanya sama. Kamu selalu biru dan mulai di bawah layar. Kalau bermain sebagai Jerman, medannya diputar sehingga musuh datang dari pantai.
 
-Pilih tim di layar **Persiapan** untuk Wilayah. Di Serang timnya mengikuti sejarah petanya: di Omaha, Amerika mendarat dan Jerman bertahan. Pilihannya diingat untuk kunjungan berikutnya.
+Pilih tim di layar **Persiapan** untuk Wilayah. Di Serang dan Pertahanan, timnya mengikuti sejarah petanya: di Omaha, Amerika mendarat dan Jerman bertahan. Pilihannya diingat untuk kunjungan berikutnya.
 
 ## Mekanik
 
@@ -182,6 +195,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
 - `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
+  Ketiga mode diuji: baris *offensive* menyerang sebagai pemain, dan baris *defence* bertahan sebagai pemain.
   Hasilnya juga memuat garnisun yang dibangun dan hancur, serta truk yang hilang, untuk kedua pihak. Bot di kedua pihak mengirim truk, membangun garnisun, dan memasang titik kumpul sendiri. Baris *only I supply*, *only it supplies*, dan *no supply* mengambil truk dan Droping satu atau kedua pihak sepanjang match. Baris *only I drop* hanya mengambil Droping musuh, dan *my drops, its truck* mengadu Droping saja dengan truk saja. Kolom *crates by truck* dan *by air* menghitung peti dari truk dan dari udara.
 
 ## Uji visual

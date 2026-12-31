@@ -12,6 +12,7 @@ import {
   field,
   hyp,
   lerp,
+  landingSector,
   sectorName,
   wrap,
 } from './core.ts';
@@ -453,7 +454,7 @@ function events() {
       if (e.isByAir) {
         layParachute(e.s, e);
         play('landing', e.x, e.z, 0.4);
-        announceLanding(e.s, e.i, e);
+        announceDropLanding(e.s, e.i, e);
       } else if (!e.s)
         say(
           `Peti tiba di ${sectorName(e.i)}. Bangun garnisun dengan infanteri.`,
@@ -520,7 +521,10 @@ function announceSector(side: Side, sector: number) {
   const isLast = !field.sectors[next];
   const gained = app.G.attacker === side ? `: +${MINUTES_PER_SECTOR} menit` : '';
   const minePause = `${gained}. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
-  const enemyPause = `. Siapkan pertahanan di ${sectorName(next)}.`;
+  const isBreakthrough = app.G.attacker !== null;
+  const enemyPause = isBreakthrough
+    ? `${gained}. Mundur, lalu tahan ${sectorName(next)}.`
+    : `. Siapkan pertahanan di ${sectorName(next)}.`;
   if (side) say(`Musuh merebut ${name}${isLast ? '' : enemyPause}`, centreOf(sector), true);
   else say(`Kamu merebut ${name}${isLast ? '' : minePause}`, centreOf(sector));
   tone(side ? [330, 294, 247, 196] : [392, 523, 659, 784]);
@@ -554,7 +558,7 @@ function announceDrop(side: Side, sector: number, at: Pos) {
   else say(`Droping menuju ${name}. Peti mendarat ${seconds} detik lagi.`, at, false, 'drop');
   tone(side ? [523, 392] : [440, 554, 659]);
 }
-function announceLanding(side: Side, sector: number, at: Pos) {
+function announceDropLanding(side: Side, sector: number, at: Pos) {
   const name = sectorName(sector);
   const { own } = app.G.sectors[sector];
   if (own === 0) {
@@ -667,7 +671,15 @@ function settleDust({ x, z }: Pos) {
       0.4,
     );
 }
+function announceLanding(sector: number) {
+  say('Musuh mendarat. Waktu mulai berjalan.', centreOf(sector));
+  tone([392, 330, 392]);
+}
 function announceOpening(sector: number) {
+  if (app.G.attacker === 1 && sector === landingSector(1)) {
+    announceLanding(sector);
+    return;
+  }
   const isMine = app.G.sectors[sector].own === 0;
   const name = sectorName(sector);
   say(

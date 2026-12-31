@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CFG, Sim, type Bot, type Diff, type Kind, type Match, type Side } from '../../src/sim.ts';
+import {
+  CFG,
+  Sim,
+  type Bot,
+  type Diff,
+  type Kind,
+  type Match,
+  type Pos,
+  type Side,
+} from '../../src/sim.ts';
 import { nextGoal } from '../../src/game/goal.ts';
 
 const MINE = 0;
@@ -141,6 +150,93 @@ test('a strongpoint won in the attack must be held until its sector falls', () =
   assert.equal(goalOf(match), 'Rebut 2 titik di Pantai.');
 });
 
+const defence = () => {
+  const match = Sim.newGame(5, 'normal', true, 'omaha', ENEMY);
+  match.units = [];
+  return match;
+};
+const squadAt = (match: Match, kind: Kind, { x, z }: Pos) => {
+  Sim.spawn(match, MINE, kind);
+  Object.assign(match.units.at(-1)!, { x, z });
+};
+const attackBeach = (match: Match, share: number) => {
+  match.t = CFG.breakthrough.prepareSeconds;
+  for (const i of pointsOf(INLAND_ROAD)) {
+    match.pt[i] = { own: MINE, by: ENEMY, p: share };
+    Sim.spawn(match, ENEMY, 'inf');
+    Object.assign(match.units.at(-1)!, { x: strongpoints[i].x, z: strongpoints[i].z });
+  }
+};
+const goalOfGermany = (match: Match) =>
+  nextGoal(match, (sector) => sectorNames.toReversed()[sector]);
+
+test('the preparation asks for a guard on every strongpoint before the landing', () => {
+  const match = defence();
+  const [first, second] = pointsOf(INLAND_ROAD).map((i) => strongpoints[i]);
+  squadAt(match, 'inf', first);
+  assert.equal(
+    goalOfGermany(match),
+    'Jaga 1 titik kosong di Pantai. Musuh mendarat 60 detik lagi.',
+  );
+  squadAt(match, 'mg', second);
+  match.t = 20;
+  assert.equal(goalOfGermany(match), 'Perkuat Pantai. Musuh mendarat 40 detik lagi.');
+  match.t = CFG.breakthrough.prepareSeconds;
+  assert.equal(goalOfGermany(match), 'Tahan 2 titik di Pantai.');
+});
+
+test('the defender holds while help can arrive in time, and falls back when it cannot', () => {
+  const match = defence();
+  squadAt(match, 'inf', { x: 0, z: -40 });
+  attackBeach(match, 0.2);
+  assert.equal(goalOfGermany(match), 'Pertahankan 2 titik di Pantai.');
+  attackBeach(match, 0.9);
+  assert.equal(goalOfGermany(match), 'Pantai hampir jatuh. Siapkan pertahanan di Tembok laut.');
+  squadAt(match, 'tank', { x: 0, z: -60 });
+  assert.equal(goalOfGermany(match), 'Pantai hampir jatuh. Mundur ke Tembok laut.');
+});
+
+test('a strongpoint that no enemy takes any more is not given up', () => {
+  const match = defence();
+  squadAt(match, 'inf', { x: 0, z: 40 });
+  attackBeach(match, 0.9);
+  match.units = match.units.filter(({ s }) => s === MINE);
+  assert.doesNotMatch(goalOfGermany(match)!, /hampir jatuh/);
+});
+
+test('without squads the defender falls back from a lost sector, or buys for the front', () => {
+  const match = defence();
+  attackBeach(match, 0.9);
+  assert.equal(goalOfGermany(match), 'Pantai hampir jatuh. Siapkan pertahanan di Tembok laut.');
+  match.units = [];
+  match.sd[MINE].sup = CFG.U.inf.cost;
+  assert.equal(goalOfGermany(match), 'Beli Infanteri untuk menjaga Pantai.');
+});
+
+test('after a sector falls the defender leaves it, then guards the next one', () => {
+  const match = defence();
+  match.t = 100;
+  give(match, INLAND_ROAD, ENEMY);
+  match.sectors[VILLAGE].opensAt = match.t + 45;
+  squadAt(match, 'inf', { x: 0, z: -60 });
+  assert.equal(goalOfGermany(match), 'Mundur ke Tembok laut. Musuh menyerang 45 detik lagi.');
+  match.units[0].z = -20;
+  assert.equal(
+    goalOfGermany(match),
+    'Jaga 2 titik kosong di Tembok laut. Musuh menyerang 45 detik lagi.',
+  );
+});
+
+test('the last sector has nothing behind it, and the last minutes promise the win', () => {
+  const match = defence();
+  match.t = 600;
+  squadAt(match, 'inf', { x: 0, z: 70 });
+  for (const sector of [INLAND_ROAD, VILLAGE, BLUFF, SEA_WALL]) give(match, sector, ENEMY);
+  assert.equal(goalOfGermany(match), 'Tahan Jalan pedalaman. Ini sektor terakhirmu.');
+  match.left = 100;
+  assert.equal(goalOfGermany(match), 'Tahan Jalan pedalaman sampai waktu habis, lalu kamu menang.');
+});
+
 const canCaptureNow = ({ units }: Match) =>
   units.some(({ s, k, st }) => s === MINE && k !== 'tank' && st !== 'retreat');
 const canBreakNests = ({ units }: Match) =>
@@ -153,12 +249,19 @@ const isPossible = (match: Match, goal: string) => {
       : canBreakNests(match);
     return nests > 0 && goal.includes(`dijaga ${nests} `) && isWayOut;
   }
-  const sector = sectorNames.findIndex((name) => goal.includes(` ${name}`));
+  const sector = sectorNames.findIndex((name) => goal.includes(name));
   const missing = pointsOf(sector).filter((i) => match.pt[i].own !== MINE).length;
   if (/^(Rebut|Pertahankan)/.test(goal) && !canCaptureNow(match)) return false;
   if (goal.startsWith('Rebut'))
     return Sim.isOpen(match, sector) && goal.includes(` ${missing} titik`) && missing > 0;
   if (goal.startsWith('Pertahankan')) return Sim.isOpen(match, sector);
+  if (/^(Jaga (?!garis)|Perkuat|Mundur)/.test(goal))
+    return match.sectors[sector].own === MINE && !Sim.isOpen(match, sector);
+  if (goal.includes('hampir jatuh')) {
+    const fallBackTo = sector;
+    return match.sectors[fallBackTo].own === MINE && Sim.isOpen(match, fallBackTo + 1);
+  }
+  if (/^Tahan (?!garis)/.test(goal)) return match.sectors[sector].own === MINE;
   if (goal.startsWith('Siapkan')) return !Sim.isOpen(match, sector);
   if (goal.startsWith('Beli')) return Sim.can(match, MINE, 'inf') === '';
   return true;
@@ -176,6 +279,8 @@ const MATCHES: {
   ...[12, 14].map((seed) => ({ seed, ...NOVICE })),
   ...[11, 12].map((seed) => ({ seed, ...SKILLED, attacker: MINE })),
   ...[12, 14].map((seed) => ({ seed, ...NOVICE, attacker: MINE })),
+  ...[11, 12].map((seed) => ({ seed, ...SKILLED, attacker: ENEMY })),
+  ...[12, 14].map((seed) => ({ seed, ...NOVICE, attacker: ENEMY })),
 ];
 test('over whole matches the goal always names something possible', () => {
   const seen = new Set<string>();
@@ -192,5 +297,6 @@ test('over whole matches the goal always names something possible', () => {
       }
     }
   }
-  for (const verb of ['Rebut', 'Pertahankan', 'Siapkan', 'Markas']) assert.ok(seen.has(verb), verb);
+  for (const verb of ['Rebut', 'Pertahankan', 'Siapkan', 'Markas', 'Tahan', 'Mundur', 'Jaga'])
+    assert.ok(seen.has(verb), verb);
 });

@@ -50,6 +50,10 @@ function tip(k: string, t: Txt) {
   tone([659], 0.05);
 }
 const SECONDS_BEFORE_CLOCK_MATTERS = 60;
+function explainTruck(opening: string, sector: number) {
+  const order = `${sectorName(sector)} di peta, lalu Truk. Infanteri membangun garnisun dari petinya.`;
+  tip('truck', [`${opening} Klik ${order}`, `${opening} Ketuk ${order}`]);
+}
 function explainOffensive() {
   const { G } = app;
   const taken = Sim.held(G, 0);
@@ -68,11 +72,7 @@ function explainOffensive() {
       'clock',
       `Waktu terus berjalan. Tiap sektor yang jatuh menambah ${MINUTES_PER_SECTOR} menit.`,
     );
-  if (taken)
-    tip('truck', [
-      `Truk sekarang bisa berangkat. Klik ${sectorName(taken - 1)} di peta, lalu Truk. Infanteri membangun garnisun dari petinya.`,
-      `Truk sekarang bisa berangkat. Ketuk ${sectorName(taken - 1)} di peta, lalu Truk. Infanteri membangun garnisun dari petinya.`,
-    ]);
+  if (taken) explainTruck('Truk sekarang bisa berangkat.', taken - 1);
   const nests = Sim.nestsOf(G, 1).length;
   if (isLastSector && nests)
     tip(
@@ -80,9 +80,45 @@ function explainOffensive() {
       `Markas musuh dijaga ${nests} senapan mesin. Peluru hampir tidak mempan. Hancurkan dengan tank atau granat.`,
     );
 }
+function explainDefence() {
+  const { G } = app;
+  const front = Sim.nextToTake(G, 1);
+  const isPreparing = Sim.preparationLeft(G) > 0;
+  const hasSectorFallen = front < G.sectors.length - 1;
+  const isLosing = G.pt.some(({ by, p }) => by === 1 && p > 0);
+  const nests = Sim.nestsOf(G, 0).length;
+  tip(
+    'hold-out',
+    'Musuh akan mendarat di atas. Kamu menang kalau masih memegang satu sektor saat waktu habis.',
+  );
+  if (isPreparing) {
+    tip(
+      'prepare',
+      `Bersiaplah sebelum musuh mendarat. Beli regu dan jaga semua titik di ${sectorName(front)}. Waktu baru berjalan saat musuh mendarat.`,
+    );
+    explainTruck('Truk sudah bisa berangkat.', front);
+    return;
+  }
+  if (nests && front === 0)
+    tip(
+      'nests',
+      `Ini sektor terakhirmu. ${nests} senapan mesin menjaga markasmu. Lindungi dari tank dan granat musuh.`,
+    );
+  if (isLosing || hasSectorFallen)
+    tip(
+      'front',
+      'Sektor jatuh kalau musuh memegang semua titiknya. Tidak apa-apa: mundur, lalu tahan sektor berikutnya.',
+    );
+  if (hasSectorFallen || G.t > C.breakthrough.prepareSeconds + SECONDS_BEFORE_CLOCK_MATTERS)
+    tip(
+      'clock',
+      `Bertahanlah sampai waktu habis. Tiap sektor yang jatuh memberi musuh ${MINUTES_PER_SECTOR} menit lagi.`,
+    );
+}
 function tipsRun() {
   if (app.step >= 0) return;
   if (app.G.attacker === 0 && !app.G.over) explainOffensive();
+  if (app.G.attacker === 1 && !app.G.over) explainDefence();
   if (app.tipEnd && app.G.t > app.tipEnd && ui.getState().guide) ui.setState({ guide: null });
   const a = mine();
   const foe = app.G.units.filter((u) => u.s && u.vis);

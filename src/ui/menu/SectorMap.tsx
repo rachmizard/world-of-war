@@ -10,6 +10,7 @@ import type { Road } from '../../maps.ts';
 import { Sim } from '../../sim.ts';
 import type { Point } from '../../sim.ts';
 
+const MINE = 0;
 const { width, depth, halfWidth, halfDepth } = field;
 const [mine, enemy] = field.headquarters;
 const BEACH_DEPTH = halfDepth - sandEdge;
@@ -22,12 +23,18 @@ const startOf = (mode: BattleMode) =>
 const START: Record<BattleMode, Point[]> = {
   territory: startOf('territory'),
   offensive: startOf('offensive'),
+  defence: startOf('defence'),
 };
 const WHO_HOLDS_WHAT: Record<BattleMode, string> = {
   territory:
     'Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai.',
   offensive: 'Kamu mendarat di bawah. Musuh memegang kelima sektor, dan markasnya di atas.',
+  defence: 'Kamu memegang kelima sektor, dan markasmu di bawah. Musuh mendarat di atas.',
 };
+const ADVANCE = [
+  { from: mine, turn: 0 },
+  { from: enemy, turn: 180 },
+];
 const borders = field.sectors.slice(1).map(({ south }) => south);
 
 function Label({ x, y, children }: { x: number; y: number; children: string }) {
@@ -105,6 +112,8 @@ interface MapDrawingProps {
 }
 function MapDrawing({ team, className, children }: MapDrawingProps) {
   const battleMode = useStore(ui, (state) => state.battleMode);
+  const advancing = BATTLE_MODES[battleMode].attacker ?? MINE;
+  const { from, turn } = ADVANCE[advancing];
   return (
     <svg
       viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
@@ -116,9 +125,9 @@ function MapDrawing({ team, className, children }: MapDrawingProps) {
       <path
         d="M0 -9V-34M-4.4 -29L0 -34.6L4.4 -29"
         fill="none"
-        stroke={SD[0]}
+        stroke={SD[advancing]}
         strokeWidth="2.4"
-        transform={`translate(${mine.x} ${mine.z})`}
+        transform={`translate(${from.x} ${from.z}) rotate(${turn})`}
       />
       {borders.map((z) => (
         <path

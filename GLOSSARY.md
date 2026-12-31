@@ -106,6 +106,14 @@ _Avoid_: Survival, waves, horde
 The rules that Offensive and Defence share: one side attacks, and the other holds every sector at the start.
 _Avoid_: Assault, attack (an order)
 
+**Preparation**:
+The first 60 seconds of Defence, before the enemy lands and the clock starts.
+_Avoid_: Setup (the screen before a match), warm-up, countdown
+
+**First wave**:
+The squads that land together when the preparation ends.
+_Avoid_: Wave (the attack does not come in waves), spawn
+
 **Title**:
 The first screen, showing the logo while loading starts.
 _Avoid_: Intro, intro screen, landing

@@ -15,6 +15,7 @@ import {
   takeBluff,
 } from './harness.ts';
 import {
+  defence,
   landing,
   messages,
   place,
@@ -186,6 +187,32 @@ test('in Serang a drop supplies the first sector before it falls', async ({ page
   await run(page, 2);
   expect((await snap(page)).G.crates).toMatchObject([{ sector: BEACH }]);
   await expect(messages(page)).toContainText('Rebut sektornya supaya petinya milikmu');
+});
+
+test('in Pertahanan a drop lands before the enemy does, but not in a fallen sector', async ({
+  page,
+}) => {
+  const G = defence();
+  G.sd[0].sup = 500;
+  await start(page, G, 0, -60);
+  await page.keyboard.press('p');
+  await expect(page.locator('#supply')).toHaveAttribute('aria-label', 'Pasokan untuk Pantai');
+  await page.keyboard.press('p');
+  await runUndrawn(page, C.drop.fallSeconds, FRAME);
+  await run(page, 2);
+  expect((await snap(page)).G.crates).toMatchObject([{ sector: HEADQUARTERS }]);
+
+  const next = await page.context().newPage();
+  const lost = defence(1);
+  lost.sd[0].sup = 500;
+  await start(next, lost);
+  await next.setViewportSize({ width: 320, height: 568 });
+  await refuse(next, HEADQUARTERS);
+  await expect(dropKey(next)).toContainText('Sudah jatuh');
+  await expect(messages(next)).toContainText(
+    'Droping hanya ke sektormu. Sektor ini sudah jatuh. Pilih sektor lain.',
+  );
+  expect(await cutTexts(next, '#supply')).toEqual([]);
 });
 
 const SCREENS = [

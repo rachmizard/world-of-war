@@ -180,11 +180,20 @@ function warnOfEndingOffensive() {
   say(`Sisa 2 menit. Rebut ${sectorName(sector)} ${gain}.`, undefined, true);
   tone([523, 392], 0.05);
 }
+function warnOfEndingDefence() {
+  const sector = Sim.nextToTake(app.G, 1);
+  say(`Sisa 2 menit. Tahan ${sectorName(sector)}, lalu kamu menang.`);
+  tone([523, 392], 0.05);
+}
 function warnOfEnding() {
   if (app.tips.has('ending')) return;
   app.tips.add('ending');
   if (app.G.attacker === 0) {
     warnOfEndingOffensive();
+    return;
+  }
+  if (app.G.attacker === 1) {
+    warnOfEndingDefence();
     return;
   }
   const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
@@ -291,6 +300,7 @@ function hud() {
     hud: {
       commandMap: app.isCommandMapOpen ? commandMapView() : null,
       secondsLeft: Math.ceil(G.left),
+      secondsToPrepare: Math.ceil(Sim.preparationLeft(G)),
       isEnding,
       goal: app.step < 0 ? nextGoal(G, sectorName) : null,
       sectors: sectorViews(),
@@ -602,7 +612,10 @@ function whyNotSupplied(sector: number) {
 }
 function whyNotDrop(block: DropBlock, sector: number) {
   if (isSectorBlock(block))
-    return onlyInMySector('Droping hanya ke sektormu atau garis depan.', block);
+    return onlyInMySector(
+      `Droping hanya ke sektormu${block.why === 'fallen' ? '' : ' atau garis depan'}.`,
+      block,
+    );
   if (block.why === 'alreadySupplied') return whyNotSupplied(sector);
   const canSendTruck = app.G.sectors[sector].own === 0 && app.G.trucks[0].st !== 'lost';
   const instead = canSendTruck ? ' Pakai truk dulu.' : '';

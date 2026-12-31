@@ -276,7 +276,12 @@ interface Config {
   dt: number;
   matchSeconds: number;
   sectorPauseSeconds: number;
-  breakthrough: { startSeconds: number; secondsPerSector: number };
+  breakthrough: {
+    prepareSeconds: number;
+    firstWave: Kind[];
+    startSeconds: number;
+    secondsPerSector: number;
+  };
   capTime: number;
   capR: number;
   popMax: number;
@@ -336,7 +341,12 @@ const CFG: Config = {
   dt: 0.05,
   matchSeconds: 1200,
   sectorPauseSeconds: 45,
-  breakthrough: { startSeconds: 480, secondsPerSector: 240 },
+  breakthrough: {
+    prepareSeconds: 60,
+    firstWave: ['inf', 'tank', 'inf'],
+    startSeconds: 480,
+    secondsPerSector: 240,
+  },
   capTime: 12,
   capR: 6,
   popMax: 8,
@@ -737,6 +747,12 @@ const Sim = (() => {
     return { why: 'behindFront', takeFirst: nextToTake(G, s) };
   }
 
+  const PLAYER = 0;
+  const landingSector = ({ map }: Pick<Match, 'map'>, attacker: Side) =>
+    attacker === PLAYER ? 0 : field(map).sectors.length - 1;
+  const preparationLeft = (G: Match) =>
+    G.attacker === null ? 0 : Math.max(0, G.sectors[landingSector(G, G.attacker)].opensAt - G.t);
+
   const isOnTheRoad = ({ st }: Truck) => st === 'out' || st === 'back';
   const nestsOf = (G: Match, s: Side) => G.nests.filter((nest) => nest.s === s && nest.hp > 0);
   const fixturesAndTrucks = (G: Match) => [
@@ -799,6 +815,12 @@ const Sim = (() => {
     if (attacker !== null) prepareLanding(G, attacker);
     return G;
   }
+  const METRES_BETWEEN_LANDING_SQUADS = 6;
+  function landFirstWave(G: Match, s: Side) {
+    const { firstWave } = C.breakthrough;
+    const middle = (firstWave.length - 1) / 2;
+    firstWave.forEach((k, i) => spawn(G, s, k, (i - middle) * METRES_BETWEEN_LANDING_SQUADS));
+  }
   const SECONDS_SINCE_AN_OLD_WRECK = 60;
   function prepareLanding(G: Match, attacker: Side) {
     const { strongpoints } = fieldOf(G);
@@ -809,6 +831,12 @@ const Sim = (() => {
       .forEach((u, i) => digIn(G, u, front[i % front.length]));
     for (const nest of nestsOf(G, attacker))
       Object.assign(nest, { hp: 0, hit: -SECONDS_SINCE_AN_OLD_WRECK });
+    if (defender === PLAYER) letDefenderPrepare(G, attacker);
+  }
+  function letDefenderPrepare(G: Match, attacker: Side) {
+    G.sectors[landingSector(G, attacker)].opensAt = C.breakthrough.prepareSeconds;
+    G.sd[attacker].dropReadyAt = C.breakthrough.prepareSeconds;
+    G.units = G.units.filter(({ s }) => s !== attacker);
   }
   function digIn(G: Match, u: Unit, place: Pos) {
     const behind = place.z + forward(u.s) * C.bot.footStandOffMetres;
@@ -1308,7 +1336,7 @@ const Sim = (() => {
       drop.landsIn -= C.dt;
       if (!hasLanded(drop)) continue;
       const { id, s, sector, x, z } = drop;
-      G.crates.push(newCrate(id, G.sectors[sector].own === s ? FOR_NOBODY : s, sector, { x, z }));
+      G.crates.push(newCrate(id, canAdvanceInto(G, s, sector) ? s : FOR_NOBODY, sector, { x, z }));
       G.ev.push({ k: 'crate', s, i: sector, x, z, isByAir: true });
     }
     G.drops = G.drops.filter((drop) => !hasLanded(drop));
@@ -1508,14 +1536,18 @@ const Sim = (() => {
     if (G.over) return;
     const { dt } = C;
     const wasOpen = G.sectors.map((_, i) => isOpen(G, i));
+    const wasPreparing = preparationLeft(G) > 0;
     G.t += dt;
+    const isPreparing = preparationLeft(G) > 0;
+    if (wasPreparing && !isPreparing) landFirstWave(G, G.attacker!);
+    const isEnemyWaiting = !!G.hold || isPreparing;
     G.sectors.forEach((_, i) => {
       if (!wasOpen[i] && isOpen(G, i)) G.ev.push({ k: 'open', i });
     });
     const tk = Math.round(G.t / dt);
     for (const s of [0, 1]) {
       const sd = G.sd[s];
-      if (!(s && G.hold))
+      if (!(s && isEnemyWaiting))
         sd.sup = Math.min(
           C.mostSupplies,
           sd.sup + (C.income + held(G, s) * C.perSector) * (s ? C.diff[G.diff].inc : 1) * dt,
@@ -1555,9 +1587,9 @@ const Sim = (() => {
     moveFront(G);
     recordFront(G);
     runSupply(G);
-    if (!G.hold) runClock(G);
+    if (!isEnemyWaiting) runClock(G);
     judge(G);
-    if (!G.hold && !G.over) ai(G, 1, C.diff[G.diff]);
+    if (!isEnemyWaiting && !G.over) ai(G, 1, C.diff[G.diff]);
   }
   const sightOf = (e: Watcher) => (e.k === 'truck' || e.k === 'nest' ? C[e.k].see : U[e.k].see);
   function look(G: Match) {
@@ -2253,6 +2285,8 @@ const Sim = (() => {
     isOpen,
     touchesFront,
     nextToTake,
+    landingSector,
+    preparationLeft,
     captureBlock,
     truckBlock,
     sendTruck,

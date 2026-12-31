@@ -10,6 +10,7 @@ const GOAL: Record<BattleMode, string> = {
   territory:
     'Rebut kelima sektor, atau pegang lebih banyak sektor daripada musuh saat waktu habis.',
   offensive: `Rebut kelima sektor sebelum waktu habis. Tiap sektor yang jatuh tetap milikmu dan menambah ${MINUTES_PER_SECTOR} menit.`,
+  defence: `Tahan satu sektor sampai waktu habis. Tiap sektor yang jatuh memberi musuh ${MINUTES_PER_SECTOR} menit lagi.`,
 };
 const HEADING =
   'font-stencil text-[clamp(60px,17vw,96px)]/[.95] [text-shadow:0_3px_18px_#000a] short:text-[52px]/[.95]';

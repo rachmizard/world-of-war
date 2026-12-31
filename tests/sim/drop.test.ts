@@ -34,6 +34,7 @@ function richMatch(match = quietMatch()) {
 function richLanding(attacker: Side) {
   const enemyWaits = true;
   const match = richMatch(Sim.newGame(5, 'normal', enemyWaits, 'omaha', attacker));
+  match.t += Sim.preparationLeft(match);
   match.units = [];
   match.nests = [];
   return match;
@@ -284,6 +285,42 @@ for (const side of SIDES) {
     );
     match.pt[first].own = side;
     assert.equal(about(think(match, side, 2), 'dropCalled').length, 1);
+  });
+}
+
+test('before the landing only the defending player can call a drop, and its bot stays on the truck', () => {
+  const match = richMatch(Sim.newGame(5, 'hard', false, 'omaha', ENEMY));
+  match.units = [];
+  const { prepareSeconds } = CFG.breakthrough;
+  assert.equal(reasonOf(match, ENEMY, LAST_SECTOR), 'coolingDown');
+  assert.deepEqual(about(think(match, PLAYER, 3), 'dropCalled'), []);
+  Sim.recallTruck(match, PLAYER);
+  dropNow(match, PLAYER, LAST_SECTOR);
+  assert.equal(build(match, PLAYER, LAST_SECTOR).garrison.s, PLAYER);
+  match.garrisons = [];
+  match.units = [];
+  assert.deepEqual(about(pass(match, prepareSeconds - match.t - 0.1), 'dropCalled'), []);
+  pass(match, 0.2);
+  assert.equal(reasonOf(match, ENEMY, LAST_SECTOR), undefined);
+});
+
+for (const side of SIDES) {
+  const attacker = 1 - side;
+  test(`a drop of the defending ${name(side)} goes to the attacker when its sector falls, and can be looted back`, () => {
+    const match = richLanding(attacker);
+    const beach = homeSector(attacker);
+    assert.equal(Sim.callDrop(match, side, beach), true);
+    pass(match, 5);
+    own(match, attacker, beach);
+    pass(match, JUST_LANDED - 5);
+    assert.deepEqual(Sim.dropBlock(match, side, beach), { why: 'fallen' });
+    const crate = Sim.crateIn(match, beach)!;
+    place(match, side, 'inf', crate);
+    const looted = about(pass(match, CFG.crate.lootSeconds + 0.1), 'looted');
+    assert.deepEqual(
+      looted.map((e) => 's' in e && e.s),
+      [side],
+    );
   });
 }
 
