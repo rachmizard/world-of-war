@@ -45,7 +45,7 @@ const justBehind = (side: Side, { x, z }: Pos, metres: number) => ({
   x,
   z: z + (side ? -metres : metres),
 });
-const broke = (match: Match) => {
+const withoutSupplies = (match: Match) => {
   for (const side of match.sd) side.sup = 0;
   return match;
 };
@@ -113,7 +113,7 @@ for (const side of SIDES) {
 
   test(`the bot as ${name(side)} drives raiders away from its garrison`, () => {
     const { match, garrison } = withGarrison(side, frontSector(side));
-    broke(match);
+    withoutSupplies(match);
     const raider = place(match, foe, 'inf', garrison);
     raider.hp = CFG.U.inf.hp / 2;
     const { x } = headquarters[side];
@@ -126,7 +126,7 @@ for (const side of SIDES) {
 
   test(`the bot as ${name(side)} raids an unguarded garrison`, () => {
     const { match, garrison } = withGarrison(foe, frontSector(foe));
-    broke(match);
+    withoutSupplies(match);
     place(match, side, 'inf', { x: garrison.x + 14, z: garrison.z });
     const events = think(match, side, 60, () => !match.garrisons.length);
     assert.deepEqual(
@@ -137,7 +137,7 @@ for (const side of SIDES) {
 
   test(`the bot as ${name(side)} leaves a well guarded garrison alone`, () => {
     const { match, garrison } = withGarrison(foe, homeSector(foe));
-    broke(match);
+    withoutSupplies(match);
     for (const offset of [-4, 0, 4])
       place(match, foe, 'mg', { ...justBehind(side, garrison, 6), x: garrison.x + offset });
     const raider = place(match, side, 'inf', justBehind(side, garrison, 20));
@@ -148,7 +148,7 @@ for (const side of SIDES) {
 
   test(`the bot as ${name(side)} loots an unguarded crate`, () => {
     const { match, crate } = withCrate(foe, frontSector(foe));
-    broke(match);
+    withoutSupplies(match);
     place(match, side, 'inf', { x: crate.x + 12, z: crate.z });
     const events = think(match, side, 40, () => !match.crates.length);
     assert.deepEqual(
@@ -165,6 +165,67 @@ for (const side of SIDES) {
     pass(match, LONGEST_TRIP_SECONDS, () => !!truck.vis && isNear(truck, hunter, 25));
     const events = think(match, side, LONGEST_TRIP_SECONDS, () => truck.st === 'lost');
     assert.ok(kindsOf(events).includes('truckLost'));
+  });
+}
+
+for (const side of SIDES) {
+  const foe = 1 - side;
+
+  test(`the bot as ${name(side)} keeps its truck at home while enemies hold the only depot in need`, () => {
+    const { match } = withGarrison(side, homeSector(side));
+    const front = frontSector(side);
+    Sim.sendTruck(match, side, front);
+    const ambush = place(match, foe, 'inf', depot(side, front));
+    const watcher = place(match, side, 'mg', justBehind(side, depot(side, front), 14));
+    withoutSupplies(match);
+    for (const squad of [ambush, watcher]) squad.hp = 1e6;
+    watcher.think = Infinity;
+    pass(match, 1);
+    const events = think(match, side, 25);
+    assert.ok(!kindsOf(events).includes('truckLost'));
+    assert.equal(match.trucks[side].st, 'home');
+  });
+
+  for (const [level, { think: seconds, skill }] of Object.entries(CFG.diff))
+    test(`two squads of the ${level} bot as ${name(side)} save their garrison from a fresh raider`, () => {
+      let saved = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const { match, garrison } = withGarrison(side, frontSector(side));
+        withoutSupplies(match);
+        match.rng = seed * 7919;
+        const raider = place(match, foe, 'inf', { x: garrison.x + 14, z: garrison.z });
+        for (const offset of [-4, 4])
+          place(match, side, 'inf', { ...justBehind(side, garrison, 18), x: garrison.x + offset });
+        Sim.attack(match, raider, garrison.id);
+        think(match, side, 30, () => !match.garrisons.length, { think: seconds, skill });
+        if (match.garrisons.length) saved++;
+      }
+      assert.ok(saved >= (level === 'easy' ? 8 : 16), `${saved} of 20`);
+    });
+
+  test(`the bot as ${name(side)} keeps most squads at the front when a raider or a truck shows up`, () => {
+    const { match, garrison } = withGarrison(side, frontSector(side));
+    withoutSupplies(match);
+    for (let i = 0; i < 6; i++)
+      place(match, side, 'inf', { ...justBehind(side, garrison, 20), x: garrison.x - 15 + i * 5 });
+    place(match, foe, 'inf', { x: garrison.x + 13, z: garrison.z });
+    for (const squad of match.units) squad.hp = 1e6;
+    pass(match, 1);
+    think(match, side, 4);
+    const bound = match.units.filter((u) => u.s === side && u.pt < 0);
+    assert.ok(bound.length > 0 && bound.length <= CFG.bot.mostProtectors, `${bound.length}`);
+
+    const hunt = quietMatch();
+    Sim.sendTruck(hunt, foe, frontSector(foe));
+    const truck = hunt.trucks[foe];
+    truck.hp = 1e6;
+    const crossing = justBehind(side, depot(foe, frontSector(foe)), 10);
+    for (let i = 0; i < 6; i++)
+      place(hunt, side, 'inf', { ...crossing, x: crossing.x - 8 + i * 3 });
+    pass(hunt, LONGEST_TRIP_SECONDS, () => !!truck.vis);
+    think(hunt, side, 4);
+    const hunters = hunt.units.filter(({ focus }) => focus === truck.id).length;
+    assert.ok(hunters > 0 && hunters <= CFG.bot.mostTruckHunters, `${hunters}`);
   });
 }
 
@@ -186,7 +247,7 @@ test('Mudah raids less often than Normal, and Normal less often than Sulit', () 
     for (let seed = 1; seed <= 60; seed++) {
       const { match, garrison } = withGarrison(0, frontSector(0));
       match.rng = seed * 7919;
-      broke(match);
+      withoutSupplies(match);
       const raider = place(match, ENEMY, 'inf', { x: garrison.x + 16, z: garrison.z - 6 });
       think(match, ENEMY, TIME_TO_REACT, () => raider.focus === garrison.id, CFG.diff[diff]);
       if (raider.focus === garrison.id) started++;

@@ -143,8 +143,8 @@ function reportEnemyTruck() {
   const { t, trucks } = app.G;
   const [, truck] = trucks;
   if (sightedTruckAt > t) sightedTruckAt = -Infinity;
-  if (!Sim.isOnTheRoad(truck) || !truck.vis || t - sightedTruckAt < SECONDS_BETWEEN_SIGHTINGS)
-    return;
+  const isSeenWithCrate = truck.st === 'out' && truck.vis;
+  if (!isSeenWithCrate || t - sightedTruckAt < SECONDS_BETWEEN_SIGHTINGS) return;
   sightedTruckAt = t;
   say('Truk musuh terlihat. Hancurkan sebelum garnisunnya berdiri', truck, false, 'truck');
   tone([523, 392], 0.04);

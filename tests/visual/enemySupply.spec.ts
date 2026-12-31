@@ -46,9 +46,7 @@ for (const [held, viewport] of [
       expect(errors).toEqual([]);
     });
 
-    test(`${held}: the enemy is seen to send its truck and to build a garrison`, async ({
-      page,
-    }) => {
+    test(`${held}: a sighting of the enemy truck is announced`, async ({ page }) => {
       const G = quietMatch();
       const [x, z] = depotOf(G, VILLAGE, 1);
       place(G, 0, 'tank', x + 12, z + 16);
