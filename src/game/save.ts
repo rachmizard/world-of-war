@@ -5,13 +5,13 @@ import { app, store, ui } from './state.ts';
 import type { Team } from './state.ts';
 import { setTeam } from './world.ts';
 import { look } from './camera.ts';
-import { showGuide } from './tutorial.ts';
+import { guide } from './tutorial.ts';
 import { begin, clearMatch, demo, pause, play } from './menu.ts';
 
 interface Save {
   G: Match;
   step: number;
-  stepT: number;
+  learned: string[];
   tips: string[];
   tipEnd: number;
   cam: typeof cam;
@@ -31,7 +31,7 @@ const canContinue = (saved?: Partial<Save> | null): saved is Partial<Save> & Pic
 const snapshot = (): Save => ({
   G: app.G,
   step: app.step,
-  stepT: app.stepT,
+  learned: [...app.learned],
   tips: [...app.tips],
   tipEnd: app.tipEnd,
   cam,
@@ -49,7 +49,7 @@ function restore(saved: Partial<Save> & Pick<Save, 'G'>) {
   look();
   Object.assign(app, {
     step: saved.step ?? -1,
-    stepT: saved.stepT ?? 0,
+    learned: new Set(saved.learned),
     tips: new Set(saved.tips),
     tipEnd: saved.tipEnd ?? 0,
     diff: saved.diff || app.diff,
@@ -57,7 +57,7 @@ function restore(saved: Partial<Save> & Pick<Save, 'G'>) {
     groups: saved.groups || [],
   });
   play();
-  if (app.step >= 0) showGuide();
+  guide();
   pause();
   secondsUnsaved = SECONDS_BETWEEN_SAVES;
 }

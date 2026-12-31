@@ -8,6 +8,7 @@ import type {
   MessageIcon,
   SectorView,
   TruckView,
+  Txt,
 } from '../game/state.ts';
 import { Cap } from './Cap.tsx';
 import { Icon } from './Icon.tsx';
@@ -116,6 +117,7 @@ function SupplyMarks({ sector, isServed, isOnPaper }: SupplyMarksProps) {
     </span>
   );
 }
+const word = (t: Txt, touch: boolean) => (typeof t === 'string' ? t : t[+touch]);
 const sentence = (words: string) => words[0].toUpperCase() + words.slice(1);
 function News() {
   const msgs = useStore(ui, (s) => s.msgs);
@@ -251,6 +253,7 @@ export {
   RallyFlag,
   SupplyMarks,
   sentence,
+  word,
   News,
   nameOfHurt,
   describeHurt,

@@ -444,7 +444,7 @@ test('menu, guide and settings', async ({ page }) => {
   // Each guide step advances once its order is given
   await page.click('#cards [data-u]');
   await run(page, 2);
-  await expect(page.locator('#guide')).toContainText('titik yang ditunjuk panah');
+  await expect(page.locator('#guide')).toContainText('Geser kamera ke arah panah');
   await page.click('#skip');
   await expect(page.locator('#guide')).toBeHidden();
   expect((await snap(page)).G.hold).toBe(0);
@@ -580,8 +580,10 @@ test('a point behind the camera stays off the screen, and the guide arrow points
 }) => {
   const G = Sim.newGame(5, 'easy', 1);
   G.nests = [];
-  const guideStepToFirstPoint = 1;
-  await open(page, 'low', { G, cam: { x: 0, z: -84, h: 20 }, step: guideStepToFirstPoint });
+  await open(page, 'low', { G, cam: { x: 0, z: -84, h: 20 }, step: 0 });
+  await page.click('#b1');
+  await run(page, 2);
+  await page.click('#cards [data-u]');
   await page.evaluate(() => {
     const w = window as unknown as { keyCaps: string[]; turns: number[] };
     const P = CanvasRenderingContext2D.prototype;
@@ -596,7 +598,6 @@ test('a point behind the camera stays off the screen, and the guide arrow points
       rotate.call(this, angle);
     };
   });
-  await page.click('#b1');
   await run(page, 2);
   const { keyCaps, turns } = await page.evaluate(() => {
     const w = window as unknown as { keyCaps: string[]; turns: number[] };

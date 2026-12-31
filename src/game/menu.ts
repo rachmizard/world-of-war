@@ -14,7 +14,7 @@ import { forgetGarrisons } from './garrison.ts';
 import { forgetNests } from './nest.ts';
 import { startGraphics } from './autoGraphics.ts';
 import { hud } from './hud.ts';
-import { showGuide } from './tutorial.ts';
+import { guide } from './tutorial.ts';
 import { stageScene, stopFilm } from './film.ts';
 
 // --- menu actions. src/ui/Menu.tsx shows the menu that fits app.mode ---
@@ -96,9 +96,9 @@ function clearMatch() {
     box: null,
     alert: null,
     tipEnd: 0,
-    stepT: 0,
   });
   app.tips.clear();
+  app.learned.clear();
   ui.setState({ msgs: [], guide: null });
 }
 const LAST_STRONGPOINT_Z = field.strongpoints.at(-1)!.z;
@@ -114,7 +114,7 @@ function begin(wantsGuide: boolean) {
   cam.x = 0;
   cam.z = attacker === 1 ? LAST_STRONGPOINT_Z : field.headquarters[0].z - 13;
   cam.h = 42;
-  if (isGuided) showGuide();
+  guide();
 }
 function play() {
   app.mode = 'play';

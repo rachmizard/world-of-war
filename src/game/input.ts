@@ -38,6 +38,7 @@ import {
   toggleTruck,
   toss,
 } from './hud.ts';
+import { skipGuide } from './tutorial.ts';
 
 // --- battlefield: what is under the pointer ---
 let lt = 0;
@@ -380,6 +381,7 @@ const KEY_ON_COMMAND_MAP: Record<string, () => void> = {
   arrowup: () => stepSector(1),
   arrowdown: () => stepSector(-1),
   ' ': lastAlert,
+  l: skipGuide,
 };
 function buildByKey() {
   if (app.supplySector >= 0) buildGarrison(app.supplySector);
@@ -401,6 +403,7 @@ const KEY: Record<string, () => void> = {
   r: retreat,
   b: openShopByKey,
   q: pickAll,
+  l: skipGuide,
   ' ': lastAlert,
   escape() {
     if (app.aim || app.isShopOpen || app.supplySector >= 0 || app.sel.size) back();

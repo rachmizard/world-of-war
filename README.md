@@ -38,6 +38,7 @@ Internet hanya dipakai untuk memuat font.
 | Kamera | Geser, cubit | `WASD` atau panah, tepi layar, tarik tombol tengah, scroll |
 | Lihat satu sektor | Ketuk sektornya di peta | Klik sektornya di peta, atau tarik di atas peta |
 | Ke kabar terakhir | Ketuk tanda merah **Regu … diserang** di tepi layar | `Spasi` |
+| Lewati panduan | Tombol **Lewati panduan** | `L`, atau klik **Lewati panduan** |
 | Jeda | Tombol jeda | `Esc`, saat tidak ada regu terpilih |
 
 Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, pakai `Shift`. `Ctrl`+`W` menutup tab, jadi browser bertanya dulu kalau match masih berjalan.
@@ -45,6 +46,15 @@ Chrome di Windows dan Linux memakai `Ctrl`+angka untuk pindah tab. Di sana, paka
 Medannya 60 × 180 m. Infanteri butuh sekitar 30 detik dari markas ke markas. Medan terbagi menjadi lima sektor, masing-masing dengan dua atau tiga titik: Pantai, Tembok laut, Tebing, Desa Vierville, dan Jalan pedalaman.
 
 Baris tujuan di kiri atas selalu menyebut langkah berikutnya, dan peta di kanan menunjukkan garis depan dengan sisimu di bawah.
+
+### Panduan
+
+Panduan hanya ada di Wilayah. Satu panah dan satu kalimat pendek menunjukkan langkah berikutnya: pilih regu, rebut titik, kirim truk, bangun garnisun, lalu pasang titik kumpul.
+
+- Selama panduan, regu dan truk musuh diam di markas dan waktu berhenti. Musuh mulai bergerak begitu garnisun pertamamu berdiri.
+- Musuh juga bergerak kalau panduan dilewati, atau kalau kamu lebih dulu merebut titik di sektor musuh.
+- Urutannya bebas. Langkah yang sudah kamu kerjakan tidak ditanyakan lagi.
+- Match yang disimpan di tengah panduan berlanjut di langkah yang sama.
 
 ### Wilayah
 
@@ -135,6 +145,7 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/ui/App.tsx` | Akar React: HUD atau menu, tergantung mode |
 | `src/ui/Hud.tsx` | Peta garis depan, tujuan, kartu regu, pembelian, perintah, panduan, pesan |
 | `src/ui/CommandMap.tsx` | Peta komando |
+| `src/ui/GuideArrow.tsx` | Panah dan bingkai panduan di HUD dan Peta komando |
 | `src/ui/hudKit.tsx` | Bagian yang dipakai HUD dan Peta komando |
 | `src/ui/Menu.tsx` | Kerangka menu: latar, papan ketik, dan pilihan layar |
 | `src/ui/menu/` | Satu berkas per layar menu, plus `kit.tsx` untuk bagian yang dipakai bersama |
@@ -162,7 +173,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/nest.ts` | Sarang di medan dan awaknya |
 | `src/game/fx.ts` | Ledakan, asap, dan formasi regu |
 | `src/game/camera.ts` | Kamera dan bayangan |
-| `src/game/steps.ts` | Isi panduan dan tip |
+| `src/game/lessons.ts` | Langkah panduan: kapan selesai, apa kalimatnya, dan ke mana panahnya |
+| `src/game/steps.ts` | Keadaan layar yang dibaca panduan |
 | `src/game/overlay.ts` | Ikon regu, HP, dan penanda di atas 3D |
 | `src/game/goal.ts` | Kalimat tujuan: apa yang berguna dilakukan sekarang |
 | `src/game/frontHistory.ts` | Riwayat garis depan dalam kata-kata: siapa merebut sektor mana, dan kapan match berbalik |

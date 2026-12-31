@@ -29,6 +29,7 @@ import {
   noteOnSending,
   pct,
   sentence,
+  word,
 } from './hudKit.tsx';
 import { Icon } from './Icon.tsx';
 import { Terrain } from './menu/SectorMap.tsx';
@@ -272,7 +273,9 @@ function SectorRow({ sector, index, isServed, isChosen }: SectorRowProps) {
       >
         <OwnerMark own={sector.own} number={index + 1} className="block size-7" />
         <span className="grid gap-[3px]">
-          <b className="text-[15px]/[1.05] font-bold desk:text-[17px]/none">{name}</b>
+          <b data-sector-name className="text-[15px]/[1.05] font-bold desk:text-[17px]/none">
+            {name}
+          </b>
           <span className="text-[13px]/none font-semibold text-pale tabular-nums desk:text-[14px]/none">
             {stateOf(sector)}
           </span>
@@ -331,12 +334,15 @@ function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarte
 }
 function Orders({ h }: { h: HudView }) {
   const touch = useStore(ui, (state) => state.touch);
+  const guide = useStore(ui, (state) => state.guide);
+  const step = guide && !guide.tip ? word(guide.t, touch) : null;
   const { truck, supplySector: index } = h;
   const sector = h.sectors[index];
   if (!sector)
     return (
       <p id="map-hint" className="self-center px-2 text-center text-[15px]/[1.3] text-balance">
-        {touch ? 'Ketuk' : 'Klik'} sektor untuk mengirim truk atau memasang titik kumpul.
+        {step ??
+          `${touch ? 'Ketuk' : 'Klik'} sektor untuk mengirim truk atau memasang titik kumpul.`}
       </p>
     );
   const isServed = truck.sector === index;
@@ -353,7 +359,7 @@ function Orders({ h }: { h: HudView }) {
           <b className="block truncate text-[16px]/[1.15] font-bold text-ink">
             {sectorName(index)}
           </b>
-          {isWaitingForCrate ? describeDuty(truck) : describeSupply(sector, isServed)}
+          {step ?? (isWaitingForCrate ? describeDuty(truck) : describeSupply(sector, isServed))}
         </p>
       </div>
       <div className="flex h-[50px] gap-1">

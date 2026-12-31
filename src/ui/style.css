@@ -23,7 +23,7 @@
   --font-stencil: 'Saira Stencil One', 'Arial Narrow', sans-serif;
   --breakpoint-row: 38.75rem;
   --breakpoint-full: 75rem;
-  --animate-beckon: beckon 1s infinite alternate;
+  --animate-beckon: beckon 0.7s ease-in-out infinite alternate;
   --animate-deal: deal 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   --animate-rise: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
   --animate-unveil: unveil 1.1s ease-out backwards;
@@ -64,7 +64,7 @@
   }
   @keyframes beckon {
     to {
-      box-shadow: 0 0 0 4px var(--color-go);
+      transform: translateX(-7px);
     }
   }
 }

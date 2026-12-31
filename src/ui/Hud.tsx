@@ -12,7 +12,6 @@ import type {
   Stat,
   StrongpointView,
   TruckView,
-  Txt,
 } from '../game/state.ts';
 import { fitBattle, releaseBattle } from '../game/camera.ts';
 import { STAT } from '../game/overlay.ts';
@@ -38,10 +37,11 @@ import {
   toggleRally,
   toggleShop,
 } from '../game/hud.ts';
-import { endGuide, endTip } from '../game/tutorial.ts';
+import { endTip, skipGuide } from '../game/tutorial.ts';
 import { mute, pause } from '../game/menu.ts';
 import { Cap } from './Cap.tsx';
 import { CommandMap } from './CommandMap.tsx';
+import { GuideArrow } from './GuideArrow.tsx';
 import {
   Clock,
   pct,
@@ -54,6 +54,7 @@ import {
   RallyFlag,
   SupplyMarks,
   sentence,
+  word,
   News,
   nameOfHurt,
   describeHurt,
@@ -67,7 +68,6 @@ import { Icon } from './Icon.tsx';
 import type { Glyph } from './Icon.tsx';
 
 const num = (v: number) => v.toFixed(1).replace('.', ',');
-const word = (t: Txt, touch: boolean) => (typeof t === 'string' ? t : t[+touch]);
 function Capture({ own, by, p }: StrongpointView) {
   const isChanging = by >= 0 && p > 0;
   return (
@@ -255,14 +255,16 @@ function Goal({ goal }: { goal: string | null }) {
       </i>
       <div className="pt-0.5">
         {step ? word(step.t, touch) : goal}
-        {step?.skip && (
+        {step && (
           <button
             type="button"
             id="skip"
-            className="-mb-2 block border-0 bg-transparent p-0 text-[14.5px] font-medium text-pale underline"
-            onClick={endGuide}
+            aria-keyshortcuts="L"
+            className="-mb-2 flex items-center gap-1.5 border-0 bg-transparent p-0 text-[14.5px] font-medium text-pale"
+            onClick={skipGuide}
           >
-            Lewati panduan
+            <span className="underline">Lewati panduan</span>
+            <Cap k="L" className="" />
           </button>
         )}
       </div>
@@ -542,7 +544,7 @@ function Buy({ b, sup }: { b: HudView['buy'][number]; sup: number }) {
       data-k={b.k}
       className={`grid flex-1 grid-cols-[auto_minmax(0,1fr)] content-center justify-items-start gap-x-1.5 px-1.5 py-0.5 text-left text-[13px]/[1.05] desk:text-sm/[1.1] ${
         PRESS
-      }${OFF}${b.pulse ? ' animate-beckon motion-reduce:shadow-[0_0_0_4px_var(--color-go)]' : ''}`}
+      }${OFF}`}
       aria-disabled={!!b.why || undefined}
       onClick={() => buy(b.k)}
     >
@@ -801,6 +803,7 @@ function Hud() {
           <Dock h={h} />
         </div>
         {h.commandMap && <CommandMap h={h} map={h.commandMap} />}
+        <GuideArrow h={h} />
       </div>
     )
   );

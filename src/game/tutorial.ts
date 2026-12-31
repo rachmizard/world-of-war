@@ -1,38 +1,49 @@
 import { Sim } from '../sim.ts';
-import { C, MINUTES_PER_SECTOR, U, sectorName } from './core.ts';
+import { C, MINUTES_PER_SECTOR, U, field, sectorName } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Txt } from './state.ts';
 import { tone } from './audio.ts';
-import { STEP, mine } from './steps.ts';
+import { say } from './fx.ts';
+import { LESSONS, instructionFor, isEnemyWaitOver, lessonsDone, nextLesson } from './lessons.ts';
+import type { GuideTarget } from './lessons.ts';
+import { mine, situation } from './steps.ts';
 import { hud } from './hud.ts';
 
+const idOf = (target: GuideTarget) => ('id' in target ? target.id : 0);
+const isSameTarget = (a: GuideTarget | undefined, b: GuideTarget) =>
+  !!a && a.kind === b.kind && idOf(a) === idOf(b);
+const hasGuideStarted = () => app.step >= 0;
+function wakeEnemy() {
+  if (!app.G.hold) return;
+  app.G.hold = 0;
+  say('Musuh mulai bergerak.', field.headquarters[1]);
+}
 function guide() {
-  if (app.step < 0) return;
-  const s = STEP[app.step];
-  if (!s) {
+  if (!hasGuideStarted()) return;
+  const now = situation();
+  const before = nextLesson(app.learned);
+  lessonsDone(now).forEach((lesson) => app.learned.add(lesson));
+  if (isEnemyWaitOver(app.G, app.learned)) wakeEnemy();
+  app.step = nextLesson(app.learned);
+  if (!hasGuideStarted()) {
+    say('Panduan selesai. Ikuti baris tujuan di kiri atas.');
     endGuide();
     return;
   }
-  const isFirstSectorTaken = app.G.sectors.some(({ own }, i) => own === 0 && Sim.isOpen(app.G, i));
-  if (s.go || isFirstSectorTaken) app.G.hold = 0;
-  if (s.time ? app.G.t - app.stepT > s.time : s.ok!()) {
-    app.step++;
-    app.stepT = app.G.t;
-    if (STEP[app.step]?.go) app.G.hold = 0;
-    tone([659, 880], 0.05);
-    showGuide();
-  }
+  if (app.step !== before) tone([659, 880], 0.05);
+  const { t, target } = instructionFor(LESSONS[app.step], now);
+  const shown = ui.getState().guide;
+  const isShown = `${shown?.t}` === `${t}` && isSameTarget(shown?.target, target);
+  if (!isShown) ui.setState({ guide: { t, target } });
 }
 function endGuide() {
   app.step = -1;
-  app.G.hold = 0;
+  wakeEnemy();
   ui.setState({ guide: null });
   hud();
 }
-function showGuide() {
-  const s = STEP[app.step];
-  ui.setState({ guide: s ? { t: s.t, skip: !!app.G.hold } : null });
-  if (s) hud();
+function skipGuide() {
+  if (hasGuideStarted()) endGuide();
 }
 // Closed by hand: the next tip waits a while
 function endTip() {
@@ -46,7 +57,7 @@ function tip(k: string, t: Txt) {
   if (app.tips.has(k) || app.step >= 0 || app.G.t < app.tipEnd) return;
   app.tips.add(k);
   app.tipEnd = app.G.t + 9;
-  ui.setState({ guide: { t, skip: false, tip: true } });
+  ui.setState({ guide: { t, tip: true } });
   tone([659], 0.05);
 }
 const SECONDS_BEFORE_CLOCK_MATTERS = 60;
@@ -161,4 +172,4 @@ function tipsRun() {
     );
 }
 
-export { endGuide, endTip, guide, showGuide, holdTip, tipsRun };
+export { endTip, guide, holdTip, skipGuide, tipsRun };
