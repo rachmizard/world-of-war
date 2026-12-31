@@ -174,7 +174,8 @@ test('a supply drop in the air survives a reload and lands', async ({ page }) =>
   await run(page, 2);
   const { G: after } = await snap(page);
   expect(after.drops).toEqual([]);
-  expect(after.crates).toMatchObject([{ sector: 1 }]);
+  const { id } = drops[0];
+  expect(after.crates.find((crate) => crate.id === id)).toMatchObject({ sector: 1 });
   expect(errors).toEqual([]);
 });
 
