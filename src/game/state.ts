@@ -11,6 +11,7 @@ import type {
 } from '../sim.ts';
 import { FIRST_BATTLE_MODE, fixedTeam, isBattleMode } from './operations.ts';
 import type { BattleMode, Team } from './operations.ts';
+import type { GuideTarget, Lesson } from './lessons.ts';
 
 const store = {
   get<V>(k: string): V | null {
@@ -145,7 +146,7 @@ interface HudView {
   sup: number;
   inc: number;
   cards: (Card | Queued | null)[];
-  buy: { k: Kind; why: string; pulse: boolean }[];
+  buy: { k: Kind; why: string }[];
   isShopOpen: boolean;
   isArmyFull: boolean;
   units: number;
@@ -191,7 +192,7 @@ interface Ui {
   lost: boolean;
   hud: HudView | null;
   msgs: Msg[];
-  guide: { t: Txt; skip: boolean; tip?: boolean } | null;
+  guide: { t: Txt; tip?: boolean; target?: GuideTarget } | null;
   end: End | null;
   savedAt: number | null;
   saveDropped: boolean;
@@ -265,7 +266,7 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   alert: Pos | null;
   ptr: [number, number] | null;
   step: number;
-  stepT: number;
+  learned: Set<Lesson>;
   tips: Set<string>;
   tipEnd: number;
   acc: number;
@@ -286,7 +287,7 @@ const app = {
   alert: null,
   ptr: null,
   step: -1,
-  stepT: 0,
+  learned: new Set(),
   tips: new Set(),
   tipEnd: 0, // guide
   acc: 0,

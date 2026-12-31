@@ -18,6 +18,7 @@ export interface Scene {
   cam: Cam;
   step?: number;
   tips?: string[];
+  learned?: string[];
   team?: Team;
 }
 export interface Snap {

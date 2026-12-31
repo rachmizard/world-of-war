@@ -50,7 +50,7 @@ import { riseAt } from './world.ts';
 import { centreOf, float, nameOfRefuge, say, vis } from './fx.ts';
 import { atHeight, covered, scr, vh, vw } from './camera.ts';
 import { commandMapView } from './commandMap.ts';
-import { STEP, mine } from './steps.ts';
+import { mine } from './steps.ts';
 import { distanceFromCamera, isBehindPanels, isFighting, status, wayOut } from './overlay.ts';
 import { ENDING_SECONDS, income, nextGoal, secondsToAfford } from './goal.ts';
 
@@ -248,14 +248,11 @@ const truckView = (): TruckView => {
   };
 };
 let chosenBefore = '';
-let wasGuideBuying = false;
-function followShop(isArmyFull: boolean, isGuideBuying: boolean) {
+function followShop(isArmyFull: boolean) {
   const chosen = [...app.sel].join();
-  if (isGuideBuying && !wasGuideBuying) app.isShopOpen = true;
-  else if (isArmyFull || chosen !== chosenBefore) app.isShopOpen = false;
+  if (isArmyFull || chosen !== chosenBefore) app.isShopOpen = false;
   if (chosen !== chosenBefore && !app.isCommandMapOpen) app.supplySector = -1;
   chosenBefore = chosen;
-  wasGuideBuying = isGuideBuying;
 }
 function hud() {
   if (!app.G || app.mode === 'menu') return;
@@ -279,15 +276,9 @@ function hud() {
     if (isEnding) warnOfEnding();
     else if (G.attacker !== null) app.tips.delete('ending');
   }
-  const buyable = KS.map((k) => {
-    const why = Sim.can(G, 0, k);
-    return { k, why, pulse: STEP[app.step]?.el === k && !why };
-  });
+  const buyable = KS.map((k) => ({ k, why: Sim.can(G, 0, k) }));
   const isArmyFull = Sim.count(G, 0) >= C.popMax;
-  followShop(
-    isArmyFull,
-    buyable.some(({ pulse }) => pulse),
-  );
+  followShop(isArmyFull);
   let n = 0;
   let left = 0;
   const wait = (): Queued | null => {

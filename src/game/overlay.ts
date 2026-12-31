@@ -33,13 +33,14 @@ import {
   mark,
   sectorName,
 } from './core.ts';
-import { app } from './state.ts';
+import { app, ui } from './state.ts';
 import type { Stat } from './state.ts';
 import { truckViews } from './truck.ts';
 import { isDamaged } from './garrison.ts';
 import { floats, view, vis } from './fx.ts';
 import { covered, dpr, g2, ov, scr, vh, vw } from './camera.ts';
-import { STEP } from './steps.ts';
+import type { FieldTarget } from './lessons.ts';
+import { isTappable } from './steps.ts';
 
 // --- helpers drawn over the 3D view ---
 const IC = {
@@ -609,6 +610,112 @@ function radiusOf(target: Target) {
   if (target.k === 'garrison') return GARRISON_RADIUS;
   return target.k === 'truck' || target.k === 'nest' ? C[target.k].radius : U[target.k].r;
 }
+const ARROW_HALF_LENGTH = 20;
+const ARROW_HALF_WIDTH = 15;
+const ARROW_BOB_PIXELS = 10;
+const ARROW_EDGE_PIXELS = 34;
+const LOWEST_TOP_ARROW = 190;
+const BESIDE_DOCK_PIXELS = 90;
+const DOWN = Math.PI / 2;
+const PLATE_AND_SQUAD_HALF_WIDTH = 40;
+const PLATE_AND_SQUAD_HALF_HEIGHT = 34;
+const BADGE_HALF_PIXELS = 26;
+interface Mark {
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfHeight: number;
+}
+interface Arrow {
+  x: number;
+  y: number;
+  angle: number;
+}
+function drawArrow({ x, y, angle }: Arrow) {
+  g2.save();
+  g2.translate(x, y);
+  g2.rotate(angle);
+  g2.fillStyle = '#ffcf3a';
+  g2.strokeStyle = '#241d00';
+  g2.lineWidth = 2;
+  g2.beginPath();
+  g2.moveTo(ARROW_HALF_LENGTH, 0);
+  g2.lineTo(0, -ARROW_HALF_WIDTH);
+  g2.lineTo(0, -6);
+  g2.lineTo(-17, -6);
+  g2.lineTo(-17, 6);
+  g2.lineTo(0, 6);
+  g2.lineTo(0, ARROW_HALF_WIDTH);
+  g2.closePath();
+  g2.fill();
+  g2.stroke();
+  g2.restore();
+}
+function markOf({ kind, id, x, z }: FieldTarget): Mark | null {
+  const plate = kind === 'truck' ? truckViews[0] : view.get(id);
+  if (kind === 'squad' || kind === 'truck')
+    return plate?.sx === undefined
+      ? null
+      : {
+          x: plate.sx,
+          y: plate.sy!,
+          halfWidth: PLATE_AND_SQUAD_HALF_WIDTH,
+          halfHeight: PLATE_AND_SQUAD_HALF_HEIGHT,
+        };
+  const badge = kind === 'strongpoint' ? markers[id] : supplyBadges.get(id);
+  const [left, top] = badge ?? scr(x, 0, z);
+  return { x: left, y: top, halfWidth: BADGE_HALF_PIXELS, halfHeight: BADGE_HALF_PIXELS };
+}
+function placeOf(target: FieldTarget): Pos {
+  if (target.kind === 'truck') return app.G.trucks[0];
+  return (target.kind === 'squad' && Sim.get(app.G, target.id)) || target;
+}
+const isArrowFree = ({ x, y }: Arrow) =>
+  x > ARROW_HALF_LENGTH &&
+  x < vw - ARROW_HALF_LENGTH &&
+  y > ARROW_HALF_LENGTH &&
+  y < vh - ARROW_HALF_LENGTH &&
+  ![...labelBlockers, ...onScreen(['msg'])].some((panel) =>
+    covers(panel, x, y, ARROW_HALF_LENGTH, ARROW_HALF_LENGTH),
+  );
+function arrowBeside({ x, y, halfWidth, halfHeight }: Mark, bob: number) {
+  const across = halfWidth + ARROW_HALF_LENGTH + bob;
+  const down = halfHeight + ARROW_HALF_LENGTH + bob;
+  const around: Arrow[] = [
+    { x, y: y - down, angle: DOWN },
+    { x: x - across, y, angle: 0 },
+    { x: x + across, y, angle: Math.PI },
+    { x, y: y + down, angle: -DOWN },
+  ];
+  return around.find(isArrowFree);
+}
+function arrowTowards({ x: placeX, z }: Pos): Arrow {
+  const [x, y] = scr(placeX, 0, z);
+  const at = {
+    x: clamp(x, ARROW_EDGE_PIXELS, vw - covered.right - ARROW_EDGE_PIXELS),
+    y: clamp(y, Math.min(LOWEST_TOP_ARROW, vh * 0.3), vh - covered.bottom - BESIDE_DOCK_PIXELS),
+  };
+  for (const panel of panels)
+    if (covers(panel, at.x, at.y, ARROW_HALF_LENGTH, ARROW_HALF_LENGTH)) {
+      if (WAY_OUT_OF[panel.id] === 'below') at.y = panel.box.bottom + ARROW_EDGE_PIXELS;
+      else if (WAY_OUT_OF[panel.id] === 'above') at.y = panel.box.top - ARROW_EDGE_PIXELS;
+    }
+  return { ...at, angle: Math.atan2(y - at.y, x - at.x) };
+}
+function drawGuideArrow(now: number) {
+  const target = ui.getState().guide?.target;
+  if (target?.on !== 'field') return;
+  const swing = calm.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 220);
+  const place = placeOf(target);
+  ring(place.x, place.z, 2.4 + swing * 1.3);
+  g2.strokeStyle = '#ffcf3a';
+  g2.lineWidth = 5;
+  g2.stroke();
+  const targetMark = isTappable(place) ? markOf(target) : null;
+  drawArrow(
+    (targetMark && arrowBeside(targetMark, swing * ARROW_BOB_PIXELS)) ?? arrowTowards(place),
+  );
+}
 function drawShieldsWhereCoverHelps(my: Unit[]) {
   if (my.every((u) => u.k === 'tank')) return;
   for (const s of field.slots) {
@@ -801,39 +908,7 @@ function overlay(now: number, dt: number) {
     g2.lineWidth = 1.5;
     g2.strokeRect(a, b, c - a, d - b);
   }
-  const gp = STEP[app.step]?.at?.();
-  if (gp) {
-    const k = calm.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 220);
-    ring(gp.x, gp.z, 2.4 + k * 1.3);
-    g2.strokeStyle = '#ffcf3a';
-    g2.lineWidth = 5;
-    g2.stroke();
-    const [x, y] = scr(gp.x, 0, gp.z);
-    const ey = clamp(y, Math.min(190, vh * 0.3), vh - covered.bottom - 90);
-    const rail = panels.find(({ id }) => id === 'rail')?.box;
-    const isBesideRail = rail && ey < rail.bottom + 34;
-    const ex = clamp(x, 34, (isBesideRail ? rail.left : vw) - 34);
-    const off = hyp(ex - x, ey - y) > 4;
-    const a = off ? Math.atan2(y - ey, x - ex) : Math.PI / 2;
-    g2.save();
-    g2.translate(ex, off ? ey : ey - 52 - k * 10);
-    g2.rotate(a);
-    g2.fillStyle = '#ffcf3a';
-    g2.strokeStyle = '#241d00';
-    g2.lineWidth = 2;
-    g2.beginPath();
-    g2.moveTo(20, 0);
-    g2.lineTo(0, -15);
-    g2.lineTo(0, -6);
-    g2.lineTo(-17, -6);
-    g2.lineTo(-17, 6);
-    g2.lineTo(0, 6);
-    g2.lineTo(0, 15);
-    g2.closePath();
-    g2.fill();
-    g2.stroke();
-    g2.restore();
-  }
+  drawGuideArrow(now);
 }
 
 export {

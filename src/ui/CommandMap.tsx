@@ -26,6 +26,7 @@ import {
   sentence,
 } from './hudKit.tsx';
 import { Icon } from './Icon.tsx';
+import { SkipGuide, useGuideSentence } from './SkipGuide.tsx';
 import { Terrain } from './menu/SectorMap.tsx';
 
 const { halfWidth, halfDepth, width: metresWide, depth: metresDeep } = field;
@@ -268,7 +269,9 @@ function SectorRow({ sector, index, isServed, isChosen }: SectorRowProps) {
       >
         <OwnerMark own={sector.own} number={index + 1} className="block size-7" />
         <span className="grid gap-[3px]">
-          <b className="text-[15px]/[1.05] font-bold desk:text-[17px]/none">{name}</b>
+          <b data-sector-name className="text-[15px]/[1.05] font-bold desk:text-[17px]/none">
+            {name}
+          </b>
           <span className="text-[13px]/none font-semibold text-pale tabular-nums desk:text-[14px]/none">
             {stateOf(sector)}
           </span>
@@ -322,13 +325,14 @@ function rallyKeyOf({ own, garrison }: SectorView, index: number, isAtHeadquarte
 }
 function Orders({ h }: { h: HudView }) {
   const touch = useStore(ui, (state) => state.touch);
+  const step = useGuideSentence();
   const { truck, supplySector: index } = h;
   const sector = h.sectors[index];
   if (!sector)
     return (
       <p id="map-hint" className="self-center px-2 text-center text-[15px]/[1.3] text-balance">
-        {touch ? 'Ketuk' : 'Klik'} sektor untuk mengirim truk, memanggil Droping, atau memasang
-        titik kumpul.
+        {step ??
+          `${touch ? 'Ketuk' : 'Klik'} sektor untuk mengirim truk, memanggil Droping, atau memasang titik kumpul.`}
       </p>
     );
   const isServed = truck.sector === index;
@@ -344,7 +348,7 @@ function Orders({ h }: { h: HudView }) {
           <b className="block truncate text-[16px]/[1.15] font-bold text-ink">
             {sectorName(index)}
           </b>
-          {describeSupply(sector, truck, isServed)}
+          {step ?? describeSupply(sector, truck, isServed)}
         </p>
       </div>
       <div className="flex h-[50px] gap-1">
@@ -389,6 +393,7 @@ function UnderFire({ h }: { h: HudView }) {
 
 function CommandMap({ h, map }: { h: HudView; map: CommandMapView }) {
   const sheet = useRef<HTMLDivElement>(null);
+  const isGuided = !!useGuideSentence();
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     sheet.current!.focus();
@@ -405,17 +410,25 @@ function CommandMap({ h, map }: { h: HudView; map: CommandMapView }) {
       className="absolute inset-0 z-10 grid touch-none grid-rows-[48px_minmax(0,1fr)_110px] gap-1.5 bg-paper p-1.5 text-print outline-none short:grid-cols-[minmax(0,1fr)_clamp(228px,36vw,300px)] short:grid-rows-[48px_minmax(0,1fr)_110px] short:gap-x-3 desk:grid-cols-[minmax(0,1fr)_360px] desk:gap-x-6 desk:p-4"
     >
       <header className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 pl-1 short:col-start-2 desk:col-start-2">
-        <h2
-          id="map-title"
-          className="min-w-0 flex-1 font-stencil text-[21px]/none font-normal max-[374px]:text-[18px]/none short:text-[18px]/none desk:text-[26px]/none"
-        >
-          Peta komando
-          {map.isSlowed && (
-            <span id="slowed" className="mt-1 block font-sans text-[13px]/none font-semibold">
-              Waktu melambat
-            </span>
+        <div className="min-w-0 flex-1">
+          <h2
+            id="map-title"
+            className="font-stencil text-[21px]/none font-normal max-[374px]:text-[18px]/none short:text-[18px]/none desk:text-[26px]/none"
+          >
+            Peta komando
+            {map.isSlowed && !isGuided && (
+              <span id="slowed" className="mt-1 block font-sans text-[13px]/none font-semibold">
+                Waktu melambat
+              </span>
+            )}
+          </h2>
+          {isGuided && (
+            <SkipGuide
+              id="map-skip"
+              className="relative mt-1 min-h-0 before:absolute before:-inset-x-1 before:-top-3 before:-bottom-2"
+            />
           )}
-        </h2>
+        </div>
         <span className={h.isEnding ? 'rounded-[2px] bg-bad px-2 py-1 text-white' : ''}>
           <Clock h={h} id="map-clock" />
         </span>

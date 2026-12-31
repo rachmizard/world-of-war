@@ -69,11 +69,6 @@
       "count": 14
     }
   },
-  "src/game/steps.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/game/tank.ts": {
     "local/no-comments": {
       "count": 11

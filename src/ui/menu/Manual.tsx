@@ -32,6 +32,7 @@ const KEYS = [
   [`1–${C.popMax}`, 'Regu atau grup'],
   [`Shift+1–${C.popMax}`, 'Simpan grup'],
   ['Spasi', 'Ke kabar terakhir'],
+  ['L', 'Lewati panduan'],
   ['WASD, tepi layar', 'Gerakkan kamera'],
 ];
 
