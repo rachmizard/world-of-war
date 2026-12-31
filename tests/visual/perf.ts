@@ -8,6 +8,7 @@ import {
   facingArmies,
   open,
   putCrate,
+  putDrop,
   putGarrison,
   putTruckOnTheRoad,
   siegeOfHeadquarters,
@@ -39,6 +40,13 @@ function eightSquadsWithGarrisons() {
   putGarrison(G, 3);
   return G;
 }
+function eightSquadsWithDrops() {
+  const G = eightSquadsWithSupply();
+  G.crates = [];
+  putDrop(G, 0, 2, 6.8);
+  putDrop(G, 1, 3, 6.8);
+  return G;
+}
 const SCENES = {
   quiet: state(QUIET_MATCH_SEED, QUIET_SECOND),
   firefight: state(FIREFIGHT_MATCH_SEED, FIREFIGHT_SECOND),
@@ -46,6 +54,7 @@ const SCENES = {
   eightSquadsPerSide: facingArmies(8),
   eightSquadsWithSupply: eightSquadsWithSupply(),
   eightSquadsWithGarrisons: eightSquadsWithGarrisons(),
+  eightSquadsWithDrops: eightSquadsWithDrops(),
   enemyHeadquarters: siegeOfHeadquarters(),
   ownHeadquarters: siegeOfHeadquarters(),
 };

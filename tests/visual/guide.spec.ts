@@ -53,6 +53,7 @@ const watchFieldArrow = (page: Page) =>
 const fieldArrow = (page: Page) =>
   page.evaluate(() => (window as unknown as { fieldArrow: Arrow | null }).fieldArrow);
 const PIXELS_FROM_ARROW_TO_MARK = 54;
+const ARROW_HALF_PIXELS = 15;
 const pointedAt = ({ x, y, angle }: Arrow) => ({
   x: x + Math.cos(angle) * PIXELS_FROM_ARROW_TO_MARK,
   y: y + Math.sin(angle) * PIXELS_FROM_ARROW_TO_MARK,
@@ -261,6 +262,52 @@ test.describe('phone', () => {
     await run(page, 4);
     await expect(page.locator('#command-map')).toHaveCount(0);
     expect(await words(page)).toBe('Tunggu truk menurunkan peti di sektor 2.');
+  });
+  for (const place of ['HUD', 'Peta komando'])
+    test(`Droping from the ${place} replaces the truck`, async ({ page }) => {
+      await resumeMatch(page, { learned: learnedBefore('truck') });
+      if (place === 'Peta komando') {
+        await page.locator('#map-open').tap();
+        await run(page, 4);
+      }
+      await pressRing(page, 'touch');
+      await run(page, 4);
+      expect(await overlaps(page, ['truck-send', 'drop-call'])).toEqual([]);
+      const [key, box] = await Promise.all([
+        page.locator('#truck-send').boundingBox(),
+        ring(page).boundingBox(),
+      ]);
+      expect(Math.abs(box!.x + box!.width / 2 - key!.x - key!.width / 2)).toBeLessThan(2);
+      await page.locator('#drop-call').tap();
+      await run(page, 4);
+      if (place === 'Peta komando') {
+        await expect(page.locator('#map-orders')).toContainText('Tutup peta ini untuk lanjut.');
+        await pressRing(page, 'touch');
+        await run(page, 4);
+      }
+      expect(await words(page)).toBe('Tunggu peti mendarat di sektor 2.');
+      if (PICTURES) await page.screenshot({ path: `${PICTURES}/drop.png` });
+      const arrow = (await fieldArrow(page))!;
+      const news = (await page.locator('#msg').boundingBox())!;
+      const isBelowNews = arrow.y - ARROW_HALF_PIXELS >= news.y + news.height;
+      const isRightOfNews = arrow.x - ARROW_HALF_PIXELS >= news.x + news.width;
+      expect(isBelowNews || isRightOfNews).toBe(true);
+      const { G } = await snap(page);
+      expect([G.drops.length, G.trucks[0].sector, G.hold]).toEqual([1, -1, 1]);
+      await runUndrawn(page, 11, FRAME);
+      await run(page, 4);
+      expect(await words(page)).toContain('membangun garnisun dari petinya');
+    });
+  test('the enemy sleeps on when the garrison comes before the first strongpoint', async ({
+    page,
+  }) => {
+    const G = Sim.newGame(5, 'easy', true);
+    putGarrison(G, 1);
+    await resumeMatch(page, { G });
+    await runUndrawn(page, 5, FRAME);
+    await run(page, 4);
+    expect((await snap(page)).G.hold).toBe(1);
+    expect(await words(page)).toBe('Ketuk regu infanterimu.');
   });
   test('the guide can be skipped on Peta komando', async ({ page }) => {
     await resumeMatch(page, { learned: learnedBefore('truck') });

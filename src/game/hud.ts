@@ -3,6 +3,7 @@ import type {
   BuildBlock,
   CaptureBlock,
   Crate,
+  DropBlock,
   Kind,
   Mover,
   Pos,
@@ -13,6 +14,7 @@ import type {
 } from '../sim.ts';
 import {
   C,
+  DROP_SHAPE,
   GARRISON_SHAPE,
   KS,
   LOCKED_GARRISON_SHAPE,
@@ -33,7 +35,15 @@ import {
 } from './core.ts';
 import { app, ui } from './state.ts';
 import { isDamaged } from './garrison.ts';
-import type { Danger, GarrisonView, MessageIcon, Queued, SectorView, TruckView } from './state.ts';
+import type {
+  Danger,
+  DropView,
+  GarrisonView,
+  MessageIcon,
+  Queued,
+  SectorView,
+  TruckView,
+} from './state.ts';
 import { UU } from './materials.ts';
 import { tone } from './audio.ts';
 import { riseAt } from './world.ts';
@@ -203,6 +213,10 @@ function garrisonView(sector: number): GarrisonView | null {
   const isRally = Sim.rallyPoint(app.G, 0) === garrison;
   return { isLocked, isRaided: razed > 0 && !isDefended, isRally };
 }
+function dropView(sector: number): DropView | null {
+  const drop = Sim.dropInto(app.G, sector);
+  return drop ? { side: drop.s, secondsLeft: Math.ceil(drop.landsIn) } : null;
+}
 const sectorViews = (): SectorView[] =>
   app.G.sectors.map(({ own, opensAt }, i) => ({
     own,
@@ -212,6 +226,9 @@ const sectorViews = (): SectorView[] =>
       !!Sim.crateIn(app.G, i) && !!Sim.workersAt(app.G, own, Sim.crateIn(app.G, i)!).length,
     garrison: garrisonView(i),
     buildBlock: Sim.buildBlock(app.G, 0, i)?.why ?? null,
+    isCrateForMe: Sim.crateIn(app.G, i)?.waitsFor === 0,
+    drop: dropView(i),
+    dropBlock: Sim.dropBlock(app.G, 0, i),
     isCrateContested: !!Sim.crateIn(app.G, i)?.con,
     touchesFront: Sim.touchesFront(app.G, i),
     isFrontLineNorth: i + 1 < app.G.sectors.length && app.G.sectors[i + 1].own !== own,
@@ -317,6 +334,7 @@ const BESIDE_THE_NAMES = { from: 0.5, to: 0.97 };
 const WHOLE_WIDTH = { from: 0, to: 1 };
 const detailOn = (width: number) => (width > ROOMY_MAP_PIXELS ? BESIDE_THE_NAMES : WHOLE_WIDTH);
 const TRUCK_PICTURE = new Path2D(TRUCK_SHAPE);
+const DROP_PICTURE = new Path2D(DROP_SHAPE);
 const GARRISON_PICTURE = new Path2D(GARRISON_SHAPE);
 const LOCKED_GARRISON_PICTURE = new Path2D(LOCKED_GARRISON_SHAPE);
 const ROADS = field.roads.map(({ from, bends }) => {
@@ -438,6 +456,8 @@ function drawMini(cv: HTMLCanvasElement) {
   };
   if (width > ROOMY_MAP_PIXELS) {
     for (const { x, z } of app.G.crates) drawCrate(x, z);
+    for (const { x, z, s } of app.G.drops)
+      drawPicture(m, DROP_PICTURE, X(x), Z(z), s ? '#ffb9a6' : '#fff');
     for (const { x, z, s, isLocked } of app.G.garrisons) {
       const picture = isLocked ? LOCKED_GARRISON_PICTURE : GARRISON_PICTURE;
       drawPicture(m, picture, X(x), Z(z), s ? '#ffb9a6' : '#fff');
@@ -513,10 +533,12 @@ function stepSector(northward: number) {
   if (app.supplySector < 0) openNearestSupply();
   else chooseSector(clamp(app.supplySector + northward, 0, field.sectors.length - 1));
 }
+const nearestSector = (isSuitable: (sector: number) => boolean): number | undefined =>
+  app.G.sectors
+    .flatMap((_, i) => (isSuitable(i) ? [i] : []))
+    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j))[0];
 function openNearestSupply() {
-  const [nearest] = app.G.sectors
-    .flatMap(({ own }, i) => (own === 0 ? [i] : []))
-    .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
+  const nearest = nearestSector((sector) => app.G.sectors[sector].own === 0);
   if (app.isCommandMapOpen) chooseSector(nearest ?? firstToTake());
   else if (nearest !== undefined) openSupply(nearest);
   else refuseUntilFirstSector();
@@ -524,6 +546,9 @@ function openNearestSupply() {
 function reportTruck() {
   const [{ st, sector, replacedIn }] = app.G.trucks;
   const name = sectorName(sector);
+  const drop = Sim.dropInto(app.G, sector);
+  if (drop)
+    return `${drop.s ? 'Peti musuh' : 'Peti Droping'} sedang jatuh di ${name}. Truk menunggu di markas.`;
   if (st === 'lost') return `Truk baru siap ${Math.ceil(replacedIn)} detik lagi, lalu ke ${name}.`;
   if (Sim.isSupplied(app.G, sector)) {
     const supply = Sim.garrisonIn(app.G, sector) ? 'garnisun' : 'peti';
@@ -532,7 +557,7 @@ function reportTruck() {
   if (st === 'back') return `Truk pulang dulu untuk memuat peti, lalu ke ${name}.`;
   return `Truk menuju ${name}.`;
 }
-const isSectorBlock = (block: BuildBlock | RallyBlock): block is TruckBlock =>
+const isSectorBlock = (block: BuildBlock | RallyBlock | DropBlock): block is TruckBlock =>
   block.why === 'notOurs' || block.why === 'fallen';
 function onlyInMySector(rule: string, block: TruckBlock) {
   const wayToOne =
@@ -557,12 +582,67 @@ function toggleTruck(sector: number) {
   if (app.G.trucks[0].sector === sector) recallTruck();
   else sendTruck(sector);
 }
+const minutesAndSeconds = (seconds: number) => {
+  const whole = Math.ceil(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+};
+function whyNotSupplied(sector: number) {
+  const name = sectorName(sector);
+  const { own } = app.G.sectors[sector];
+  const drop = Sim.dropInto(app.G, sector);
+  if (drop)
+    return drop.s
+      ? `Peti musuh sedang jatuh di ${name}. Tunggu mendarat.`
+      : `Droping sudah menuju ${name}. Tunggu mendarat.`;
+  if (own === 0)
+    return Sim.garrisonIn(app.G, sector)
+      ? `${name} sudah punya garnisun, jadi tidak butuh peti.`
+      : `${name} sudah punya peti. Bangun garnisun dengan infanteri.`;
+  const supply = Sim.garrisonIn(app.G, sector) ? 'garnisun musuh' : 'peti';
+  return `Sudah ada ${supply} di ${name}. Rebut sektornya dulu.`;
+}
+function whyNotDrop(block: DropBlock, sector: number) {
+  if (isSectorBlock(block))
+    return onlyInMySector(
+      `Droping hanya ke sektormu${block.why === 'fallen' ? '' : ' atau garis depan'}.`,
+      block,
+    );
+  if (block.why === 'alreadySupplied') return whyNotSupplied(sector);
+  const canSendTruck = app.G.sectors[sector].own === 0 && app.G.trucks[0].st !== 'lost';
+  const instead = canSendTruck ? ' Pakai truk dulu.' : '';
+  if (block.why === 'coolingDown')
+    return `Droping siap ${minutesAndSeconds(block.secondsLeft)} lagi.${instead}`;
+  const seconds = secondsToAfford(app.G, C.drop.cost);
+  return `Kurang ${Math.ceil(block.missing)} pasokan untuk Droping. Tunggu ${seconds} detik.${instead}`;
+}
+function callDrop(sector: number) {
+  const block = Sim.dropBlock(app.G, 0, sector);
+  if (block) {
+    say(whyNotDrop(block, sector), undefined, false, 'drop');
+    tone([262], 0.04);
+    return;
+  }
+  Sim.callDrop(app.G, 0, sector);
+  finishSupplyOrder();
+}
+const isInDropRange = (sector: number) => {
+  const block = Sim.dropBlock(app.G, 0, sector);
+  return !block || !isSectorBlock(block);
+};
+function openNearestDrop() {
+  const nearest = nearestSector(isInDropRange);
+  if (nearest === undefined) return;
+  if (app.isCommandMapOpen) chooseSector(nearest);
+  else openSupply(nearest);
+}
 function whyNotBuild(block: BuildBlock, sector: number) {
   const name = sectorName(sector);
   if (isSectorBlock(block))
     return onlyInMySector('Garnisun hanya bisa dibangun di sektormu.', block);
   if (block.why === 'alreadyBuilt')
     return `${name} sudah punya garnisun. Satu sektor hanya bisa punya satu.`;
+  const drop = Sim.dropInto(app.G, sector);
+  if (drop) return `Peti untuk ${name} mendarat ${Math.ceil(drop.landsIn)} detik lagi.`;
   const [truck] = app.G.trucks;
   return truck.sector === sector && truck.st === 'out'
     ? `Peti untuk ${name} masih di jalan. Tunggu truk tiba.`
@@ -966,6 +1046,7 @@ export {
   buildGarrison,
   buildNearestGarrison,
   buy,
+  callDrop,
   cancel,
   chooseSector,
   closeCommandMap,
@@ -976,7 +1057,9 @@ export {
   lastAlert,
   lookAtMap,
   lookAtSector,
+  minutesAndSeconds,
   openCommandMap,
+  openNearestDrop,
   openNearestSupply,
   order,
   pick,

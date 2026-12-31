@@ -49,6 +49,10 @@ const withoutSupplies = (match: Match) => {
   for (const side of match.sd) side.sup = 0;
   return match;
 };
+const withoutDrops = (match: Match) => {
+  for (const side of match.sd) side.dropReadyAt = Infinity;
+  return match;
+};
 
 for (const side of SIDES) {
   const foe = 1 - side;
@@ -63,17 +67,18 @@ for (const side of SIDES) {
     assert.equal(Sim.arrivalPoint(match, side)?.sector, front);
   });
 
-  test(`the bot as ${name(side)} gets no crate and no garrison without its truck`, () => {
+  test(`the bot as ${name(side)} gets no crate and no garrison without its truck and drops`, () => {
     const match = quietMatch();
     for (const x of [-4, 0, 4]) Sim.spawn(match, side, 'inf', x);
     Object.assign(match.trucks[side], { st: 'lost', hp: 0, replacedIn: 1000 });
+    withoutDrops(match);
     const events = think(match, side, 120);
     assert.deepEqual(about(events, 'crate', 'built'), []);
   });
 
   test(`the loss of its truck delays the next garrison of the bot as ${name(side)}`, () => {
     const secondsToBuild = (isAmbushed: boolean) => {
-      const match = quietMatch();
+      const match = withoutDrops(quietMatch());
       for (const x of [-4, 0, 4]) Sim.spawn(match, side, 'inf', x);
       think(match, side, 4);
       assert.equal(match.trucks[side].st, 'out');

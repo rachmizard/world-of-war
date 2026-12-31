@@ -26,6 +26,7 @@ const KEYS = [
   ['M', 'Peta komando'],
   ['T', 'Pilih sektor, kirim truk'],
   ['Y', 'Tarik truk'],
+  ['P', 'Pilih sektor, panggil Droping'],
   ['V', 'Bangun garnisun'],
   ['K', 'Pasang titik kumpul'],
   [`1–${C.popMax}`, 'Regu atau grup'],
@@ -43,9 +44,10 @@ function Manual() {
       <p className="text-[17px]/[1.35] font-semibold">{GOAL[battleMode]}</p>
       <p className="mt-1.5">
         Hanya sektor di garis depan yang bisa direbut. Kuasai semua titiknya supaya sektor itu
-        jatuh. Truk mengantar peti ke sektormu, lalu infanteri membangun garnisun darinya. Jadikan
-        garnisun itu titik kumpul supaya regu baru tiba di sana. Regu yang mundur pulih di garnisun
-        terbuka atau markas yang terdekat.
+        jatuh. Truk mengantar peti ke sektormu, lalu infanteri membangun garnisun darinya. Kalau
+        jalannya terputus, panggil Droping: peti jatuh dari pesawat, juga ke sektor garis depan.
+        Jadikan garnisun itu titik kumpul supaya regu baru tiba di sana. Regu yang mundur pulih di
+        garnisun terbuka atau markas yang terdekat.
       </p>
       <div className="my-3 grid gap-2 short:my-2 short:gap-1">
         {UNITS.map(([kind, text]) => (

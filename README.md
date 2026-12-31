@@ -28,7 +28,8 @@ Internet hanya dipakai untuk memuat font.
 | Granat | Tombol **Granat**, lalu ketuk sasaran | `G`, lalu klik |
 | Mundur | Tombol **Mundur** | `R` |
 | Kirim atau alihkan truk | Ketuk sektormu di peta, lalu **Truk** | Klik sektornya, lalu **Truk**. Atau `T` untuk sektormu yang terdekat, lalu `T` lagi |
-| Tarik truk | Ketuk satu sektor di peta, lalu **Tarik** | `Y` |
+| Tarik truk | Ketuk sektor tujuannya di peta, lalu **Truk** lagi | Klik sektor tujuannya, lalu **Truk** lagi. Atau `Y` |
+| Panggil Droping | Ketuk satu sektor di peta, lalu **Droping** | Klik sektornya, lalu **Droping**. Atau `P` untuk sektor yang terdekat, lalu `P` lagi |
 | Bangun garnisun | Pilih infanteri, lalu ketuk petinya. Atau ketuk sektornya di peta, lalu **Bangun** | Pilih infanteri, lalu klik kanan petinya. Atau `V` untuk infanteri terdekat |
 | Pasang titik kumpul | Tanpa regu terpilih, ketuk garnisun atau markasmu. Atau ketuk sektornya di peta, lalu **Titik kumpul** | Klik garnisun atau markasmu. Atau `K` untuk yang terdekat |
 | Buka Peta komando | Ketuk jam di atas peta | Klik jamnya, atau `M` |
@@ -51,9 +52,9 @@ Baris tujuan di kiri atas selalu menyebut langkah berikutnya, dan peta di kanan 
 
 Panduan hanya ada di Wilayah. Satu panah dan satu kalimat pendek menunjukkan langkah berikutnya: pilih regu, rebut titik, kirim truk, bangun garnisun, lalu pasang titik kumpul.
 
-- Selama panduan, regu dan truk musuh diam di markas dan waktu berhenti. Musuh mulai bergerak begitu garnisun pertamamu berdiri.
+- Selama panduan, regu dan truk musuh diam di markas dan waktu berhenti. Musuh mulai bergerak setelah garnisun pertamamu berdiri dan kamu sudah merebut satu titik.
 - Musuh juga bergerak kalau panduan dilewati, atau kalau kamu lebih dulu merebut titik di sektor musuh.
-- Urutannya bebas. Langkah yang sudah kamu kerjakan tidak ditanyakan lagi.
+- Urutannya bebas. Langkah yang sudah kamu kerjakan tidak ditanyakan lagi. Droping ke sektormu juga dihitung sebagai pengganti truk.
 - Match yang disimpan di tengah panduan berlanjut di langkah yang sama.
 
 ### Wilayah
@@ -78,7 +79,7 @@ Mendarat di tepi air, lalu rebut kelima sektor sebelum waktu habis.
 - Musuh memegang kelima sektor. Regunya sudah berlindung di Pantai saat kamu mendarat.
 - Waktu mulai dari 8 menit. Tiap sektor yang jatuh menambah 4 menit, paling lama 24 menit.
 - Sektor yang jatuh tetap milikmu sampai akhir. Titik di sektor yang masih diperebutkan bisa berpindah tangan bolak-balik.
-- Truk baru bisa berangkat setelah Pantai jatuh, karena truk hanya melayani sektormu.
+- Truk baru bisa berangkat setelah Pantai jatuh, karena truk hanya melayani sektormu. Droping bisa dipanggil ke Pantai sejak awal, tapi petinya baru milikmu setelah Pantai jatuh.
 - Musuh bertahan sektor demi sektor. Saat satu sektor jatuh, regunya mundur ke sektor berikutnya, dan truknya memasok garis depan yang baru.
 - Dua senapan mesin menjaga markas musuh di sektor terakhir. Markasmu di pantai tidak punya penjaga.
 - Tidak ada seri. Kalau waktu habis, musuh menang.
@@ -88,7 +89,7 @@ Mendarat di tepi air, lalu rebut kelima sektor sebelum waktu habis.
 Pertempuran yang sama dari sisi Jerman. Tahan satu sektor sampai waktu habis.
 
 - Kamu memegang kelima sektor. Markasmu di bawah layar, dan musuh mendarat dari laut di atas. Dua regu infanterimu sudah berlindung di Pantai.
-- Kamu punya 60 detik untuk bersiap. Regu, truk, dan pembangunan sudah berjalan, tapi musuh belum ada dan waktu belum dihitung.
+- Kamu punya 60 detik untuk bersiap. Regu, truk, Droping, dan pembangunan sudah berjalan, tapi musuh belum ada dan waktu belum dihitung.
 - Setelah itu musuh mendarat dengan dua infanteri dan satu tank, lalu waktu berjalan dari 8 menit. Tiap sektor yang jatuh memberi musuh 4 menit lagi, paling lama 24 menit.
 - Sektor yang jatuh tidak bisa direbut lagi, tapi pertempuran belum kalah. Mundur ke sektor berikutnya. Musuh baru bisa menyerangnya 45 detik kemudian.
 - Baris tujuan memberi tahu kapan harus menahan sektor dan kapan harus mundur.
@@ -121,13 +122,14 @@ Pilih tim di layar **Persiapan** untuk Wilayah. Di Serang dan Pertahanan, timnya
 - **Tank:** pelat belakangnya paling tipis. Tank tidak bisa merebut titik.
 - **Mundur:** regu lari ke tempat terdekat di antara markas dan garnisunmu yang terbuka, lalu pulih di sana. Kalau garnisun tujuannya terkunci atau hancur di tengah jalan, regu memilih lagi.
 - **Truk pasokan:** truk mengantar satu peti ke satu sektormu, lalu pulang. Selama petinya masih ada, truk menunggu di markas. Truk bukan regu, jadi tidak memakan tempat. Kalau hancur, penggantinya siap 45 detik kemudian. Kalau sektor tujuannya jatuh di tengah jalan, truk berbalik.
+- **Droping udara:** pesawat menjatuhkan satu peti berparasut, dan petinya mendarat 10 detik kemudian. Biayanya 80 pasokan, dan panggilan berikutnya siap 120 detik kemudian. Droping bisa menuju sektormu, atau sektor garis depan yang bisa kamu rebut. Sektor yang sudah punya peti atau garnisun ditolak. Kedua pihak melihat parasutnya, dan petinya milik pemegang sektor saat mendarat. Regumu tidak menjarah peti Droping yang masih menunggu sektornya jatuh ke tanganmu.
 - **Senapan mesin markas:** dua sarang menjaga tiap markas dan menembaki regu yang mendekat. Tandanya menunjukkan HP. Peluru hampir tidak mempan, jadi pakai tank atau granat. Infanteri yang disuruh menyerang sarang mendekat dan melempar granat sendiri. Sarang yang hancur tidak kembali.
 - **Peti:** peti ikut pemilik sektornya. Infanteri yang berdiri di samping peti musuh menjarahnya dalam 6 detik dan mendapat 60 pasokan. Kalau kedua pihak ada di sana, tidak ada yang bisa menjarah atau membangun.
 - **Garnisun:** infanteri yang berdiri di samping peti di sektormu membangun garnisun dalam 10 detik. Pekerjaan berhenti kalau mereka pergi, lalu lanjut saat ada yang kembali. Satu sektor hanya bisa punya satu garnisun, dan selama garnisunnya berdiri, truk menunggu di markas.
 - **Garnisun terkunci dan hancur:** garnisun terkunci selama ada musuh dalam jarak 15 meter. Garnisun hancur kalau infanteri musuh sendirian di sana selama 8 detik, kalau ditembak tank, atau kalau sektornya jatuh.
 - **Titik kumpul:** tiap pihak punya satu, dan awalnya markas. Bendera di peta dan di medan menunjukkan tempat regu baru tiba. Kalau garnisun pilihanmu terkunci, regu tiba di markas sampai garnisun itu terbuka lagi. Kalau garnisunnya hancur, titik kumpul kembali ke markas. Regu yang sudah dipesan tetap datang dan tidak dibayar lagi.
-- **Peta komando:** peta kertas selayar penuh dengan garis depan, regumu, musuh yang terlihat, garnisun, truk, dan peti. Ketuk satu sektor untuk mengirim truk atau memasang titik kumpul di sana. Ketuk **Truk** lagi untuk menariknya. Pertempuran jalan terus di belakangnya, dan regu yang diserang tetap memberi tanda. Di Mudah, waktu melambat selama peta terbuka.
-- **Musuh juga memasok:** musuh mengirim truk, membangun garnisun, dan mendatangkan regu di sana dengan aturan yang sama. Hancurkan truknya untuk menunda garnisun berikutnya. Musuh juga memburu truk, peti, dan garnisunmu: jarang di Mudah, sering di Sulit.
+- **Peta komando:** peta kertas selayar penuh dengan garis depan, regumu, musuh yang terlihat, garnisun, truk, dan peti. Ketuk satu sektor untuk mengirim truk, memanggil Droping, atau memasang titik kumpul di sana. Ketuk **Truk** lagi untuk menariknya. Pertempuran jalan terus di belakangnya, dan regu yang diserang tetap memberi tanda. Di Mudah, waktu melambat selama peta terbuka.
+- **Musuh juga memasok:** musuh mengirim truk, memanggil Droping saat jalan truknya terputus, membangun garnisun, dan mendatangkan regu di sana dengan aturan yang sama. Hancurkan truknya untuk menunda garnisun berikutnya. Musuh juga memburu truk, peti, dan garnisunmu: jarang di Mudah, sering di Sulit.
 
 ## Kembangkan
 
@@ -169,6 +171,8 @@ Butuh [Bun](https://bun.sh) 1.3 atau lebih baru. Jalankan `bun install` sekali.
 | `src/game/tank.ts` | Gerak tank: suspensi, track, roda, hentakan meriam, bangkai |
 | `src/game/supplyModels.ts` | Model truk dan peti untuk tiap tim |
 | `src/game/garrison.ts` | Garnisun, benderanya, dan puingnya |
+| `src/game/dropModels.ts` | Model parasut dan pesawat |
+| `src/game/drop.ts` | Terbangnya pesawat dan jatuhnya peti berparasut |
 | `src/game/truck.ts` | Gerak truk, roda, peti, dan bangkainya |
 | `src/game/nestModels.ts` | Model sarang senapan mesin untuk tiap tim, utuh dan hancur |
 | `src/game/nest.ts` | Sarang di medan dan awaknya |
@@ -205,7 +209,7 @@ Game terbit di Cloudflare Workers sebagai berkas statis, di <https://world-of-wa
 - `bun run duel` menguji unit lawan unit, misalnya infanteri lawan senapan mesin.
 - `bun run balance` menjalankan match bot lawan AI di tiap tingkat kesulitan. Hasilnya: menang, seri, lama match, dan seberapa sering garis depan bergeser.
   Ketiga mode diuji: baris *offensive* menyerang sebagai pemain, dan baris *defence* bertahan sebagai pemain.
-  Hasilnya juga memuat garnisun yang dibangun dan hancur, serta truk yang hilang, untuk kedua pihak. Bot di kedua pihak mengirim truk, membangun garnisun, dan memasang titik kumpul sendiri. Baris *only I supply*, *only it supplies*, dan *no supply* mengambil truk satu atau kedua pihak sepanjang match.
+  Hasilnya juga memuat garnisun yang dibangun dan hancur, serta truk yang hilang, untuk kedua pihak. Bot di kedua pihak mengirim truk, membangun garnisun, dan memasang titik kumpul sendiri. Baris *only I supply*, *only it supplies*, dan *no supply* mengambil truk dan Droping satu atau kedua pihak sepanjang match. Baris *only I drop* hanya mengambil Droping musuh, dan *my drops, its truck* mengadu Droping saja dengan truk saja. Kolom *crates by truck* dan *by air* menghitung peti dari truk dan dari udara.
 
 ## Uji visual
 

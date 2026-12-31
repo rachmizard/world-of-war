@@ -231,7 +231,8 @@ test('several squads sent to one crate all stand beside it', () => {
 test('one sector never gets a second garrison', () => {
   const { match, sector } = withGarrison(PLAYER);
   const { x, z } = depot(PLAYER, sector);
-  match.crates.push({ id: match.ids++, sector, x: x + 3, z, looted: 0, built: 0, con: false });
+  const spare = { waitsFor: -1, sector, x: x + 3, z, looted: 0, built: 0, con: false };
+  match.crates.push({ id: match.ids++, ...spare });
   place(match, PLAYER, 'inf', { x, z });
   pass(match, 15);
   assert.equal(match.garrisons.length, 1);

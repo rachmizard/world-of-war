@@ -27,6 +27,8 @@ Vite menyalin semua `.mp3` di folder ini ke `dist/`, di sebelah `index.html`. Ga
 | `music-1` | Musik match | [War Theme](https://opengameart.org/content/war-theme) versi 2, Spring Spring | 0 sampai 144 |
 | `music-2` | Musik match | [Battle Theme](https://opengameart.org/content/battle-theme-0), Wolfgang_ | 0 sampai 115 |
 
+Droping tidak memakai rekaman. Dengung pesawat (`fly()`), parasut yang terbuka, dan peti yang mendarat (`SYN`) dibuat langsung oleh `audio.ts`, jadi ketiganya juga berbunyi dari `file://`.
+
 Rekaman Freesound diambil dari pratinjau MP3 128 kbps, bukan berkas aslinya, karena berkas asli butuh akun.
 
 ## Mengganti atau menambah suara

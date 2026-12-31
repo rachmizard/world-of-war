@@ -158,6 +158,13 @@ function tipsRun() {
       'Musuh di dekat infanterimu sedang berlindung. Pilih infanteri, tekan Granat, lalu klik musuhnya.',
       'Musuh di dekat infanterimu sedang berlindung. Pilih infanteri, tekan Granat, lalu ketuk musuhnya.',
     ]);
+  if (app.G.trucks[0].st === 'lost' && app.G.sd[0].sup >= C.drop.cost) {
+    const arrival = `Peti jatuh dari pesawat dalam ${C.drop.fallSeconds} detik.`;
+    tip('drop', [
+      `Trukmu hancur. Klik sektor di peta, lalu Droping. ${arrival}`,
+      `Trukmu hancur. Ketuk sektor di peta, lalu Droping. ${arrival}`,
+    ]);
+  }
   if (app.touch && a.length > 2)
     tip('hold', 'Tahan kartu regu untuk memilih beberapa regu sekaligus.');
   if (foe.length && a.length > 2)

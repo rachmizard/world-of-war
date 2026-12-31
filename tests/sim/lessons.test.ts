@@ -195,9 +195,44 @@ test('lessons done early are skipped, whatever the order', () => {
   Sim.setRally(G, PLAYER, 0);
   learner.notice();
   assert.deepEqual([...learner.learned].sort(), ['garrison', 'rally', 'truck']);
+  assert.equal(G.hold, 1);
   learner.follow(() => learner.learned.has('capture'));
   assert.ok(learner.said.every((words) => !/truk|Bangun|kumpul/i.test(words)));
   assert.equal(learner.lesson(), undefined);
+  assert.equal(G.hold, 0);
+});
+test('a drop into my own sector replaces the truck', () => {
+  const learner = new Learner();
+  const { G } = learner;
+  learner.follow(() => learner.lesson() === 'truck');
+  assert.ok(Sim.callDrop(G, PLAYER, 0));
+  learner.notice();
+  assert.equal(learner.lesson(), 'garrison');
+  assert.equal(learner.words(), 'Tunggu peti mendarat di sektor 1.');
+  assert.equal(learner.instruction().target.kind, 'drop');
+  learner.follow();
+  assert.equal(G.trucks[PLAYER].sector, -1);
+  assert.equal(Sim.rallyPoint(G, PLAYER)?.sector, 0);
+});
+test('a drop into a sector that is not mine yet does not replace the truck', () => {
+  const learner = new Learner();
+  const { G } = learner;
+  learner.follow(() => learner.lesson() === 'truck');
+  assert.ok(Sim.callDrop(G, PLAYER, BLUFF));
+  learner.notice();
+  assert.equal(learner.lesson(), 'truck');
+  learner.follow();
+  assert.equal(Sim.rallyPoint(G, PLAYER)?.sector, 1);
+});
+test('the enemy calls no drop while it waits, even with its truck lost', () => {
+  const learner = new Learner();
+  const { G } = learner;
+  G.sd[ENEMY].sup = CFG.drop.cost * 5;
+  Object.assign(G.trucks[ENEMY], { st: 'lost', path: [], replacedIn: CFG.truck.replaceSeconds });
+  learner.pass(60);
+  assert.equal(G.hold, 1);
+  assert.equal(G.drops.length + G.crates.length, 0);
+  assert.equal(G.sd[ENEMY].sup, CFG.drop.cost * 5);
 });
 test('a lesson stays learned when its result is lost again', () => {
   const learner = new Learner();
@@ -237,6 +272,24 @@ const TROUBLES: Record<string, { during: Lesson; happen: (learner: Learner) => v
     happen: ({ G }) => {
       loseAll(G, 'inf');
       place(G, PLAYER, 'mg', headquarters[0]);
+    },
+  },
+  'a drop costs the supplies for new infantry': {
+    during: 'garrison',
+    happen: ({ G }) => {
+      G.sd[PLAYER].sup = CFG.drop.cost;
+      Sim.recallTruck(G, PLAYER);
+      assert.ok(Sim.callDrop(G, PLAYER, 0));
+      loseAll(G, 'inf');
+    },
+  },
+  'an enemy drop falls into the only sector left': {
+    during: 'garrison',
+    happen: ({ G }) => {
+      Sim.recallTruck(G, PLAYER);
+      own(G, ENEMY, 1);
+      const { x, z } = Sim.field(G.map).sectors[0].depots[ENEMY];
+      G.drops = [{ id: G.ids++, s: ENEMY, sector: 0, x, z, landsIn: CFG.drop.fallSeconds }];
     },
   },
   'the truck is recalled': {
@@ -382,7 +435,7 @@ test('the first strongpoint is on the bluff', () => {
 test('on the map, a crate to build leads straight out of it', () => {
   const G = Sim.newGame(5, 'easy', true);
   const { x, z } = Sim.field(G.map).sectors[1].depots[PLAYER];
-  G.crates = [{ id: G.ids++, sector: 1, x, z, looted: 0, built: 0, con: false }];
+  G.crates = [{ id: G.ids++, sector: 1, x, z, looted: 0, built: 0, con: false, waitsFor: -1 }];
   const { target } = instructionFor('garrison', {
     G,
     selected: new Set(),

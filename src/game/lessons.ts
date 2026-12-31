@@ -15,7 +15,7 @@ interface Situation {
 }
 type FieldTarget = Pos & {
   on: 'field';
-  kind: 'squad' | 'strongpoint' | 'crate' | 'garrison' | 'truck' | 'headquarters';
+  kind: 'squad' | 'strongpoint' | 'crate' | 'drop' | 'garrison' | 'truck' | 'headquarters';
   id: number;
 };
 type HudTarget =
@@ -45,6 +45,7 @@ const isInfantry = ({ k }: Pick<Unit, 'k'>) => k === 'inf';
 const isReady = ({ st }: Unit) => st !== 'retreat';
 const mySquads = (G: Match) => G.units.filter(({ s }) => s === MINE);
 const myCrates = (G: Match) => G.crates.filter(({ sector }) => G.sectors[sector].own === MINE);
+const dropsForMe = (G: Match) => G.drops.filter(({ sector }) => G.sectors[sector].own === MINE);
 const myGarrisons = (G: Match) => G.garrisons.filter(({ s }) => s === MINE);
 const destinationOf = ({ am, path, x, z }: Unit): Pos => {
   const [endX, endZ] = am ?? path.at(-1) ?? [x, z];
@@ -207,6 +208,9 @@ function buildGarrison(situation: Situation): Instruction {
   const [truck] = G.trucks;
   const isTruckServing =
     truck.sector >= 0 && G.sectors[truck.sector].own === MINE && !Sim.isSupplied(G, truck.sector);
+  const [drop] = dropsForMe(G);
+  if (!crates.length && drop)
+    return wait(`Tunggu peti mendarat di sektor ${drop.sector + 1}.`, field('drop', drop.id, drop));
   if (!crates.length) return isTruckServing ? waitForCrate(situation) : sendTruck(situation);
   const byUse = (crate: Crate) =>
     +isWorkingOn(G, crate) * 4 + +(crate.sector === supplySector) * 2 + +!crate.con;
@@ -242,7 +246,10 @@ const IS_DONE: Record<Lesson, (situation: Situation) => boolean> = {
     G.sd[MINE].cap > 0 || mySquads(G).some((u) => isOnFoot(u) && selected.has(u.id)),
   capture: ({ G }) => G.sd[MINE].cap > 0,
   truck: ({ G }) =>
-    G.trucks[MINE].sector >= 0 || myCrates(G).length > 0 || myGarrisons(G).length > 0,
+    G.trucks[MINE].sector >= 0 ||
+    dropsForMe(G).some(({ s }) => s === MINE) ||
+    myCrates(G).length > 0 ||
+    myGarrisons(G).length > 0,
   garrison: ({ G }) => myGarrisons(G).length > 0,
   rally: ({ G }) => !!Sim.rallyPoint(G, MINE),
 };
@@ -274,7 +281,9 @@ const hasTakenFromEnemy = (G: Match) =>
     ({ sector }, i) => G.sectors[sector].own === 1 && G.pt[i].own === MINE,
   );
 const isEnemyWaitOver = (G: Match, learned: Set<Lesson>) =>
-  learned.has('garrison') || hasTakenFromEnemy(G) || isOutOfInfantryForGood(G);
+  (learned.has('garrison') && learned.has('capture')) ||
+  hasTakenFromEnemy(G) ||
+  isOutOfInfantryForGood(G);
 
 export { LESSONS, instructionFor, isEnemyWaitOver, lessonsDone, nextLesson };
 export type { FieldTarget, GuideTarget, HudTarget, Instruction, Lesson, Situation };
