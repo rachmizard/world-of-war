@@ -23,6 +23,7 @@ const KEYS = [
   ['Z X C', 'Ke titik garis depan'],
   ['Q', 'Pilih semua'],
   ['B', 'Beli regu'],
+  ['M', 'Peta komando'],
   ['T', 'Pilih sektor, kirim truk'],
   ['Y', 'Tarik truk'],
   ['V', 'Bangun garnisun'],
@@ -58,7 +59,8 @@ function Manual() {
             Ketuk regu, lalu ketuk tempat yang dituju atau musuh yang mau diserang. Tekan Serbu dulu
             supaya regumu melawan musuh yang ditemui di jalan. Tahan kartu regu untuk memilih
             beberapa regu. Ketuk Beli di kartu kosong untuk menambah regu. Geser layar atau ketuk
-            sektor di peta untuk memindahkan kamera dan mengirim truk. Cubit untuk zoom.
+            sektor di peta untuk memindahkan kamera dan mengirim truk. Ketuk jam untuk membuka Peta
+            komando. Cubit untuk zoom.
           </p>
         ) : (
           <dl

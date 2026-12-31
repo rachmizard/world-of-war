@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { FREE, MARK, SD, U, field, mark, sectorName } from '../game/core.ts';
+import { U, field, sectorName } from '../game/core.ts';
 import { ui } from '../game/state.ts';
 import type {
   Card,
   Danger,
-  GarrisonView,
   HudView,
   Queued,
   SectorView,
@@ -35,50 +34,40 @@ import {
   retreat,
   sendTruck,
   stop,
+  openCommandMap,
   toggleRally,
   toggleShop,
 } from '../game/hud.ts';
 import { endGuide, endTip } from '../game/tutorial.ts';
 import { mute, pause } from '../game/menu.ts';
 import { Cap } from './Cap.tsx';
+import { CommandMap } from './CommandMap.tsx';
+import {
+  Clock,
+  pct,
+  percent,
+  PRESS,
+  OFF,
+  PAPER,
+  holderOf,
+  OwnerMark,
+  RallyFlag,
+  SupplyMarks,
+  sentence,
+  News,
+  nameOfHurt,
+  describeHurt,
+  describeSector,
+  describeSupply,
+  noteOnRallying,
+  noteOnSending,
+  SupplyKey,
+} from './hudKit.tsx';
 import { Icon } from './Icon.tsx';
 import type { Glyph } from './Icon.tsx';
 
-const pct = (v: number) => `${v * 100}%`;
-const percent = (v: number) => `${Math.floor(v * 100)}%`;
 const num = (v: number) => v.toFixed(1).replace('.', ',');
 const word = (t: Txt, touch: boolean) => (typeof t === 'string' ? t : t[+touch]);
-const PRESS = 'rounded-[3px] border-edge bg-metal hover:brightness-115 active:translate-y-px';
-const OFF =
-  ' aria-disabled:border-[#48523a] aria-disabled:bg-[#282f20] aria-disabled:text-[#aeb598] aria-disabled:hover:brightness-100';
-const PAPER = 'rounded-[2px] bg-paper text-print shadow-[0_2px_6px_#0007]';
-
-const holderOf = (own: number) => {
-  if (own < 0) return 'belum dikuasai';
-  return own ? 'milik musuh' : 'milikmu';
-};
-interface OwnerMarkProps {
-  own: number;
-  className: string;
-  number?: number;
-}
-function OwnerMark({ own, className, number }: OwnerMarkProps) {
-  return (
-    <svg viewBox="-1 -1 34 34" className={className} aria-hidden="true">
-      <path
-        d={MARK[mark(own)]}
-        fill={own < 0 ? FREE : SD[own]}
-        stroke="var(--color-white)"
-        strokeWidth="2"
-      />
-      {number && (
-        <text x="16" y="22.5" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">
-          {number}
-        </text>
-      )}
-    </svg>
-  );
-}
 function Capture({ own, by, p }: StrongpointView) {
   const isChanging = by >= 0 && p > 0;
   return (
@@ -95,67 +84,6 @@ function Capture({ own, by, p }: StrongpointView) {
     </span>
   );
 }
-function describeSector(sector: SectorView, name: string, isServed: boolean) {
-  const { own, touchesFront, opensIn, strongpoints, hasCrate, garrison, built } = sector;
-  const facts = [`${name}, ${holderOf(own)}`];
-  if (garrison) {
-    const state = garrison.isLocked ? 'terkunci' : 'terbuka';
-    facts.push(`${own ? 'garnisun musuh' : 'garnisunmu'} ${state}`);
-    if (garrison.isRally) facts.push(garrison.isLocked ? 'titik kumpul tertutup' : 'titik kumpul');
-  }
-  if (hasCrate) facts.push(own ? 'ada peti musuh' : 'ada petimu');
-  if (built > 0) facts.push(`garnisun ${percent(built)} jadi`);
-  if (isServed) facts.push('tujuan truk');
-  if (!touchesFront) return facts.join(', ');
-  if (opensIn) facts.push(`terbuka ${opensIn} detik lagi`);
-  else {
-    const mine = strongpoints.filter((point) => point.own === 0).length;
-    facts.push(`garis depan, ${mine} dari ${strongpoints.length} titik milikmu`);
-    if (strongpoints.some(({ by, p }) => by === 1 && p > 0)) facts.push('sedang direbut musuh');
-    if (strongpoints.some(({ by, p }) => by === 0 && p > 0)) facts.push('sedang kamu rebut');
-  }
-  return facts.join(', ');
-}
-function RallyFlag({ className }: { className: string }) {
-  return (
-    <span data-rally className={className}>
-      <Icon k="i-flag" className="size-[14px] desk:size-[17px]" />
-    </span>
-  );
-}
-function GarrisonMark({ isLocked, isRally }: GarrisonView) {
-  return (
-    <span className="flex items-center" data-garrison={isLocked ? 'locked' : 'open'}>
-      <Icon
-        k={isLocked ? 'garrison-locked' : 'garrison'}
-        className="size-[17px] desk:size-[20px]"
-      />
-      {isLocked && <Icon k="i-lock" className="size-[13px] desk:size-[15px]" />}
-      {isRally && !isLocked && <RallyFlag className="ml-1" />}
-    </span>
-  );
-}
-function SupplyMarks({ sector, isServed }: { sector: SectorView; isServed: boolean }) {
-  const { hasCrate, built, garrison } = sector;
-  if (!hasCrate && !isServed && !garrison) return null;
-  const isBuilding = built > 0;
-  return (
-    <span className="flex items-center gap-1 drop-shadow-[0_0_1.5px_#000]">
-      {isServed && !isBuilding && (
-        <span className="flex items-center">
-          {!garrison && <Icon k="i-prev" className="size-[11px] rotate-180" />}
-          <Icon k="truck" className="size-[15px] desk:size-[18px]" />
-        </span>
-      )}
-      {hasCrate && <Icon k="crate" className="size-[14px] text-[#f0d49a] desk:size-[17px]" />}
-      {isBuilding && (
-        <span className="text-[13px]/none font-semibold tabular-nums">{percent(built)}</span>
-      )}
-      {garrison && <GarrisonMark {...garrison} />}
-    </span>
-  );
-}
-const sentence = (words: string) => words[0].toUpperCase() + words.slice(1);
 function Band({
   sector,
   index,
@@ -257,32 +185,33 @@ function FrontMap({ h }: { h: HudView }) {
   );
 }
 function Rail({ h }: { h: HudView }) {
-  const minutes = Math.floor(h.secondsLeft / 60);
-  const seconds = String(h.secondsLeft % 60).padStart(2, '0');
   return (
     <section
       id="rail"
       aria-label="Garis depan"
       className={`absolute top-2 right-2 flex h-[min(366px,100%-162px)] w-[100px] touch-none flex-col p-0.5 short:inset-y-0 short:right-0 short:h-auto desk:top-3 desk:right-3 desk:h-[min(560px,100%-24px)] desk:w-[228px] ${PAPER}`}
     >
-      <span
-        id="clock"
-        role="timer"
-        aria-label={`Sisa waktu ${minutes} menit ${h.secondsLeft % 60} detik`}
-        className={`grid h-[38px] flex-none content-center justify-items-center rounded-[1px] desk:h-10 ${
-          h.isEnding ? 'bg-bad text-white' : ''
-        }`}
+      <div
+        className={`relative flex h-11 flex-none items-center justify-between rounded-[1px] pl-1 desk:pl-3 ${h.isEnding ? 'bg-bad text-white' : ''}`}
       >
-        <b className="font-stencil text-xl/none font-normal">
-          {minutes}:{seconds}
-        </b>
+        <Clock h={h} id="clock" />
         <span
-          className={`text-[12px]/[1.05] font-semibold ${h.isEnding ? 'text-white' : 'text-pale'}`}
+          className="pointer-events-none flex h-9 items-center gap-1.5 rounded-[3px] border border-edge bg-metal px-1.5 text-ink"
           aria-hidden="true"
         >
-          tersisa
+          <Icon k="i-map" className="size-5" />
+          <Cap k="M" className="hidden desk:inline-block" />
         </span>
-      </span>
+        <button
+          type="button"
+          id="map-open"
+          aria-label="Buka Peta komando"
+          aria-keyshortcuts="M"
+          aria-expanded={!!h.commandMap}
+          className="absolute inset-0 min-h-0 rounded-[2px] border-0 bg-transparent p-0 hover:bg-white/30 active:bg-print/15"
+          onClick={openCommandMap}
+        />
+      </div>
       <FrontMap h={h} />
       <button
         type="button"
@@ -395,27 +324,6 @@ function Tip() {
     </div>
   );
 }
-function News() {
-  const msgs = useStore(ui, (s) => s.msgs);
-  return (
-    <div id="msg" className="grid justify-items-start gap-[5px]" aria-live="polite">
-      {msgs.map((m) => (
-        <p
-          key={m.id}
-          data-bad={m.bad || undefined}
-          className={`flex items-center gap-[7px] rounded-[2px] ${
-            m.bad
-              ? 'bg-bad py-1.5 pr-3 pl-[9px] text-base/[1.2] font-bold text-white shadow-[0_2px_5px_#0006] short:py-1 short:text-[14.5px]/[1.15]'
-              : 'bg-board/93 px-[9px] py-[5px] text-[15px]/[1.2]'
-          }`}
-        >
-          {m.k && <Icon k={m.k} className="size-5" />}
-          {m.t}
-        </p>
-      ))}
-    </div>
-  );
-}
 function TruckCountdown({ truck }: { truck: TruckView }) {
   if (truck.st !== 'lost') return null;
   return (
@@ -429,7 +337,12 @@ function TruckCountdown({ truck }: { truck: TruckView }) {
     </p>
   );
 }
-function Reading({ goal, truck }: { goal: string | null; truck: TruckView }) {
+interface ReadingProps {
+  goal: string | null;
+  truck: TruckView;
+  isMapOpen: boolean;
+}
+function Reading({ goal, truck, isMapOpen }: ReadingProps) {
   return (
     <div
       id="reading"
@@ -441,7 +354,7 @@ function Reading({ goal, truck }: { goal: string | null; truck: TruckView }) {
       <System />
       <TruckCountdown truck={truck} />
       <Tip />
-      <News />
+      {!isMapOpen && <News />}
     </div>
   );
 }
@@ -452,12 +365,6 @@ const EDGE = {
   t: 'top-[160px] left-[clamp(8px,var(--at)-60px,100%-290px)] short:top-[56px] short:left-[clamp(8px,var(--at)-60px,100%-270px)] desk:top-[60px] desk:left-[clamp(8px,var(--at)-60px,100%-480px)] h-[52px] px-3 pt-3.5 pb-1 [clip-path:polygon(0_12px,calc(50%-14px)_12px,50%_0,calc(50%+14px)_12px,100%_12px,100%_100%,0_100%)]',
   b: 'bottom-[calc(var(--foot)+6px)] left-[clamp(8px,var(--at)-60px,100%-290px)] h-[52px] px-3 pt-1 pb-3.5 [clip-path:polygon(0_0,100%_0,100%_calc(100%-12px),calc(50%+14px)_calc(100%-12px),50%_100%,calc(50%-14px)_calc(100%-12px),0_calc(100%-12px))]',
 };
-const nameOfHurt = ({ k, n }: Danger) => (k === 'truck' ? 'Truk' : `Regu ${n}`);
-function describeHurt(d: Danger) {
-  return d.k === 'truck'
-    ? 'Truk diserang. Lihat'
-    : `Regu ${d.n} diserang, ${U[d.k].n.toLowerCase()}. Lihat`;
-}
 function Alert({ d }: { d: Danger | null }) {
   return (
     <>
@@ -767,85 +674,15 @@ function OrderRow({ h }: { h: HudView }) {
     </div>
   );
 }
-function describeGarrison({ isLocked, isRaided, isRally }: GarrisonView, own: number) {
-  if (own) return isLocked ? 'Garnisun musuh, terkunci' : 'Garnisun musuh. Hancurkan';
-  if (isRaided) return 'Garnisun dihancurkan musuh';
-  if (isLocked) return `${isRally ? 'Titik kumpul' : 'Garnisun'} terkunci. Usir musuh`;
-  return isRally ? 'Regu baru tiba di sini' : 'Garnisun terbuka';
-}
-function describeCrate({ own, isCrateContested, built, hasBuilder }: SectorView) {
-  if (isCrateContested) return 'Peti diperebutkan. Usir musuh';
-  if (built > 0)
-    return `${own ? 'Garnisun musuh' : 'Garnisun'} ${percent(built)} jadi${hasBuilder ? '' : ', berhenti'}`;
-  return own ? 'Peti musuh. Jarah dengan infanteri' : 'Peti siap jadi garnisun';
-}
-function describeSupply(sector: SectorView, isServed: boolean) {
-  const { own, hasCrate, garrison } = sector;
-  if (garrison) return describeGarrison(garrison, own);
-  if (hasCrate) return describeCrate(sector);
-  if (own === 0) return isServed ? 'Truk melayani sektor ini' : 'Belum ada peti';
-  return own ? 'Milik musuh' : 'Belum dikuasai';
-}
 function noteOnBuilding({ buildBlock, isCrateContested, built, hasBuilder }: SectorView) {
   if (buildBlock === 'notOurs') return 'Rebut dulu';
   if (buildBlock === 'noCrate') return 'Butuh peti';
   if (isCrateContested) return 'Ada musuh';
   return hasBuilder ? `${percent(built)} jadi` : 'Kirim regu';
 }
-function noteOnRallying({ isLocked, isRally }: GarrisonView) {
-  if (isLocked) return 'Terkunci';
-  return isRally ? 'Dipakai' : 'Pasang';
-}
-function noteOnSending({ st, sector, replacedIn }: TruckView, own: number, isServed: boolean) {
-  if (own !== 0) return 'Rebut dulu';
-  if (st === 'lost') return `Siap ${replacedIn} dtk`;
-  if (!isServed) return sector < 0 ? 'Kirim' : 'Alihkan';
-  if (st === 'out') return 'Di jalan';
-  return st === 'back' ? 'Pulang' : 'Menunggu';
-}
 function noteOnRecalling({ st, sector }: TruckView) {
   if (sector >= 0) return st === 'out' ? 'Ke markas' : 'Hapus';
   return st === 'back' ? 'Pulang' : 'Di markas';
-}
-interface SupplyKey {
-  id: string;
-  icon?: Glyph | 'truck' | 'garrison';
-  name: string;
-  shortName?: string;
-  note: string;
-  shortcut: string;
-  isOn?: boolean;
-  isBlocked: boolean;
-  go: () => void;
-}
-function SupplyKey({ id, icon, name, shortName, note, shortcut, isOn, isBlocked, go }: SupplyKey) {
-  return (
-    <button
-      type="button"
-      id={id}
-      aria-pressed={isOn}
-      aria-disabled={isBlocked || undefined}
-      aria-keyshortcuts={shortcut}
-      onClick={go}
-      className={`grid min-w-0 flex-1 content-center justify-items-center gap-y-px px-0.5 py-0 text-[14.5px]/[1.1] aria-pressed:border-go aria-pressed:bg-go aria-pressed:text-go-ink ${
-        PRESS
-      }${OFF}`}
-    >
-      <span className="flex items-center gap-1">
-        {icon && <Icon k={icon} className="size-[18px] max-[340px]:hidden" />}
-        {shortName ? (
-          <>
-            <span className="whitespace-nowrap max-[374px]:hidden">{name}</span>
-            <span className="hidden max-[374px]:inline">{shortName}</span>
-          </>
-        ) : (
-          name
-        )}
-        <Cap k={shortcut} className="short:hidden max-[480px]:hidden" />
-      </span>
-      <small className="text-[12.5px]/[1.1] font-medium whitespace-nowrap">{note}</small>
-    </button>
-  );
 }
 function Supply({ h }: { h: HudView }) {
   const { truck, supplySector: index } = h;
@@ -936,6 +773,7 @@ function Hud() {
   const h = useStore(ui, (s) => s.hud);
   const mode = useStore(ui, (s) => s.mode);
   const isMounted = !!h;
+  const isMapOpen = !!h?.commandMap;
   useLayoutEffect(() => {
     if (!isMounted) return undefined;
     const observer = new ResizeObserver(fitBattle);
@@ -954,12 +792,15 @@ function Hud() {
         className={footOf(h)}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <Reading goal={h.goal} truck={h.truck} />
-        <Rail h={h} />
-        <Supply h={h} />
-        <Alert d={h.danger} />
-        <OrderRow h={h} />
-        <Dock h={h} />
+        <div className="contents" role="presentation" inert={isMapOpen}>
+          <Reading goal={h.goal} truck={h.truck} isMapOpen={isMapOpen} />
+          <Rail h={h} />
+          {!isMapOpen && <Supply h={h} />}
+          {!isMapOpen && <Alert d={h.danger} />}
+          <OrderRow h={h} />
+          <Dock h={h} />
+        </div>
+        {h.commandMap && <CommandMap h={h} map={h.commandMap} />}
       </div>
     )
   );

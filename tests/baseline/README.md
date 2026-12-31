@@ -10,6 +10,7 @@ Rekaman perilaku game. Perubahan pada rendering, UI, dan sim dibandingkan dengan
 | `bun run baseline:visual garrison.spec` | Garnisun: bangun, tolak, kunci, dan hancurkan | 2 menit |
 | `bun run baseline:visual rally.spec` | Titik kumpul dan mundur: pasang, tolak, terkunci, hancur, regu tiba, dan ganti arah | 3 menit |
 | `bun run baseline:visual enemySupply.spec` | Pasokan musuh: truk terlihat, garnisun berdiri, dan penyerbuan ke garnisunmu, di HP tegak dan miring | 1 menit |
+| `bun run baseline:visual commandMap.spec` | Peta komando: buka, tutup, tanda, kabut perang, perintah, peringatan, waktu melambat, dan ukuran layar | 4 menit |
 | `bun run baseline:visual graphics.spec` | Otomatis turun, naik lagi, dan tidak bolak-balik, dengan jam palsu | 7 menit |
 | `bun run baseline:visual supply.spec` | Truk dan peti: kirim, alihkan, tarik, tunggu, hancur, dan jarah | 3 menit |
 | `bun run baseline:visual nests.spec` | Sarang di markas: tanda, HP, baris tujuan, serangan tank dan granat, dan penolakan | 2 menit |

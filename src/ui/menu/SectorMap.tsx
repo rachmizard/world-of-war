@@ -52,19 +52,9 @@ function Shore({ atBottom }: { atBottom: boolean }) {
   );
 }
 
-interface MapDrawingProps {
-  team: Team;
-  className: string;
-  children?: ReactNode;
-}
-function MapDrawing({ team, className, children }: MapDrawingProps) {
+function Terrain({ team }: { team: Team }) {
   return (
-    <svg
-      viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
-      className={className}
-      role="img"
-      aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai."
-    >
+    <>
       <rect x={-halfWidth} y={-halfDepth} width={width} height={depth} fill="#a9ab7c" />
       <g
         transform={team === 'america' ? undefined : 'rotate(180)'}
@@ -89,6 +79,24 @@ function MapDrawing({ team, className, children }: MapDrawingProps) {
           transform={`translate(${x} ${z}) rotate(${(angle * 180) / Math.PI})`}
         />
       ))}
+    </>
+  );
+}
+
+interface MapDrawingProps {
+  team: Team;
+  className: string;
+  children?: ReactNode;
+}
+function MapDrawing({ team, className, children }: MapDrawingProps) {
+  return (
+    <svg
+      viewBox={`${-halfWidth} ${-halfDepth} ${width} ${depth}`}
+      className={className}
+      role="img"
+      aria-label="Peta medan. Kamu mulai di bawah, musuh di atas. Kalian masing-masing memegang dua sektor. Sektor tengah belum dikuasai."
+    >
+      <Terrain team={team} />
       <path
         d="M0 -9V-34M-4.4 -29L0 -34.6L4.4 -29"
         fill="none"
@@ -144,4 +152,4 @@ function SectorMap({ team }: { team: Team }) {
   );
 }
 
-export { MapDrawing, SectorMap };
+export { MapDrawing, SectorMap, Terrain };

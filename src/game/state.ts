@@ -95,7 +95,25 @@ interface SectorView {
   opensIn: number;
   strongpoints: StrongpointView[];
 }
+type MarkKind =
+  Kind | 'truck' | 'crate' | 'garrison' | 'garrison-locked' | 'nest' | 'i-house' | 'strongpoint';
+interface MapMark extends Pos {
+  id: string;
+  kind: MarkKind;
+  own: number;
+  number?: number;
+  isSelected?: boolean;
+  isUnderFire?: boolean;
+  isRally?: boolean;
+  capture?: { by: number; share: number };
+}
+interface CommandMapView {
+  marks: MapMark[];
+  truckRoute: Pos[];
+  isSlowed: boolean;
+}
 interface HudView {
+  commandMap: CommandMapView | null;
   secondsLeft: number;
   isEnding: boolean;
   goal: string | null;
@@ -212,6 +230,7 @@ interface App extends Pick<Ui, (typeof LIVE)[number]> {
   sel: Set<number>;
   aim: Aim;
   isShopOpen: boolean;
+  isCommandMapOpen: boolean;
   supplySector: number;
   slots: number[];
   groups: number[][];
@@ -232,6 +251,7 @@ const app = {
   sel: new Set(),
   aim: '',
   isShopOpen: false,
+  isCommandMapOpen: false,
   supplySector: -1,
   slots: [],
   groups: [],
@@ -256,10 +276,12 @@ for (const k of LIVE)
 export { app, store, ui };
 export type {
   Card,
+  CommandMapView,
   Danger,
   End,
   GarrisonView,
   HudView,
+  MapMark,
   MessageIcon,
   Mode,
   Msg,
