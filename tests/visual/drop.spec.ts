@@ -196,7 +196,7 @@ test('in Pertahanan a drop lands before the enemy does, but not in a fallen sect
   G.sd[0].sup = 500;
   await start(page, G, 0, -60);
   await page.keyboard.press('p');
-  await expect(page.locator('#supply')).toHaveAttribute('aria-label', 'Pasokan untuk Pantai');
+  await expect(dropKey(page)).toContainText(`Biaya ${C.drop.cost}`);
   await page.keyboard.press('p');
   await runUndrawn(page, C.drop.fallSeconds, FRAME);
   await run(page, 2);
@@ -208,7 +208,7 @@ test('in Pertahanan a drop lands before the enemy does, but not in a fallen sect
   await start(next, lost);
   await next.setViewportSize({ width: 320, height: 568 });
   await refuse(next, HEADQUARTERS);
-  await expect(dropKey(next)).toContainText('Sudah jatuh');
+  await expect(dropKey(next)).toContainText('Direbut');
   await expect(messages(next)).toContainText(
     'Droping hanya ke sektormu. Sektor ini sudah jatuh. Pilih sektor lain.',
   );

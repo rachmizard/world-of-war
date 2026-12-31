@@ -113,7 +113,7 @@ test('a truck lost to the enemy counts down and comes back', async ({ page }) =>
   await expect(page.locator('#msg [data-bad]')).toContainText('Trukmu hancur');
   await expect(page.locator('#truck-countdown')).toHaveText(/^Truk baru 4[45] dtk$/);
   await sector(page, SEA_WALL).click();
-  await expect(send(page)).toContainText(/Siap 4[45] dtk/);
+  await expect(page.locator('#supply')).toContainText(/Truk baru siap 4[45] dtk, lalu ke sini/);
   await runUndrawn(page, C.truck.replaceSeconds, FRAME);
   await run(page, 2);
   await expect(page.locator('#truck-countdown')).toHaveCount(0);

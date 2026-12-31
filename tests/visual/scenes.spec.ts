@@ -265,7 +265,8 @@ test('supply drop of the enemy in the fog', async ({ page }) => {
   const { G } = drops();
   G.units = [];
   const [x, z] = depotOf(G, 3, 1);
-  await play(page, 'low', { G, cam: { x, z, h: 34 } }, 6);
+  G.drops[1].landsIn = 4;
+  await play(page, 'low', { G, cam: { x, z: z - 6, h: 34 } }, 6);
   await shot(page, 'supply-drop-enemy');
 });
 for (const team of ['america', 'germany'] as const)

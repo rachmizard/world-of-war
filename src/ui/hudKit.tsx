@@ -201,7 +201,7 @@ function noteOnDrop({ drop, dropBlock }: SectorView) {
     case 'alreadySupplied':
       return 'Sudah ada';
     case 'fallen':
-      return 'Sudah jatuh';
+      return 'Direbut';
     case 'notOurs':
       return 'Kejauhan';
     default:

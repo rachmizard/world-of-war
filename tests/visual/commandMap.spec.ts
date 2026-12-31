@@ -584,7 +584,7 @@ test('every sector and key fits a finger on every screen, and nothing is cut or 
       };
     });
     expect(report, screen).toMatchObject({
-      buttons: 9,
+      buttons: 10,
       outside: [],
       cut: [],
       tall: [],
