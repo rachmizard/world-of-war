@@ -135,7 +135,7 @@ The screen after a match: win, loss or draw, the reason, and the front line over
 _Avoid_: Score screen, summary
 
 **Turning point**:
-The last moment the winner took the lead in sectors and kept it to the end. A draw has none.
+The last moment the winner took the lead in sectors and kept it to the end. A draw has none. In a failed attack, the moment the last sector fell.
 _Avoid_: Climax, comeback
 
 ### Sound

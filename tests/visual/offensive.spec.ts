@@ -153,7 +153,7 @@ test('before the first sector falls, every supply order gives the reason', async
   await page.click('[data-sector="0"]');
   await run(page, 2);
   await expect(page.locator('#truck-send')).toContainText('Rebut dulu');
-  await page.locator('#truck-send').click();
+  await page.locator('#truck-send').click({ force: true });
   await run(page, 2);
   await expect(messages(page)).toContainText(refusals.t);
   expect((await snap(page)).G.trucks[PLAYER].sector).toBe(-1);
@@ -169,9 +169,11 @@ test('the nests are explained when the last sector is next', async ({ page }) =>
 test('the last two minutes are announced again after a sector added time', async ({ page }) => {
   const G = landing();
   G.hold = 0;
-  G.left = 119;
+  G.left = 121.5;
   put(G, 'inf', 0);
-  await start(page, G, ['attack', 'front', 'clock', 'truck', 'nests', 'back']);
+  await start(page, G, ['attack', 'front', 'clock', 'truck', 'nests', 'back', 'ending']);
+  await expect(messages(page)).not.toContainText('Sisa 2 menit');
+  await run(page, 50);
   await expect(messages(page)).toContainText('Rebut Pantai untuk menambah 4 menit.');
   await expect(goal(page)).toHaveText('Rebut 2 titik di Pantai sebelum waktu habis.');
 });
