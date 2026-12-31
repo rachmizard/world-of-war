@@ -17,6 +17,7 @@ import {
   KS,
   LOCKED_GARRISON_SHAPE,
   MARK,
+  MINUTES_PER_SECTOR,
   SD,
   TAU,
   TRUCK_SHAPE,
@@ -25,6 +26,7 @@ import {
   cam3,
   clamp,
   field,
+  frontLines,
   hyp,
   mark,
   sectorName,
@@ -39,7 +41,7 @@ import { centreOf, float, nameOfRefuge, say, vis } from './fx.ts';
 import { atHeight, covered, scr, vh, vw } from './camera.ts';
 import { STEP, mine } from './steps.ts';
 import { distanceFromCamera, isBehindPanels, isFighting, status, wayOut } from './overlay.ts';
-import { ENDING_SECONDS, MINUTES_PER_SECTOR, income, nextGoal, secondsToAfford } from './goal.ts';
+import { ENDING_SECONDS, income, nextGoal, secondsToAfford } from './goal.ts';
 
 // --- HUD: data for the components in src/ui, and the orders behind their buttons ---
 const picked = () => mine().filter((u) => app.sel.has(u.id));
@@ -160,7 +162,7 @@ function warnOfAttackOnHeadquarters() {
   say('Musuh menyerang senapan mesin markasmu', attacked, false, 'nest');
   tone([330, 294], 0.04);
 }
-function warnOfEndingAttack() {
+function warnOfEndingOffensive() {
   const sector = firstToTake();
   const isLast = sector === app.G.sectors.length - 1;
   const gain = isLast ? 'untuk menang' : `untuk menambah ${MINUTES_PER_SECTOR} menit`;
@@ -171,7 +173,7 @@ function warnOfEnding() {
   if (app.tips.has('ending')) return;
   app.tips.add('ending');
   if (app.G.attacker === 0) {
-    warnOfEndingAttack();
+    warnOfEndingOffensive();
     return;
   }
   const lead = Sim.held(app.G, 0) - Sim.held(app.G, 1);
@@ -395,20 +397,19 @@ function drawMini(cv: HTMLCanvasElement) {
     m.fillStyle = own < 0 ? '#0000' : SD[own];
   });
   m.globalAlpha = 1;
-  field.sectors.slice(0, -1).forEach(({ north }, i) => {
-    const isFrontLine = app.G.sectors[i].own !== app.G.sectors[i + 1].own;
-    if (isFrontLine) drawTeeth(m, width, Z(north));
-    else {
-      m.setLineDash([3, 3]);
-      m.lineWidth = 1;
-      m.strokeStyle = '#ffffff73';
-      m.beginPath();
-      m.moveTo(0, Z(north));
-      m.lineTo(width, Z(north));
-      m.stroke();
-      m.setLineDash([]);
-    }
+  const fronts = frontLines();
+  field.sectors.slice(0, -1).forEach(({ north }) => {
+    if (fronts.includes(north)) return;
+    m.setLineDash([3, 3]);
+    m.lineWidth = 1;
+    m.strokeStyle = '#ffffff73';
+    m.beginPath();
+    m.moveTo(0, Z(north));
+    m.lineTo(width, Z(north));
+    m.stroke();
+    m.setLineDash([]);
   });
+  fronts.forEach((z) => drawTeeth(m, width, Z(z)));
   const shape = (own: number, x: number, z: number, r: number) => {
     m.save();
     m.translate(X(x) - r, Z(z) - r);
@@ -476,6 +477,7 @@ function lookAtSector(sector: number) {
 }
 const hasNoSector = () => !Sim.held(app.G, 0);
 const firstToTake = () => Sim.nextToTake(app.G, 0);
+const refuseUntilFirstSector = () => sendTruck(firstToTake());
 function openSupply(sector: number) {
   app.supplySector = sector;
   app.aim = '';
@@ -491,7 +493,7 @@ function openNearestSupply() {
     .flatMap(({ own }, i) => (own === 0 ? [i] : []))
     .sort((i, j) => distanceFromCamera(i) - distanceFromCamera(j));
   if (nearest !== undefined) openSupply(nearest);
-  else sendTruck(firstToTake());
+  else refuseUntilFirstSector();
 }
 function reportTruck() {
   const [{ st, sector, replacedIn }] = app.G.trucks;
@@ -587,7 +589,7 @@ function buildNearestGarrison() {
 }
 function recallTruck() {
   if (hasNoSector()) {
-    sendTruck(firstToTake());
+    refuseUntilFirstSector();
     return;
   }
   if (!Sim.recallTruck(app.G, 0)) {

@@ -17,7 +17,7 @@ import {
 } from './kit.ts';
 
 const LEVELS = Object.keys(CFG.diff) as Diff[];
-const { startSeconds, secondsPerSector } = CFG.assault;
+const { startSeconds, secondsPerSector } = CFG.breakthrough;
 const inSector = (sector: number) =>
   strongpoints.flatMap((point, i) => (point.sector === sector ? [i] : []));
 const owners = (match: Match) => match.sectors.map(({ own: side }) => side);
@@ -211,6 +211,22 @@ test('the enemy falls back to the next sector when one falls', () => {
   for (const guard of guards)
     assert.ok(guard.z < sectors[1].south, `${guard.k} stayed at ${guard.z}`);
   assert.ok(guards.some((guard) => inSector(1).some((i) => Sim.D(guard, strongpoints[i]) < 14)));
+});
+
+test('a healthy squad with an enemy in sight leaves a fallen sector without running to the rear', () => {
+  const match = Sim.newGame(5, 'normal', false, 'omaha', PLAYER);
+  match.units = [];
+  own(match, PLAYER, 0);
+  const tank = place(match, ENEMY, 'tank', { x: 0, z: 58 });
+  place(match, PLAYER, 'inf', { x: 0, z: 76 });
+  match.sd[ENEMY].sup = 0;
+  let hasRetreated = false;
+  for (let second = 0; second < CFG.sectorPauseSeconds; second++) {
+    pass(match, 1);
+    hasRetreated ||= tank.st === 'retreat';
+  }
+  assert.equal(hasRetreated, false);
+  assert.ok(tank.z < sectors[1].south, `the tank stayed at ${tank.z}`);
 });
 
 test('the enemy supplies its front, and builds behind it when it falls back', () => {

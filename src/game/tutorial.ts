@@ -1,10 +1,9 @@
 import { Sim } from '../sim.ts';
-import { C, U, sectorName } from './core.ts';
+import { C, MINUTES_PER_SECTOR, U, sectorName } from './core.ts';
 import { app, ui } from './state.ts';
 import type { Txt } from './state.ts';
 import { tone } from './audio.ts';
 import { STEP, mine } from './steps.ts';
-import { MINUTES_PER_SECTOR } from './goal.ts';
 import { hud } from './hud.ts';
 
 function guide() {
@@ -48,7 +47,7 @@ function tip(k: string, t: Txt) {
   tone([659], 0.05);
 }
 const SECONDS_BEFORE_CLOCK_MATTERS = 60;
-function explainAttack() {
+function explainOffensive() {
   const { G } = app;
   const taken = Sim.held(G, 0);
   const target = Sim.nextToTake(G, 0);
@@ -80,7 +79,7 @@ function explainAttack() {
 }
 function tipsRun() {
   if (app.step >= 0) return;
-  if (app.G.attacker === 0 && !app.G.over) explainAttack();
+  if (app.G.attacker === 0 && !app.G.over) explainOffensive();
   if (app.tipEnd && app.G.t > app.tipEnd && ui.getState().guide) ui.setState({ guide: null });
   const a = mine();
   const foe = app.G.units.filter((u) => u.s && u.vis);

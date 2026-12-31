@@ -30,6 +30,7 @@ const modeOf = ({ attacker }: Pick<Match, 'attacker'>) =>
   (Object.keys(BATTLE_MODES) as BattleMode[]).find(
     (key) => BATTLE_MODES[key].attacker === attacker,
   ) ?? FIRST_BATTLE_MODE;
+const hasGuide = (mode: BattleMode) => BATTLE_MODES[mode].attacker === null;
 const fixedTeam = (mode: BattleMode, map = FIRST_MAP): Team | null =>
   BATTLE_MODES[mode].attacker === PLAYER ? MAPS[map].attackingTeam : null;
 
@@ -42,5 +43,5 @@ const BATTLEFIELDS: Record<string, { name: string; place: string; whyTeamIsFixed
   },
 };
 
-export { BATTLEFIELDS, BATTLE_MODES, FIRST_BATTLE_MODE, fixedTeam, isBattleMode, modeOf };
+export { BATTLEFIELDS, BATTLE_MODES, FIRST_BATTLE_MODE, fixedTeam, hasGuide, isBattleMode, modeOf };
 export type { BattleMode, Team };

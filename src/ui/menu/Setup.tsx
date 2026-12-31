@@ -2,7 +2,7 @@ import { useStore } from 'zustand';
 import type { Diff } from '../../sim.ts';
 import { C, field } from '../../game/core.ts';
 import { back, pickTeam, setDiff, setGuided } from '../../game/menu.ts';
-import { BATTLE_MODES, BATTLEFIELDS, fixedTeam } from '../../game/operations.ts';
+import { BATTLEFIELDS, fixedTeam, hasGuide } from '../../game/operations.ts';
 import { startMatch } from '../../game/save.ts';
 import { ui } from '../../game/state.ts';
 import type { Team } from '../../game/state.ts';
@@ -23,6 +23,7 @@ const TEAMS: Record<Team, { name: string; division: string; tank: string; goal: 
     goal: 'mempertahankan desa',
   },
 };
+const OFFENSIVE_GOAL = 'rebut kelima sektor sebelum waktu habis';
 const ENEMY: Record<Diff, string> = {
   easy: 'Pasokan musuh sekitar separuh pasokanmu, dan mereka lambat bertindak.',
   normal: 'Pasokan musuh lebih sedikit daripada pasokanmu, tapi mereka cukup sigap.',
@@ -52,7 +53,7 @@ function Setup() {
   const diff = useStore(ui, (state) => state.diff);
   const battleMode = useStore(ui, (state) => state.battleMode);
   const isTeamFixed = fixedTeam(battleMode, field.id) !== null;
-  const hasGuide = BATTLE_MODES[battleMode].attacker === null;
+  const goal = battleMode === 'offensive' ? OFFENSIVE_GOAL : TEAMS[team].goal;
   const guided = useStore(ui, (state) => state.guided);
   const hasSave = useStore(ui, (state) => state.savedAt !== null);
   return (
@@ -80,7 +81,7 @@ function Setup() {
           </div>
         )}
         <p className="mt-2.5 text-[17px]/[1.3] font-semibold short:mt-1.5 short:text-base/[1.2]">
-          Tujuan: {isTeamFixed ? 'rebut kelima sektor sebelum waktu habis' : TEAMS[team].goal}
+          Tujuan: {goal}
         </p>
         <div className="mt-4 border-t border-dashed border-print/40 pt-4 short:mt-1.5 short:pt-1.5">
           <Choices
@@ -95,7 +96,7 @@ function Setup() {
             {ENEMY[diff]}
           </p>
         </div>
-        {hasGuide && (
+        {hasGuide(battleMode) && (
           <div className="short:absolute short:top-0 short:right-5 short:w-44">
             <Switch
               id="guided"

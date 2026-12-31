@@ -252,12 +252,14 @@ interface BotPriorities {
   mostGuardsToRaid: number;
   hunterHealth: number;
   lootMetres: number;
+  footStandOffMetres: number;
+  tankStandOffMetres: number;
 }
 interface Config {
   dt: number;
   matchSeconds: number;
   sectorPauseSeconds: number;
-  assault: { startSeconds: number; secondsPerSector: number };
+  breakthrough: { startSeconds: number; secondsPerSector: number };
   capTime: number;
   capR: number;
   popMax: number;
@@ -316,7 +318,7 @@ const CFG: Config = {
   dt: 0.05,
   matchSeconds: 1200,
   sectorPauseSeconds: 45,
-  assault: { startSeconds: 480, secondsPerSector: 240 },
+  breakthrough: { startSeconds: 480, secondsPerSector: 240 },
   capTime: 12,
   capR: 6,
   popMax: 8,
@@ -432,6 +434,8 @@ const CFG: Config = {
     mostGuardsToRaid: 1,
     hunterHealth: 0.6,
     lootMetres: 25,
+    footStandOffMetres: 4,
+    tankStandOffMetres: 8,
   },
 };
 
@@ -749,7 +753,7 @@ const Sim = (() => {
       proj: [],
       ev: [],
       over: null,
-      left: attacker === null ? C.matchSeconds : C.assault.startSeconds,
+      left: attacker === null ? C.matchSeconds : C.breakthrough.startSeconds,
       pt: field(map).strongpoints.map(({ sector }) => ({
         own: ownerOf(sector),
         by: -1,
@@ -763,8 +767,7 @@ const Sim = (() => {
     if (attacker !== null) prepareLanding(G, attacker);
     return G;
   }
-  const FOOT_STAND_OFF = 4;
-  const TANK_STAND_OFF = 8;
+  const SECONDS_SINCE_AN_OLD_WRECK = 60;
   function prepareLanding(G: Match, attacker: Side) {
     const { strongpoints } = fieldOf(G);
     const defender = 1 - attacker;
@@ -772,10 +775,11 @@ const Sim = (() => {
     G.units
       .filter(({ s }) => s === defender)
       .forEach((u, i) => digIn(G, u, front[i % front.length]));
-    for (const nest of nestsOf(G, attacker)) nest.hp = 0;
+    for (const nest of nestsOf(G, attacker))
+      Object.assign(nest, { hp: 0, hit: -SECONDS_SINCE_AN_OLD_WRECK });
   }
   function digIn(G: Match, u: Unit, place: Pos) {
-    const behind = place.z + forward(u.s) * FOOT_STAND_OFF;
+    const behind = place.z + forward(u.s) * C.bot.footStandOffMetres;
     const cover = slotNear(G, u, place.x, behind, C.capR, homeFace(u.s));
     const { x, z } = cover ?? { x: place.x, z: behind };
     Object.assign(u, { x, z, px: x, pz: z, cov: cover?.id ?? -1 });
@@ -1167,7 +1171,7 @@ const Sim = (() => {
       const next = G.sectors[i + forward(s)];
       if (next && next.own !== s) {
         next.opensAt = G.t + C.sectorPauseSeconds;
-        if (G.attacker === s) G.left += C.assault.secondsPerSector;
+        if (G.attacker === s) G.left += C.breakthrough.secondsPerSector;
       }
       G.ev.push({ k: 'sector', s, i });
     });
@@ -1979,8 +1983,9 @@ const Sim = (() => {
     const { south, north } = fieldOf(G).sectors[sector];
     return z <= south && z > north;
   };
-  function mustFallBack(G: Match, u: Unit, seen: Unit[]) {
-    if (!isDefender(G, u.s) || !seen.length || target(G, u.focus)?.k === 'garrison') return false;
+  function mustFallBack(G: Match, u: Unit) {
+    const isRaiding = ['garrison', 'truck'].includes(target(G, u.focus)?.k ?? '');
+    if (!isDefender(G, u.s) || isRaiding) return false;
     return G.sectors.some(({ own }, i) => own !== u.s && isInSector(G, u, i));
   }
 
@@ -2025,14 +2030,12 @@ const Sim = (() => {
       }
       if (D(u, b) < 11 && h < 0.85 && sd.sup > 20) continue;
       const seen = foe.filter((e) => D(e, u) < 30);
-      if (mustFallBack(G, u, seen)) {
-        retreat(G, u);
-        continue;
-      }
+      const isFallingBack = mustFallBack(G, u);
+      if (isFallingBack) u.pt = -1;
       const [nest] = nestsOf(G, 1 - s)
         .filter((guard) => D(guard, u) < C.bot.nestInSightMetres)
         .sort((a, c) => D(a, u) - D(c, u));
-      if (u.k === 'inf') {
+      if (u.k === 'inf' && !isFallingBack) {
         const g = G.proj.find(
           (p) => p.k === 'gren' && p.s !== s && hyp(p.x - u.x, p.z - u.z) < 4.2,
         );
@@ -2083,7 +2086,7 @@ const Sim = (() => {
           continue;
         }
       }
-      if (u.k === 'tank') {
+      if (u.k === 'tank' && !isFallingBack) {
         const isFreeToSiege = !seen.some((e) => e.k !== 'inf');
         if (nest && isFreeToSiege && rnd(G) < 0.5 + o.skill * 0.4) {
           attack(G, u, nest.id);
@@ -2103,7 +2106,7 @@ const Sim = (() => {
           continue;
         }
       }
-      if (u.k === 'mg' && u.set > 0 && u.tgt) continue;
+      if (u.k === 'mg' && u.set > 0 && u.tgt && !isFallingBack) continue;
       if (
         protectGarrison(G, u, mine, foe) ||
         buildNearby(G, u, mine, foe) ||
@@ -2128,7 +2131,7 @@ const Sim = (() => {
       const c = strongpoints[best];
       if (u.pt === best && (D(u, c) < C.capR || (u.path.length && u.st === 'move'))) continue;
       u.pt = best;
-      const standOff = u.k === 'tank' ? TANK_STAND_OFF : FOOT_STAND_OFF;
+      const standOff = u.k === 'tank' ? C.bot.tankStandOffMetres : C.bot.footStandOffMetres;
       move(G, u, c.x, c.z + forward(s) * standOff);
     }
   }

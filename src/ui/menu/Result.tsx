@@ -10,7 +10,7 @@ import { HEADING } from './Pause.tsx';
 const EARLY_TAP_MS = 1000;
 const TITLE: Record<Outcome, string> = { win: 'Menang', loss: 'Kalah', draw: 'Seri' };
 
-function reasonForAttack({ outcome, held: [mine, enemy], secondsLeft }: End) {
+function reasonForOffensive({ outcome, held: [mine, enemy], secondsLeft }: End) {
   if (outcome === 'win')
     return `Kamu merebut kelima sektor dengan sisa waktu ${clock(secondsLeft)}.`;
   return `Waktu habis. Kamu merebut ${mine} dari ${mine + enemy} sektor.`;
@@ -22,7 +22,7 @@ function reasonFor(end: End) {
     secondsLeft,
     held: [mine, enemy],
   } = end;
-  if (battleMode === 'offensive') return reasonForAttack(end);
+  if (battleMode === 'offensive') return reasonForOffensive(end);
   if (outcome === 'draw') return `Waktu habis. Kamu dan musuh sama-sama memegang ${mine} sektor.`;
   if (!secondsLeft) return `Waktu habis. Kamu memegang ${mine} sektor, musuh ${enemy}.`;
   return outcome === 'win' ? 'Kamu menguasai kelima sektor.' : 'Musuh menguasai kelima sektor.';

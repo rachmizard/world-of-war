@@ -29,7 +29,7 @@ function landing(sectorsTaken = 0) {
     if (sector < sectorsTaken) G.pt[i].own = PLAYER;
   });
   if (sectorsTaken) G.front.push({ t: 0, own: G.sectors.map(({ own }) => own) });
-  G.left += sectorsTaken * CFG.assault.secondsPerSector;
+  G.left += sectorsTaken * CFG.breakthrough.secondsPerSector;
   return G;
 }
 function put(G: Match, kind: Kind, strongpoint: number) {

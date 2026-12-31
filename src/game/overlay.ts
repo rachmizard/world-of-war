@@ -26,6 +26,7 @@ import {
   cam3,
   clamp,
   field,
+  frontLines,
   hyp,
   mark,
   sectorName,
@@ -244,9 +245,8 @@ function placeMarkers() {
 const TOOTH_METRES = 3;
 const TOOTH_DEPTH = 1.1;
 function drawFrontLines() {
-  field.sectors.slice(0, -1).forEach(({ north }, i) => {
-    const isFrontLine = app.G.sectors[i].own !== app.G.sectors[i + 1].own;
-    if (!isFrontLine || north > cam3.position.z - 4) return;
+  frontLines().forEach((north) => {
+    if (north > cam3.position.z - 4) return;
     const teeth = Math.round(field.width / TOOTH_METRES);
     g2.beginPath();
     g2.moveTo(...scr(-field.halfWidth, 0, north + TOOTH_DEPTH / 2));

@@ -102,6 +102,10 @@ _Avoid_: Attack (an order), Assault
 The same battle as Offensive, with the player on the holding side.
 _Avoid_: Survival, waves, horde
 
+**Breakthrough**:
+The rules that Offensive and Defence share: one side attacks, and the other holds every sector at the start.
+_Avoid_: Assault, attack (an order)
+
 **Title**:
 The first screen, showing the logo while loading starts.
 _Avoid_: Intro, intro screen, landing

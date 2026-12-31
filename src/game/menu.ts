@@ -2,7 +2,7 @@ import { Sim } from '../sim.ts';
 import type { Diff } from '../sim.ts';
 import { cam, field, ren } from './core.ts';
 import { app, chosenTeam, store, ui } from './state.ts';
-import { BATTLE_MODES, fixedTeam } from './operations.ts';
+import { BATTLE_MODES, fixedTeam, hasGuide } from './operations.ts';
 import type { BattleMode } from './operations.ts';
 import type { Outcome, Screen, Team, Tier } from './state.ts';
 import { clearStamps, stampQ } from './materials.ts';
@@ -102,8 +102,9 @@ function clearMatch() {
 }
 function begin(wantsGuide: boolean) {
   clearMatch();
-  const { attacker } = BATTLE_MODES[ui.getState().battleMode];
-  const isGuided = wantsGuide && attacker === null;
+  const { battleMode } = ui.getState();
+  const { attacker } = BATTLE_MODES[battleMode];
+  const isGuided = wantsGuide && hasGuide(battleMode);
   app.G = Sim.newGame((Math.random() * 1e9) | 0, app.diff, isGuided, field.id, attacker);
   app.step = isGuided ? 0 : -1;
   play();

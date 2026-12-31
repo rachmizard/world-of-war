@@ -1,5 +1,5 @@
 import { useStore } from 'zustand';
-import { MINUTES_PER_SECTOR } from '../../game/goal.ts';
+import { MINUTES_PER_SECTOR } from '../../game/core.ts';
 import { demo, open, resume } from '../../game/menu.ts';
 import type { BattleMode } from '../../game/operations.ts';
 import { discardMatch } from '../../game/save.ts';

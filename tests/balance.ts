@@ -24,7 +24,7 @@ const expert = { think: 1.1, skill: 1 };
 const OFFENSIVE_ROWS = (Object.keys(C.diff) as Diff[]).flatMap((diff): Row[] =>
   Object.entries({ 'novice (4s)': novice, 'average (2s)': average, 'expert (1s)': expert }).map(
     ([who, player]) => ({
-      name: `attack: ${who} vs ${diff}`,
+      name: `offensive: ${who} vs ${diff}`,
       diff,
       player,
       timesMatches: MATCHES_FOR_A_TARGET,
@@ -32,8 +32,8 @@ const OFFENSIVE_ROWS = (Object.keys(C.diff) as Diff[]).flatMap((diff): Row[] =>
     }),
   ),
 );
-const EVEN_ATTACK: Row = {
-  name: 'attack: same bot and income',
+const EVEN_OFFENSIVE: Row = {
+  name: 'offensive: same bot and income',
   diff: 'normal',
   player: average,
   timesMatches: MATCHES_FOR_A_TARGET,
@@ -86,7 +86,7 @@ const ROWS: Row[] = [
     withoutTruck: [0, 1],
   },
   ...OFFENSIVE_ROWS,
-  EVEN_ATTACK,
+  EVEN_OFFENSIVE,
 ];
 function takeTruckAway(G: Match, side: Side) {
   Object.assign(G.trucks[side], { st: 'lost', hp: 0, replacedIn: Infinity });
