@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { createRoot } from '@react-three/fiber';
 import { CFG, Sim } from '../sim.ts';
-import type { Kind } from '../sim.ts';
+import type { Kind, Side } from '../sim.ts';
 import { FIRST_MAP } from '../maps.ts';
 import { app } from './state.ts';
 import type { Tier } from './state.ts';
@@ -13,14 +13,19 @@ const MINUTES_PER_SECTOR = C.breakthrough.secondsPerSector / 60;
 const field = Sim.field(FIRST_MAP);
 const sectorName = (sector: number) =>
   app.team === 'america' ? field.sectorNames[sector] : field.sectorNames.toReversed()[sector];
-const WATERLINE = field.sectors[0].south - 2;
+const METRES_OF_SURF = 2;
+const WATERLINES = [
+  field.sectors[0].south - METRES_OF_SURF,
+  field.sectors.at(-1)!.north + METRES_OF_SURF,
+];
+const landingSector = (attacker: Side) => Sim.landingSector({ map: field.id }, attacker);
 const frontLines = () => {
   const { attacker, sectors } = app.G;
   const between = field.sectors
     .slice(0, -1)
     .flatMap(({ north }, i) => (sectors[i].own === sectors[i + 1].own ? [] : [north]));
-  const isLanding = attacker === 0 && sectors[0].own !== 0;
-  return isLanding ? [WATERLINE, ...between] : between;
+  const isLanding = attacker !== null && sectors[landingSector(attacker)].own !== attacker;
+  return isLanding ? [WATERLINES[attacker], ...between] : between;
 };
 const SC = ['#4aa8ff', '#ff5b3a'];
 const SD = ['#1d5fa8', '#b0301a'];
@@ -110,6 +115,7 @@ export {
   MINUTES_PER_SECTOR,
   field,
   frontLines,
+  landingSector,
   sectorName,
   rr,
   reseed,

@@ -12,6 +12,7 @@ import {
   field,
   hyp,
   lerp,
+  landingSector,
   sectorName,
   wrap,
 } from './core.ts';
@@ -513,7 +514,10 @@ function announceSector(side: Side, sector: number) {
   const isLast = !field.sectors[next];
   const gained = app.G.attacker === side ? `: +${MINUTES_PER_SECTOR} menit` : '';
   const minePause = `${gained}. ${sectorName(next)} terbuka ${C.sectorPauseSeconds} detik lagi.`;
-  const enemyPause = `. Siapkan pertahanan di ${sectorName(next)}.`;
+  const isBreakthrough = app.G.attacker !== null;
+  const enemyPause = isBreakthrough
+    ? `${gained}. Mundur, lalu tahan ${sectorName(next)}.`
+    : `. Siapkan pertahanan di ${sectorName(next)}.`;
   if (side) say(`Musuh merebut ${name}${isLast ? '' : enemyPause}`, centreOf(sector), true);
   else say(`Kamu merebut ${name}${isLast ? '' : minePause}`, centreOf(sector));
   tone(side ? [330, 294, 247, 196] : [392, 523, 659, 784]);
@@ -643,7 +647,15 @@ function settleDust({ x, z }: Pos) {
       0.4,
     );
 }
+function announceLanding(sector: number) {
+  say('Musuh mendarat. Waktu mulai berjalan.', centreOf(sector));
+  tone([392, 330, 392]);
+}
 function announceOpening(sector: number) {
+  if (app.G.attacker === 1 && sector === landingSector(1)) {
+    announceLanding(sector);
+    return;
+  }
   const isMine = app.G.sectors[sector].own === 0;
   const name = sectorName(sector);
   say(

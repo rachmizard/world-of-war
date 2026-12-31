@@ -1,5 +1,5 @@
-import { Sim } from '../sim.ts';
-import type { Diff } from '../sim.ts';
+import { CFG, Sim } from '../sim.ts';
+import type { Diff, Side } from '../sim.ts';
 import { cam, field, ren } from './core.ts';
 import { app, chosenTeam, store, ui } from './state.ts';
 import { BATTLE_MODES, fixedTeam, hasGuide } from './operations.ts';
@@ -101,6 +101,7 @@ function clearMatch() {
   app.tips.clear();
   ui.setState({ msgs: [], guide: null });
 }
+const LAST_STRONGPOINT_Z = field.strongpoints.at(-1)!.z;
 function begin(wantsGuide: boolean) {
   clearMatch();
   const { battleMode } = ui.getState();
@@ -111,7 +112,7 @@ function begin(wantsGuide: boolean) {
   play();
   wake();
   cam.x = 0;
-  cam.z = field.headquarters[0].z - 13;
+  cam.z = attacker === 1 ? LAST_STRONGPOINT_Z : field.headquarters[0].z - 13;
   cam.h = 42;
   if (isGuided) showGuide();
 }
@@ -151,13 +152,18 @@ const TUNE: Record<Outcome, number[]> = {
   loss: [392, 330, 262],
   draw: [392, 392, 440],
 };
+const secondsWithoutClock = (attacker: Side | null) =>
+  attacker === 1 ? CFG.breakthrough.prepareSeconds : 0;
 function finish() {
   hud();
   const {
     over,
     diff,
+    attacker,
+    front,
     sd: [s],
   } = app.G;
+  const onTheClock = (t: number) => Math.max(0, t - secondsWithoutClock(attacker));
   const outcomes: Outcome[] = ['win', 'loss'];
   const outcome = over!.win === null ? 'draw' : outcomes[over!.win];
   ui.setState({
@@ -169,11 +175,11 @@ function finish() {
       secondsLeft: app.G.left,
       held: [Sim.held(app.G, 0), Sim.held(app.G, 1)],
       diff,
-      t: over!.t,
+      t: onTheClock(over!.t),
       kill: s.kill,
       lost: s.lost,
       cap: s.cap,
-      front: app.G.front,
+      front: front.map(({ t, own }) => ({ t: onTheClock(t), own })),
     },
   });
   tone(TUNE[outcome]);

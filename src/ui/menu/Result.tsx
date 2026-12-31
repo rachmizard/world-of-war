@@ -15,6 +15,11 @@ function reasonForOffensive({ outcome, held: [mine, enemy], secondsLeft }: End) 
     return `Kamu merebut kelima sektor dengan sisa waktu ${clock(secondsLeft)}.`;
   return `Waktu habis. Kamu merebut ${mine} dari ${mine + enemy} sektor.`;
 }
+function reasonForDefence({ outcome, held: [mine, enemy], secondsLeft }: End) {
+  if (outcome === 'win')
+    return `Waktu habis. Kamu masih memegang ${mine} dari ${mine + enemy} sektor.`;
+  return `Musuh merebut kelima sektor saat waktu masih tersisa ${clock(secondsLeft)}.`;
+}
 function reasonFor(end: End) {
   const {
     outcome,
@@ -23,6 +28,7 @@ function reasonFor(end: End) {
     held: [mine, enemy],
   } = end;
   if (battleMode === 'offensive') return reasonForOffensive(end);
+  if (battleMode === 'defence') return reasonForDefence(end);
   if (outcome === 'draw') return `Waktu habis. Kamu dan musuh sama-sama memegang ${mine} sektor.`;
   if (!secondsLeft) return `Waktu habis. Kamu memegang ${mine} sektor, musuh ${enemy}.`;
   return outcome === 'win' ? 'Kamu menguasai kelima sektor.' : 'Musuh menguasai kelima sektor.';

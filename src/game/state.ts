@@ -114,6 +114,7 @@ interface CommandMapView {
 interface HudView {
   commandMap: CommandMapView | null;
   secondsLeft: number;
+  secondsToPrepare: number;
   isEnding: boolean;
   goal: string | null;
   sectors: SectorView[];
